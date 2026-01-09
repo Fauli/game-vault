@@ -1,5 +1,7 @@
 package ch.sbebe.boardgames.ui.inventory
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,9 +27,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -37,6 +42,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Label
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,20 +58,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.Tag
@@ -106,6 +121,9 @@ fun InventoryScreen(
     var showPlayedMenu by remember { mutableStateOf(false) }
     var showTagMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
+    var gameToDelete by remember { mutableStateOf<Game?>(null) }
+    val view = LocalView.current
+    val coroutineScope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -544,10 +562,18 @@ fun InventoryScreen(
                 ) {
                     items(games, key = { it.id }) { game ->
                         val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
-                        GameListItem(
+                        SwipeableGameListItem(
                             game = game,
                             tags = tags,
-                            onClick = { onGameClick(game.id) }
+                            onClick = { onGameClick(game.id) },
+                            onTogglePlayed = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                viewModel.togglePlayedStatus(game)
+                            },
+                            onDeleteRequest = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                gameToDelete = game
+                            }
                         )
                     }
                 }
@@ -567,6 +593,131 @@ fun InventoryScreen(
             }
         )
     }
+
+    // Delete confirmation dialog
+    gameToDelete?.let { game ->
+        AlertDialog(
+            onDismissRequest = { gameToDelete = null },
+            title = { Text("Delete Game") },
+            text = { Text("Are you sure you want to delete \"${game.title}\"? This action cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteGame(game.id)
+                        gameToDelete = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { gameToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeableGameListItem(
+    game: Game,
+    tags: List<Tag>,
+    onClick: () -> Unit,
+    onTogglePlayed: () -> Unit,
+    onDeleteRequest: () -> Unit
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { dismissValue ->
+            when (dismissValue) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    // Swipe right -> toggle played
+                    onTogglePlayed()
+                    false // Reset the swipe state
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    // Swipe left -> delete
+                    onDeleteRequest()
+                    false // Reset the swipe state (dialog will handle deletion)
+                }
+                SwipeToDismissBoxValue.Settled -> false
+            }
+        },
+        positionalThreshold = { totalDistance -> totalDistance * 0.4f }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            val color by animateColorAsState(
+                when (dismissState.targetValue) {
+                    SwipeToDismissBoxValue.StartToEnd -> if (game.played) Color(0xFFFF9800) else Color(0xFF4CAF50) // Orange for unmark, Green for mark played
+                    SwipeToDismissBoxValue.EndToStart -> Color(0xFFF44336) // Red for delete
+                    SwipeToDismissBoxValue.Settled -> Color.Transparent
+                },
+                label = "swipeBackgroundColor"
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(color, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 20.dp),
+                contentAlignment = when (direction) {
+                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                    SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                    else -> Alignment.Center
+                }
+            ) {
+                when (dismissState.targetValue) {
+                    SwipeToDismissBoxValue.StartToEnd -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                if (game.played) Icons.Default.RadioButtonUnchecked else Icons.Default.CheckCircle,
+                                contentDescription = if (game.played) "Mark as unplayed" else "Mark as played",
+                                tint = Color.White
+                            )
+                            Text(
+                                if (game.played) "Unplayed" else "Played",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                    SwipeToDismissBoxValue.EndToStart -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Delete",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Delete",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                    SwipeToDismissBoxValue.Settled -> { /* Nothing to show */ }
+                }
+            }
+        },
+        content = {
+            GameListItem(
+                game = game,
+                tags = tags,
+                onClick = onClick
+            )
+        }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

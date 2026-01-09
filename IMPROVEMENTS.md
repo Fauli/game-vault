@@ -71,20 +71,21 @@ Track when each game was last played.
 
 ---
 
-### 4. Swipe Actions on Game List
+### 4. Swipe Actions on Game List ✅ COMPLETED
 **Effort:** Low | **Value:** Medium
 
 Swipe gestures for quick actions on the inventory list.
 
 **Implementation:**
-- [ ] Add `SwipeToDismiss` to `GameListItem`
-- [ ] Swipe right: Toggle played status
-- [ ] Swipe left: Delete with confirmation
-- [ ] Show appropriate background colors and icons during swipe
-- [ ] Add haptic feedback
+- [x] Add `SwipeToDismissBox` to `GameListItem`
+- [x] Swipe right: Toggle played status (green for mark played, orange for unmark)
+- [x] Swipe left: Delete with confirmation dialog
+- [x] Show appropriate background colors and icons during swipe
+- [x] Add haptic feedback
 
-**Files to modify:**
-- `ui/inventory/InventoryScreen.kt` (GameListItem composable)
+**Files modified:**
+- `ui/inventory/InventoryScreen.kt` - Added SwipeableGameListItem composable, delete confirmation dialog
+- `ui/inventory/InventoryViewModel.kt` - Added togglePlayedStatus() and deleteGame() methods
 
 ---
 
@@ -119,35 +120,35 @@ Separate list for games you want to buy.
 
 ---
 
-### 6. Tags / Categories
+### 6. Tags / Categories ✅ COMPLETED
 **Effort:** Medium | **Value:** High
 
 Custom tags for organizing games (e.g., "Party", "Kids", "Date Night").
 
 **Implementation:**
-- [ ] Create `TagEntity` with `id`, `name`, `color`
-- [ ] Create `GameTagCrossRef` junction table for many-to-many
-- [ ] Add `TagDao` with CRUD operations
-- [ ] Create `TagRepository`
-- [ ] Add tag management UI in Settings
-- [ ] Add tag picker in GameDetailScreen
-- [ ] Display tags as chips in game list items
-- [ ] Add tag filter to inventory filters
-- [ ] Suggested default tags: "Party", "Strategy", "Family", "2-Player", "Quick", "Favorite"
+- [x] Create `TagEntity` with `id`, `name`, `color`
+- [x] Create `GameTagCrossRef` junction table for many-to-many
+- [x] Add `TagDao` with CRUD operations
+- [x] Create `TagRepository`
+- [x] Add tag management UI in Settings
+- [x] Add tag picker in GameDetailScreen
+- [x] Display tags as chips in game list items
+- [x] Add tag filter to inventory filters
+- [x] Default tags: "Party", "Strategy", "Family", "2-Player", "Quick", "Favorite"
 
-**New files:**
+**Files created:**
 - `data/local/entity/TagEntity.kt`
 - `data/local/entity/GameTagCrossRef.kt`
 - `data/local/TagDao.kt`
 - `data/repository/TagRepository.kt`
 - `ui/components/TagChip.kt`
-- `ui/settings/TagManagementScreen.kt`
 
-**Files to modify:**
+**Files modified:**
 - `data/local/AppDatabase.kt`
 - `ui/detail/GameDetailScreen.kt`
 - `ui/inventory/InventoryScreen.kt`
 - `ui/inventory/InventoryViewModel.kt`
+- `ui/settings/SettingsScreen.kt` (tag management)
 
 ---
 
@@ -433,29 +434,26 @@ Add test coverage for core logic.
 
 ---
 
-## Priority Order (Suggested)
+## Priority Order (Suggested Next Steps)
 
-1. **"Suggest a Game"** - Quick win, high fun factor
-2. **Last Played Date** - Foundation for play tracking
-3. **Play Log** - Core feature for game night tracking
-4. **Swipe Actions** - UX improvement
-5. **Collection Stats** - Nice dashboard
-6. **Tags/Categories** - Organization power users want
-7. **Wishlist** - Common request
-8. **Expansion Linking** - Cleaner collection management
-9. **Game Count in Filters** - Polish
-10. **Barcode Scanning** - Convenience feature
-11. **Everything else** - As needed
+1. **Expansion Linking** - Cleaner collection management
+2. **Barcode Scanning** - Convenience feature for quick adds
+3. **Loan Tracking** - Track borrowed games
+4. **Location/Shelf Tracking** - Know where games are stored
+5. **Home Screen Widget** - Quick access
+6. **Share Collection** - Social feature
+7. **Unit Tests** - Code quality
+8. **Photo Cleanup** - Maintenance
 
 ---
 
 ## Completed Features
 
-- [x] AI scanning with Claude + OpenAI
-- [x] BGG integration
-- [x] Advanced filtering (players, time, complexity, played)
+- [x] AI scanning with Claude + OpenAI (dual provider support)
+- [x] BGG integration with web scraper fallback (no API token needed)
+- [x] Advanced filtering (players, time, complexity, played, tags)
 - [x] Import/export backup
-- [x] Theme support
+- [x] Theme support (light/dark/system)
 - [x] Proper .gitignore
 - [x] "Suggest a Game" button (random game picker with filters)
 - [x] Last Played Date tracking with "Recently Played" sort option
@@ -464,6 +462,11 @@ Add test coverage for core logic.
 - [x] Wishlist for tracking games you want to buy
 - [x] Offline Handling & Caching for BGG data with offline indicator
 - [x] Game Count in Filter Chips showing matching games per filter option
+- [x] Tags / Categories for custom game organization
+- [x] Custom app icon (GameVault)
+- [x] BGG Web Scraper (works without API token while waiting for approval)
+- [x] OpenAI/ChatGPT Vision as alternative to Claude for game detection
+- [x] Swipe Actions on game list (swipe right: toggle played, swipe left: delete with confirmation)
 
 ---
 

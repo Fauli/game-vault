@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class SortOrder {
@@ -303,5 +304,18 @@ class InventoryViewModel @Inject constructor(
 
     fun getTagsForGame(gameId: String): Flow<List<Tag>> {
         return tagRepository.getTagsForGame(gameId)
+    }
+
+    fun togglePlayedStatus(game: Game) {
+        viewModelScope.launch {
+            val updatedGame = game.copy(played = !game.played)
+            repository.updateGame(updatedGame)
+        }
+    }
+
+    fun deleteGame(gameId: String) {
+        viewModelScope.launch {
+            repository.deleteGame(gameId)
+        }
     }
 }
