@@ -31,7 +31,9 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -78,6 +80,8 @@ fun InventoryScreen(
     onAddClick: () -> Unit,
     onScanClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onStatsClick: () -> Unit,
+    onWishlistClick: () -> Unit,
     viewModel: InventoryViewModel = hiltViewModel()
 ) {
     val games by viewModel.games.collectAsState()
@@ -141,6 +145,12 @@ fun InventoryScreen(
                         enabled = games.isNotEmpty()
                     ) {
                         Icon(Icons.Default.Casino, contentDescription = "Suggest a game")
+                    }
+                    IconButton(onClick = onWishlistClick) {
+                        Icon(Icons.Default.ShoppingCart, contentDescription = "Wishlist")
+                    }
+                    IconButton(onClick = onStatsClick) {
+                        Icon(Icons.Default.BarChart, contentDescription = "Stats")
                     }
                     IconButton(onClick = onSettingsClick) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings")

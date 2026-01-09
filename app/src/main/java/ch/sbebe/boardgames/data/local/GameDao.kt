@@ -46,4 +46,33 @@ interface GameDao {
 
     @Query("DELETE FROM games WHERE id = :id")
     suspend fun deleteGameById(id: String)
+
+    // Wishlist queries
+    @Query("SELECT * FROM games WHERE isWishlist = 1 ORDER BY title ASC")
+    fun getWishlistGames(): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 ORDER BY title ASC")
+    fun getInventoryGames(): Flow<List<GameEntity>>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 1")
+    fun getWishlistCount(): Flow<Int>
+
+    // Stats queries (inventory only)
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0")
+    fun getTotalGameCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE played = 1")
+    fun getPlayedGameCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE played = 0")
+    fun getUnplayedGameCount(): Flow<Int>
+
+    @Query("SELECT AVG(bggRating) FROM games WHERE bggRating IS NOT NULL")
+    fun getAverageBggRating(): Flow<Double?>
+
+    @Query("SELECT SUM(playingTime) FROM games WHERE playingTime IS NOT NULL")
+    fun getTotalPlayingTime(): Flow<Int?>
+
+    @Query("SELECT * FROM games ORDER BY createdAt DESC LIMIT :limit")
+    fun getRecentlyAddedGames(limit: Int): Flow<List<GameEntity>>
 }

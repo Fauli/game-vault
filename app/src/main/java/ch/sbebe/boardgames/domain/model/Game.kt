@@ -17,6 +17,7 @@ data class Game(
     val myRating: Int? = null,
     val played: Boolean = false,
     val lastPlayedAt: Instant? = null,
+    val isWishlist: Boolean = false,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
     val createdAt: Instant,

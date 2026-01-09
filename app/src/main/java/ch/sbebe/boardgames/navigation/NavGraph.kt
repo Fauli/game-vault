@@ -12,6 +12,8 @@ import ch.sbebe.boardgames.ui.inventory.InventoryScreen
 import ch.sbebe.boardgames.ui.scan.CameraScreen
 import ch.sbebe.boardgames.ui.scan.ScanResultsScreen
 import ch.sbebe.boardgames.ui.settings.SettingsScreen
+import ch.sbebe.boardgames.ui.stats.StatsScreen
+import ch.sbebe.boardgames.ui.wishlist.WishlistScreen
 
 sealed class Screen(val route: String) {
     data object Inventory : Screen("inventory")
@@ -23,6 +25,8 @@ sealed class Screen(val route: String) {
         fun createRoute(sessionId: String) = "scan-results/$sessionId"
     }
     data object Settings : Screen("settings")
+    data object Stats : Screen("stats")
+    data object Wishlist : Screen("wishlist")
 }
 
 @Composable
@@ -46,6 +50,12 @@ fun NavGraph(
                 },
                 onSettingsClick = {
                     navController.navigate(Screen.Settings.route)
+                },
+                onStatsClick = {
+                    navController.navigate(Screen.Stats.route)
+                },
+                onWishlistClick = {
+                    navController.navigate(Screen.Wishlist.route)
                 }
             )
         }
@@ -108,6 +118,28 @@ fun NavGraph(
 
         composable(Screen.Settings.route) {
             SettingsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(Screen.Stats.route) {
+            StatsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(Screen.Wishlist.route) {
+            WishlistScreen(
+                onGameClick = { gameId ->
+                    navController.navigate(Screen.GameDetail.createRoute(gameId))
+                },
+                onAddClick = {
+                    navController.navigate(Screen.GameDetail.createRoute("new"))
+                },
                 onNavigateBack = {
                     navController.popBackStack()
                 }

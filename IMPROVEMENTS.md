@@ -89,31 +89,32 @@ Swipe gestures for quick actions on the inventory list.
 
 ## Medium Effort Features
 
-### 5. Wishlist
+### 5. Wishlist ✅ COMPLETED
 **Effort:** Medium | **Value:** High
 
 Separate list for games you want to buy.
 
 **Implementation:**
-- [ ] Add `isWishlist: Boolean` field to `GameEntity` (default false)
-- [ ] Add database migration
-- [ ] Create `WishlistScreen` (similar to InventoryScreen but filtered)
-- [ ] Add bottom navigation or tab to switch between Inventory/Wishlist
-- [ ] Add "Move to Inventory" action on wishlist items
-- [ ] Add "Add to Wishlist" option in game detail
-- [ ] BGG lookup works same as regular games
-- [ ] Optional: Track desired price, priority, where to buy
+- [x] Add `isWishlist: Boolean` field to `GameEntity` (default false)
+- [x] Add database migration (version 9)
+- [x] Create `WishlistScreen` with game list and empty state
+- [x] Add wishlist navigation button to inventory top bar
+- [x] Add "Move to Inventory" action on wishlist items
+- [x] BGG lookup works same as regular games
+- [ ] Optional: Track desired price, priority, where to buy (future enhancement)
 
-**New files:**
+**Files created:**
 - `ui/wishlist/WishlistScreen.kt`
 - `ui/wishlist/WishlistViewModel.kt`
 
-**Files to modify:**
+**Files modified:**
 - `data/local/entity/GameEntity.kt`
-- `data/local/AppDatabase.kt`
+- `data/local/AppDatabase.kt` (version 9)
+- `data/local/GameDao.kt`
 - `domain/model/Game.kt`
 - `navigation/NavGraph.kt`
 - `data/repository/GameRepository.kt`
+- `ui/inventory/InventoryScreen.kt`
 
 ---
 
@@ -181,34 +182,34 @@ Track individual play sessions with date, players, winner, notes.
 
 ---
 
-### 8. Collection Statistics Dashboard
+### 8. Collection Statistics Dashboard ✅ COMPLETED
 **Effort:** Medium | **Value:** Medium
 
 Overview screen with collection stats and insights.
 
 **Implementation:**
-- [ ] Create `StatsScreen` showing:
+- [x] Create `StatsScreen` showing:
   - Total games count
-  - Games by complexity (pie chart or bars)
-  - Played vs unplayed ratio
+  - Games by complexity (bar chart)
+  - Played vs unplayed ratio (pie chart)
   - Most played games (top 5)
-  - Recently added
-  - Games by player count range
+  - Recently added (top 5)
   - Total estimated play time in collection
   - Average BGG rating of collection
-- [ ] Add navigation to stats (from inventory or settings)
-- [ ] Use simple Compose Canvas for charts or add charting library
+- [x] Add navigation to stats from inventory top bar
+- [x] Use simple Compose Canvas for charts
 
-**New files:**
+**Files created:**
 - `ui/stats/StatsScreen.kt`
 - `ui/stats/StatsViewModel.kt`
-- `ui/components/SimpleBarChart.kt`
-- `ui/components/SimplePieChart.kt`
+- `ui/components/SimpleCharts.kt` (includes pie chart, bar chart, stat card)
 
-**Files to modify:**
+**Files modified:**
 - `navigation/NavGraph.kt`
-- `ui/inventory/InventoryScreen.kt` (add stats button)
-- `data/repository/GameRepository.kt` (add aggregate queries)
+- `ui/inventory/InventoryScreen.kt`
+- `data/local/GameDao.kt` (added aggregate queries)
+- `data/local/PlaySessionDao.kt` (added most played query)
+- `data/repository/GameRepository.kt`
 
 ---
 
@@ -452,6 +453,8 @@ Add test coverage for core logic.
 - [x] "Suggest a Game" button (random game picker with filters)
 - [x] Last Played Date tracking with "Recently Played" sort option
 - [x] Play Log / Game Sessions with play history and logging
+- [x] Collection Statistics Dashboard with charts and insights
+- [x] Wishlist for tracking games you want to buy
 
 ---
 

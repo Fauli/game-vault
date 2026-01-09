@@ -142,6 +142,7 @@ class GameRepository @Inject constructor(
             myRating = myRating,
             played = played,
             lastPlayedAt = lastPlayedAt?.let { Instant.ofEpochMilli(it) },
+            isWishlist = isWishlist,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             createdAt = Instant.ofEpochMilli(createdAt),
@@ -165,10 +166,53 @@ class GameRepository @Inject constructor(
             myRating = myRating,
             played = played,
             lastPlayedAt = lastPlayedAt?.toEpochMilli(),
+            isWishlist = isWishlist,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             createdAt = createdAt.toEpochMilli(),
             updatedAt = Instant.now().toEpochMilli()
         )
+    }
+
+    // Wishlist methods
+    fun getWishlistGames(): Flow<List<Game>> {
+        return gameDao.getWishlistGames().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getInventoryGames(): Flow<List<Game>> {
+        return gameDao.getInventoryGames().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getWishlistCount(): Flow<Int> = gameDao.getWishlistCount()
+
+    suspend fun moveToInventory(gameId: String) {
+        val game = gameDao.getGameById(gameId)
+        game?.let {
+            gameDao.updateGame(it.copy(isWishlist = false, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun moveToWishlist(gameId: String) {
+        val game = gameDao.getGameById(gameId)
+        game?.let {
+            gameDao.updateGame(it.copy(isWishlist = true, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    // Stats methods
+    fun getTotalGameCount(): Flow<Int> = gameDao.getTotalGameCount()
+    fun getPlayedGameCount(): Flow<Int> = gameDao.getPlayedGameCount()
+    fun getUnplayedGameCount(): Flow<Int> = gameDao.getUnplayedGameCount()
+    fun getAverageBggRating(): Flow<Double?> = gameDao.getAverageBggRating()
+    fun getTotalPlayingTime(): Flow<Int?> = gameDao.getTotalPlayingTime()
+
+    fun getRecentlyAddedGames(limit: Int = 5): Flow<List<Game>> {
+        return gameDao.getRecentlyAddedGames(limit).map { entities ->
+            entities.map { it.toDomain() }
+        }
     }
 }

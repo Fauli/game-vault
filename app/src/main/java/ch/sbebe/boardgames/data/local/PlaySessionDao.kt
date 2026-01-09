@@ -40,4 +40,19 @@ interface PlaySessionDao {
 
     @Query("DELETE FROM play_sessions WHERE gameId = :gameId")
     suspend fun deletePlaySessionsForGame(gameId: String)
+
+    // Stats query - returns gameId and play count, sorted by most plays
+    @Query("""
+        SELECT gameId, COUNT(*) as playCount
+        FROM play_sessions
+        GROUP BY gameId
+        ORDER BY playCount DESC
+        LIMIT :limit
+    """)
+    fun getMostPlayedGameIds(limit: Int): Flow<List<GamePlayCount>>
 }
+
+data class GamePlayCount(
+    val gameId: String,
+    val playCount: Int
+)
