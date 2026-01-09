@@ -48,6 +48,8 @@ data class GameDetailState(
     val description: String? = null,
     val categories: List<String> = emptyList(),
     val mechanics: List<String> = emptyList(),
+    val bggImageUrl: String? = null,
+    val isFetchingImage: Boolean = false,
     val isSaved: Boolean = false,
     val isDeleted: Boolean = false,
     val error: String? = null,
@@ -207,7 +209,8 @@ class GameDetailViewModel @Inject constructor(
                             weight = game.weight,
                             description = game.description,
                             categories = game.categories,
-                            mechanics = game.mechanics
+                            mechanics = game.mechanics,
+                            bggImageUrl = game.bggImageUrl
                         )
                     }
                 } else {
@@ -357,6 +360,47 @@ class GameDetailViewModel @Inject constructor(
             }
         }
         _state.update { it.copy(nicePhotoUri = null) }
+    }
+
+    fun fetchBggImage() {
+        val currentState = _state.value
+        val bggId = currentState.bggId ?: return
+
+        _state.update { it.copy(isFetchingImage = true) }
+
+        viewModelScope.launch {
+            val result = bggRepository.getGameDetails(bggId)
+            result.onSuccess { details ->
+                val imageUrl = details.imageUrl
+                if (imageUrl != null) {
+                    // Save to database if not a new game
+                    if (gameId != null && gameId != "new") {
+                        repository.updateBggImageUrl(gameId, imageUrl)
+                        existingGame = existingGame?.copy(bggImageUrl = imageUrl)
+                    }
+                    _state.update {
+                        it.copy(
+                            bggImageUrl = imageUrl,
+                            isFetchingImage = false
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            isFetchingImage = false,
+                            error = "No image available from BGG"
+                        )
+                    }
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        isFetchingImage = false,
+                        error = "Failed to fetch image: ${error.message}"
+                    )
+                }
+            }
+        }
     }
 
     private suspend fun copyPhotoToAppStorage(sourceUri: Uri): String = withContext(Dispatchers.IO) {

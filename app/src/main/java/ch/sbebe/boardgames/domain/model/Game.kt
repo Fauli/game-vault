@@ -22,6 +22,7 @@ data class Game(
     val notes: String? = null,
     val categories: List<String> = emptyList(),
     val mechanics: List<String> = emptyList(),
+    val bggImageUrl: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant
 ) {

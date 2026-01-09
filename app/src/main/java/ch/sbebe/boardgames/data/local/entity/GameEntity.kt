@@ -33,6 +33,7 @@ data class GameEntity(
     val notes: String? = null,
     val categoriesJson: String? = null,
     val mechanicsJson: String? = null,
+    val bggImageUrl: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

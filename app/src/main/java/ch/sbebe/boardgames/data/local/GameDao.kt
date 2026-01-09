@@ -118,6 +118,9 @@ interface GameDao {
     @Query("UPDATE games SET description = :description, updatedAt = :updatedAt WHERE id = :gameId")
     suspend fun updateDescription(gameId: String, description: String, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE games SET bggImageUrl = :imageUrl, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateBggImageUrl(gameId: String, imageUrl: String?, updatedAt: Long = System.currentTimeMillis())
+
     // Categories and mechanics queries
     @Query("UPDATE games SET categoriesJson = :categoriesJson, mechanicsJson = :mechanicsJson, updatedAt = :updatedAt WHERE id = :gameId")
     suspend fun updateCategoriesAndMechanics(gameId: String, categoriesJson: String?, mechanicsJson: String?, updatedAt: Long = System.currentTimeMillis())

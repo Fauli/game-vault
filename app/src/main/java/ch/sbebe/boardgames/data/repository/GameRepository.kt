@@ -224,6 +224,7 @@ class GameRepository @Inject constructor(
                 try { json.decodeFromString<List<String>>(it) }
                 catch (e: Exception) { emptyList() }
             } ?: emptyList(),
+            bggImageUrl = bggImageUrl,
             createdAt = Instant.ofEpochMilli(createdAt),
             updatedAt = Instant.ofEpochMilli(updatedAt)
         )
@@ -250,6 +251,7 @@ class GameRepository @Inject constructor(
             notes = notes,
             categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
             mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null,
+            bggImageUrl = bggImageUrl,
             createdAt = createdAt.toEpochMilli(),
             updatedAt = Instant.now().toEpochMilli()
         )
@@ -314,6 +316,11 @@ class GameRepository @Inject constructor(
 
     suspend fun updateDescription(gameId: String, description: String) {
         gameDao.updateDescription(gameId, description)
+        triggerAutoBackupIfEnabled()
+    }
+
+    suspend fun updateBggImageUrl(gameId: String, imageUrl: String?) {
+        gameDao.updateBggImageUrl(gameId, imageUrl)
         triggerAutoBackupIfEnabled()
     }
 
