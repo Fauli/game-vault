@@ -17,7 +17,9 @@ data class BggGameDetails(
     val playingTime: Int?,
     val thumbnailUrl: String?,
     val imageUrl: String?,
-    val description: String?
+    val description: String?,
+    val categories: List<String> = emptyList(),
+    val mechanics: List<String> = emptyList()
 )
 
 sealed class BggError : Exception() {

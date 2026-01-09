@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import ch.sbebe.boardgames.data.local.AppDatabase
 import ch.sbebe.boardgames.data.local.BggCacheDao
 import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.MIGRATION_11_12
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.ScanDao
 import ch.sbebe.boardgames.data.local.TagDao
@@ -36,6 +37,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "boardgames.db"
         )
+            .addMigrations(MIGRATION_11_12)
             .fallbackToDestructiveMigration()
             .addCallback(SeedDatabaseCallback())
             .build()

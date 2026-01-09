@@ -31,6 +31,8 @@ data class GameEntity(
     val isWishlist: Boolean = false,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
+    val categoriesJson: String? = null,
+    val mechanicsJson: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

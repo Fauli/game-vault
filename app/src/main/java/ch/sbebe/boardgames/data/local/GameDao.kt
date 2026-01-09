@@ -11,19 +11,19 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface GameDao {
-    @Query("SELECT * FROM games ORDER BY title ASC")
+    @Query("SELECT * FROM games WHERE isWishlist = 0 ORDER BY title ASC")
     fun getAllGames(): Flow<List<GameEntity>>
 
-    @Query("SELECT * FROM games ORDER BY createdAt DESC")
+    @Query("SELECT * FROM games WHERE isWishlist = 0 ORDER BY createdAt DESC")
     fun getAllGamesByRecent(): Flow<List<GameEntity>>
 
-    @Query("SELECT * FROM games ORDER BY CASE WHEN lastPlayedAt IS NULL THEN 1 ELSE 0 END, lastPlayedAt DESC, title ASC")
+    @Query("SELECT * FROM games WHERE isWishlist = 0 ORDER BY CASE WHEN lastPlayedAt IS NULL THEN 1 ELSE 0 END, lastPlayedAt DESC, title ASC")
     fun getAllGamesByLastPlayed(): Flow<List<GameEntity>>
 
-    @Query("SELECT * FROM games WHERE played = :played ORDER BY title ASC")
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND played = :played ORDER BY title ASC")
     fun getGamesByPlayedStatus(played: Boolean): Flow<List<GameEntity>>
 
-    @Query("SELECT * FROM games WHERE title LIKE '%' || :query || '%' OR normalizedTitle LIKE '%' || :query || '%' ORDER BY title ASC")
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND (title LIKE '%' || :query || '%' OR normalizedTitle LIKE '%' || :query || '%') ORDER BY title ASC")
     fun searchGames(query: String): Flow<List<GameEntity>>
 
     @Query("SELECT * FROM games WHERE id = :id")
@@ -117,4 +117,11 @@ interface GameDao {
 
     @Query("UPDATE games SET description = :description, updatedAt = :updatedAt WHERE id = :gameId")
     suspend fun updateDescription(gameId: String, description: String, updatedAt: Long = System.currentTimeMillis())
+
+    // Categories and mechanics queries
+    @Query("UPDATE games SET categoriesJson = :categoriesJson, mechanicsJson = :mechanicsJson, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateCategoriesAndMechanics(gameId: String, categoriesJson: String?, mechanicsJson: String?, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM games WHERE bggId IS NOT NULL AND categoriesJson IS NULL AND isWishlist = 0")
+    suspend fun getGamesNeedingEnrichment(): List<GameEntity>
 }

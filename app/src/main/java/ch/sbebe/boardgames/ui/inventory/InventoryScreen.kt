@@ -113,6 +113,8 @@ fun InventoryScreen(
     val isOffline by viewModel.isOffline.collectAsState()
     val filterCounts by viewModel.filterCounts.collectAsState()
     val allTags by viewModel.allTags.collectAsState()
+    val allCategories by viewModel.allCategories.collectAsState()
+    val allMechanics by viewModel.allMechanics.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     var showPlayerCountMenu by remember { mutableStateOf(false) }
@@ -120,6 +122,8 @@ fun InventoryScreen(
     var showComplexityMenu by remember { mutableStateOf(false) }
     var showPlayedMenu by remember { mutableStateOf(false) }
     var showTagMenu by remember { mutableStateOf(false) }
+    var showCategoryMenu by remember { mutableStateOf(false) }
+    var showMechanicMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
@@ -535,6 +539,114 @@ fun InventoryScreen(
                                             }
                                         }
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    // Category filter
+                    if (allCategories.isNotEmpty()) {
+                        item {
+                            Box {
+                                FilterChip(
+                                    selected = filters.selectedCategories.isNotEmpty(),
+                                    onClick = { showCategoryMenu = true },
+                                    label = {
+                                        Text(
+                                            when {
+                                                filters.selectedCategories.isEmpty() -> "Category"
+                                                filters.selectedCategories.size == 1 -> filters.selectedCategories.first()
+                                                else -> "${filters.selectedCategories.size} categories"
+                                            }
+                                        )
+                                    },
+                                    trailingIcon = if (filters.selectedCategories.isNotEmpty()) {
+                                        {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Clear filter",
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clickable { viewModel.clearCategoryFilter() }
+                                            )
+                                        }
+                                    } else null
+                                )
+                                DropdownMenu(
+                                    expanded = showCategoryMenu,
+                                    onDismissRequest = { showCategoryMenu = false }
+                                ) {
+                                    allCategories.forEach { category ->
+                                        DropdownMenuItem(
+                                            text = { Text(category) },
+                                            onClick = {
+                                                viewModel.onCategoryFilterToggle(category)
+                                            },
+                                            trailingIcon = {
+                                                if (category in filters.selectedCategories) {
+                                                    Icon(
+                                                        Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Mechanic filter
+                    if (allMechanics.isNotEmpty()) {
+                        item {
+                            Box {
+                                FilterChip(
+                                    selected = filters.selectedMechanics.isNotEmpty(),
+                                    onClick = { showMechanicMenu = true },
+                                    label = {
+                                        Text(
+                                            when {
+                                                filters.selectedMechanics.isEmpty() -> "Mechanic"
+                                                filters.selectedMechanics.size == 1 -> filters.selectedMechanics.first()
+                                                else -> "${filters.selectedMechanics.size} mechanics"
+                                            }
+                                        )
+                                    },
+                                    trailingIcon = if (filters.selectedMechanics.isNotEmpty()) {
+                                        {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Clear filter",
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clickable { viewModel.clearMechanicFilter() }
+                                            )
+                                        }
+                                    } else null
+                                )
+                                DropdownMenu(
+                                    expanded = showMechanicMenu,
+                                    onDismissRequest = { showMechanicMenu = false }
+                                ) {
+                                    allMechanics.forEach { mechanic ->
+                                        DropdownMenuItem(
+                                            text = { Text(mechanic) },
+                                            onClick = {
+                                                viewModel.onMechanicFilterToggle(mechanic)
+                                            },
+                                            trailingIcon = {
+                                                if (mechanic in filters.selectedMechanics) {
+                                                    Icon(
+                                                        Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }

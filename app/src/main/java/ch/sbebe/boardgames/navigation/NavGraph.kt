@@ -17,8 +17,8 @@ import ch.sbebe.boardgames.ui.wishlist.WishlistScreen
 
 sealed class Screen(val route: String) {
     data object Inventory : Screen("inventory")
-    data object GameDetail : Screen("game/{gameId}") {
-        fun createRoute(gameId: String) = "game/$gameId"
+    data object GameDetail : Screen("game/{gameId}?isWishlist={isWishlist}") {
+        fun createRoute(gameId: String, isWishlist: Boolean = false) = "game/$gameId?isWishlist=$isWishlist"
     }
     data object Camera : Screen("camera")
     data object ScanResults : Screen("scan-results/{sessionId}") {
@@ -65,13 +65,19 @@ fun NavGraph(
             arguments = listOf(
                 navArgument("gameId") {
                     type = NavType.StringType
+                },
+                navArgument("isWishlist") {
+                    type = NavType.BoolType
+                    defaultValue = false
                 }
             )
-        ) {
+        ) { backStackEntry ->
+            val isWishlist = backStackEntry.arguments?.getBoolean("isWishlist") ?: false
             GameDetailScreen(
                 onNavigateBack = {
                     navController.popBackStack()
-                }
+                },
+                isWishlistMode = isWishlist
             )
         }
 
@@ -135,10 +141,10 @@ fun NavGraph(
         composable(Screen.Wishlist.route) {
             WishlistScreen(
                 onGameClick = { gameId ->
-                    navController.navigate(Screen.GameDetail.createRoute(gameId))
+                    navController.navigate(Screen.GameDetail.createRoute(gameId, isWishlist = true))
                 },
                 onAddClick = {
-                    navController.navigate(Screen.GameDetail.createRoute("new"))
+                    navController.navigate(Screen.GameDetail.createRoute("new", isWishlist = true))
                 },
                 onNavigateBack = {
                     navController.popBackStack()

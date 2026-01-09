@@ -20,6 +20,8 @@ data class Game(
     val isWishlist: Boolean = false,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
+    val categories: List<String> = emptyList(),
+    val mechanics: List<String> = emptyList(),
     val createdAt: Instant,
     val updatedAt: Instant
 ) {

@@ -162,7 +162,15 @@ class BggRepository @Inject constructor(
             playingTime = playingTime,
             thumbnailUrl = thumbnailUrl,
             imageUrl = imageUrl,
-            description = description
+            description = description,
+            categories = categoriesJson?.let {
+                try { json.decodeFromString<List<String>>(it) }
+                catch (e: Exception) { emptyList() }
+            } ?: emptyList(),
+            mechanics = mechanicsJson?.let {
+                try { json.decodeFromString<List<String>>(it) }
+                catch (e: Exception) { emptyList() }
+            } ?: emptyList()
         )
     }
 
@@ -178,7 +186,9 @@ class BggRepository @Inject constructor(
             playingTime = playingTime,
             thumbnailUrl = thumbnailUrl,
             imageUrl = imageUrl,
-            description = description
+            description = description,
+            categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
+            mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null
         )
     }
 

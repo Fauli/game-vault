@@ -25,6 +25,8 @@ data class BggCacheEntity(
     val thumbnailUrl: String?,
     val imageUrl: String?,
     val description: String?,
+    val categoriesJson: String? = null,
+    val mechanicsJson: String? = null,
     val cachedAt: Long = System.currentTimeMillis()
 ) {
     companion object {

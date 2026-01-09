@@ -94,14 +94,18 @@ data class InventoryFilters(
     val playingTime: PlayingTimeFilter = PlayingTimeFilter.ANY,
     val complexity: ComplexityFilter = ComplexityFilter.ANY,
     val played: PlayedFilter = PlayedFilter.ALL,
-    val selectedTagIds: Set<String> = emptySet()
+    val selectedTagIds: Set<String> = emptySet(),
+    val selectedCategories: Set<String> = emptySet(),
+    val selectedMechanics: Set<String> = emptySet()
 ) {
     val activeCount: Int get() = listOf(
         playerCount != null,
         playingTime != PlayingTimeFilter.ANY,
         complexity != ComplexityFilter.ANY,
         played != PlayedFilter.ALL,
-        selectedTagIds.isNotEmpty()
+        selectedTagIds.isNotEmpty(),
+        selectedCategories.isNotEmpty(),
+        selectedMechanics.isNotEmpty()
     ).count { it }
 }
 
@@ -125,6 +129,12 @@ class InventoryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val allTags: StateFlow<List<Tag>> = tagRepository.getAllTags()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allCategories: StateFlow<List<String>> = repository.getAllCategories()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allMechanics: StateFlow<List<String>> = repository.getAllMechanics()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _searchQuery = MutableStateFlow("")
@@ -235,8 +245,13 @@ class InventoryViewModel @Inject constructor(
             val matchesPlayed = filters.played.matches(game.played)
             val matchesTags = filters.selectedTagIds.isEmpty() ||
                 tagMappings[game.id]?.any { it in filters.selectedTagIds } == true
+            val matchesCategories = filters.selectedCategories.isEmpty() ||
+                game.categories.any { it in filters.selectedCategories }
+            val matchesMechanics = filters.selectedMechanics.isEmpty() ||
+                game.mechanics.any { it in filters.selectedMechanics }
 
-            matchesPlayerCount && matchesPlayingTime && matchesComplexity && matchesPlayed && matchesTags
+            matchesPlayerCount && matchesPlayingTime && matchesComplexity &&
+                matchesPlayed && matchesTags && matchesCategories && matchesMechanics
         }
     }
         .stateIn(
@@ -285,6 +300,34 @@ class InventoryViewModel @Inject constructor(
 
     fun clearTagFilter() {
         _filters.value = _filters.value.copy(selectedTagIds = emptySet())
+    }
+
+    fun onCategoryFilterToggle(category: String) {
+        val currentCategories = _filters.value.selectedCategories
+        val newCategories = if (category in currentCategories) {
+            currentCategories - category
+        } else {
+            currentCategories + category
+        }
+        _filters.value = _filters.value.copy(selectedCategories = newCategories)
+    }
+
+    fun clearCategoryFilter() {
+        _filters.value = _filters.value.copy(selectedCategories = emptySet())
+    }
+
+    fun onMechanicFilterToggle(mechanic: String) {
+        val currentMechanics = _filters.value.selectedMechanics
+        val newMechanics = if (mechanic in currentMechanics) {
+            currentMechanics - mechanic
+        } else {
+            currentMechanics + mechanic
+        }
+        _filters.value = _filters.value.copy(selectedMechanics = newMechanics)
+    }
+
+    fun clearMechanicFilter() {
+        _filters.value = _filters.value.copy(selectedMechanics = emptySet())
     }
 
     fun clearAllFilters() {

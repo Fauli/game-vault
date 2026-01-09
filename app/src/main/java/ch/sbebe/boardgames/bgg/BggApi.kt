@@ -145,6 +145,8 @@ class BggApi @Inject constructor(
         var thumbnailUrl: String? = null
         var imageUrl: String? = null
         var description: String? = null
+        val categories = mutableListOf<String>()
+        val mechanics = mutableListOf<String>()
         var inItem = false
 
         while (eventType != XmlPullParser.END_DOCUMENT) {
@@ -205,6 +207,16 @@ class BggApi @Inject constructor(
                                 weight = parser.getAttributeValue(null, "value")?.toDoubleOrNull()
                             }
                         }
+                        "link" -> {
+                            if (inItem) {
+                                val linkType = parser.getAttributeValue(null, "type")
+                                val linkValue = parser.getAttributeValue(null, "value")
+                                when (linkType) {
+                                    "boardgamecategory" -> linkValue?.let { categories.add(it) }
+                                    "boardgamemechanic" -> linkValue?.let { mechanics.add(it) }
+                                }
+                            }
+                        }
                     }
                 }
                 XmlPullParser.END_TAG -> {
@@ -228,7 +240,9 @@ class BggApi @Inject constructor(
                 playingTime = playingTime,
                 thumbnailUrl = thumbnailUrl,
                 imageUrl = imageUrl,
-                description = description
+                description = description,
+                categories = categories,
+                mechanics = mechanics
             )
         } else {
             null

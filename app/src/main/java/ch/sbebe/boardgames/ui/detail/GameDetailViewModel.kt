@@ -31,6 +31,7 @@ import javax.inject.Inject
 data class GameDetailState(
     val isLoading: Boolean = true,
     val isNewGame: Boolean = false,
+    val isWishlistMode: Boolean = false,
     val title: String = "",
     val myRating: Int? = null,
     val played: Boolean = false,
@@ -45,6 +46,8 @@ data class GameDetailState(
     val playingTime: Int? = null,
     val weight: Double? = null,
     val description: String? = null,
+    val categories: List<String> = emptyList(),
+    val mechanics: List<String> = emptyList(),
     val isSaved: Boolean = false,
     val isDeleted: Boolean = false,
     val error: String? = null,
@@ -202,7 +205,9 @@ class GameDetailViewModel @Inject constructor(
                             yearPublished = game.yearPublished,
                             playingTime = game.playingTime,
                             weight = game.weight,
-                            description = game.description
+                            description = game.description,
+                            categories = game.categories,
+                            mechanics = game.mechanics
                         )
                     }
                 } else {
@@ -304,6 +309,8 @@ class GameDetailViewModel @Inject constructor(
                         playingTime = details.playingTime,
                         weight = details.weight,
                         description = details.description,
+                        categories = details.categories,
+                        mechanics = details.mechanics,
                         showBggSearchDialog = false,
                         bggSearchResults = emptyList(),
                         isSearchingBgg = false
@@ -408,7 +415,10 @@ class GameDetailViewModel @Inject constructor(
                             yearPublished = currentState.yearPublished,
                             playingTime = currentState.playingTime,
                             weight = currentState.weight,
-                            description = currentState.description
+                            description = currentState.description,
+                            categories = currentState.categories,
+                            mechanics = currentState.mechanics,
+                            isWishlist = currentState.isWishlistMode
                         )
                     )
                 } else {
@@ -430,7 +440,9 @@ class GameDetailViewModel @Inject constructor(
                                 yearPublished = currentState.yearPublished,
                                 playingTime = currentState.playingTime,
                                 weight = currentState.weight,
-                                description = currentState.description
+                                description = currentState.description,
+                                categories = currentState.categories,
+                                mechanics = currentState.mechanics
                             )
                         )
                     }
@@ -459,6 +471,10 @@ class GameDetailViewModel @Inject constructor(
 
     fun clearError() {
         _state.update { it.copy(error = null) }
+    }
+
+    fun setWishlistMode(isWishlist: Boolean) {
+        _state.update { it.copy(isWishlistMode = isWishlist) }
     }
 
     // Play session functions

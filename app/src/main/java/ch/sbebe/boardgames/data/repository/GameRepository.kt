@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -33,6 +35,7 @@ class GameRepository @Inject constructor(
         private const val TAG = "GameRepository"
     }
 
+    private val json = Json { ignoreUnknownKeys = true }
     private val backupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun triggerAutoBackupIfEnabled() {
@@ -213,6 +216,14 @@ class GameRepository @Inject constructor(
             isWishlist = isWishlist,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
+            categories = categoriesJson?.let {
+                try { json.decodeFromString<List<String>>(it) }
+                catch (e: Exception) { emptyList() }
+            } ?: emptyList(),
+            mechanics = mechanicsJson?.let {
+                try { json.decodeFromString<List<String>>(it) }
+                catch (e: Exception) { emptyList() }
+            } ?: emptyList(),
             createdAt = Instant.ofEpochMilli(createdAt),
             updatedAt = Instant.ofEpochMilli(updatedAt)
         )
@@ -237,6 +248,8 @@ class GameRepository @Inject constructor(
             isWishlist = isWishlist,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
+            categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
+            mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null,
             createdAt = createdAt.toEpochMilli(),
             updatedAt = Instant.now().toEpochMilli()
         )
@@ -302,6 +315,46 @@ class GameRepository @Inject constructor(
     suspend fun updateDescription(gameId: String, description: String) {
         gameDao.updateDescription(gameId, description)
         triggerAutoBackupIfEnabled()
+    }
+
+    // Categories and mechanics methods
+    fun getAllCategories(): Flow<List<String>> {
+        return gameDao.getAllGames().map { entities ->
+            entities
+                .flatMap { entity ->
+                    entity.categoriesJson?.let {
+                        try { json.decodeFromString<List<String>>(it) }
+                        catch (e: Exception) { emptyList() }
+                    } ?: emptyList()
+                }
+                .distinct()
+                .sorted()
+        }
+    }
+
+    fun getAllMechanics(): Flow<List<String>> {
+        return gameDao.getAllGames().map { entities ->
+            entities
+                .flatMap { entity ->
+                    entity.mechanicsJson?.let {
+                        try { json.decodeFromString<List<String>>(it) }
+                        catch (e: Exception) { emptyList() }
+                    } ?: emptyList()
+                }
+                .distinct()
+                .sorted()
+        }
+    }
+
+    suspend fun updateCategoriesAndMechanics(gameId: String, categories: List<String>, mechanics: List<String>) {
+        val categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null
+        val mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null
+        gameDao.updateCategoriesAndMechanics(gameId, categoriesJson, mechanicsJson)
+        triggerAutoBackupIfEnabled()
+    }
+
+    suspend fun getGamesNeedingEnrichment(): List<Game> {
+        return gameDao.getGamesNeedingEnrichment().map { it.toDomain() }
     }
 
     /**

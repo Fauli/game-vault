@@ -90,8 +90,14 @@ import coil.compose.AsyncImage
 @Composable
 fun GameDetailScreen(
     onNavigateBack: () -> Unit,
+    isWishlistMode: Boolean = false,
     viewModel: GameDetailViewModel = hiltViewModel()
 ) {
+    // Set wishlist mode in viewmodel
+    LaunchedEffect(isWishlistMode) {
+        viewModel.setWishlistMode(isWishlistMode)
+    }
+
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -804,6 +810,59 @@ fun GameDetailScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+
+                // Categories & Mechanics section
+                if (state.categories.isNotEmpty() || state.mechanics.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            if (state.categories.isNotEmpty()) {
+                                Text(
+                                    text = "Categories",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    state.categories.forEach { category ->
+                                        androidx.compose.material3.AssistChip(
+                                            onClick = { },
+                                            label = { Text(category) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (state.categories.isNotEmpty() && state.mechanics.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+
+                            if (state.mechanics.isNotEmpty()) {
+                                Text(
+                                    text = "Mechanics",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    state.mechanics.forEach { mechanic ->
+                                        androidx.compose.material3.AssistChip(
+                                            onClick = { },
+                                            label = { Text(mechanic) }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

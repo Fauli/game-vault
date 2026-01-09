@@ -177,7 +177,11 @@ class BggScraper @Inject constructor(
             val imagePattern = Regex("""<meta\s+property="og:image"\s+content="([^"]+)"""")
             val imageUrl = imagePattern.find(fullHtml)?.groupValues?.get(1)
 
-            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, time: $playingTime")
+            // Extract categories and mechanics from the links section in HTML
+            val categories = extractLinksFromHtml(fullHtml, "boardgamecategory")
+            val mechanics = extractLinksFromHtml(fullHtml, "boardgamemechanic")
+
+            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, time: $playingTime, categories: ${categories.size}, mechanics: ${mechanics.size}")
 
             return BggGameDetails(
                 id = bggId,
@@ -190,12 +194,57 @@ class BggScraper @Inject constructor(
                 playingTime = playingTime,
                 thumbnailUrl = imageUrl,
                 imageUrl = imageUrl,
-                description = null
+                description = null,
+                categories = categories,
+                mechanics = mechanics
             )
         } catch (e: Exception) {
             Log.e(TAG, "Chunk parsing error: ${e.message}", e)
             return null
         }
+    }
+
+    /**
+     * Extract category or mechanic links from the BGG HTML page.
+     * BGG embeds these in the page as links with specific hrefs like /boardgamecategory/1234/name
+     */
+    private fun extractLinksFromHtml(html: String, linkType: String): List<String> {
+        val results = mutableListOf<String>()
+        try {
+            // Pattern matches links like: <a href="/boardgamecategory/1029/negotiation">Negotiation</a>
+            // or in the geekitemPreload JSON: "links":{"boardgamecategory":[{"name":"Negotiation",...}]}
+
+            // First try to extract from the links JSON structure
+            val linksStart = html.indexOf("\"$linkType\":[")
+            if (linksStart != -1) {
+                val linksEnd = html.indexOf("]", linksStart)
+                if (linksEnd != -1) {
+                    val linksSection = html.substring(linksStart, linksEnd + 1)
+                    // Extract names from the JSON array
+                    val namePattern = Regex(""""name"\s*:\s*"([^"]+)"""")
+                    namePattern.findAll(linksSection).forEach { match ->
+                        val name = decodeHtmlEntities(match.groupValues[1])
+                        if (name.isNotBlank() && name !in results) {
+                            results.add(name)
+                        }
+                    }
+                }
+            }
+
+            // Fallback: extract from HTML links if JSON extraction didn't find any
+            if (results.isEmpty()) {
+                val linkPattern = Regex("""<a\s+href="/$linkType/\d+/[^"]*"[^>]*>([^<]+)</a>""", RegexOption.IGNORE_CASE)
+                linkPattern.findAll(html).forEach { match ->
+                    val name = decodeHtmlEntities(match.groupValues[1]).trim()
+                    if (name.isNotBlank() && name !in results) {
+                        results.add(name)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error extracting $linkType links: ${e.message}")
+        }
+        return results
     }
 
     private fun parseMetaTagDetails(bggId: Int, html: String): BggGameDetails? {
@@ -213,7 +262,11 @@ class BggScraper @Inject constructor(
         val imagePattern = Regex("""<meta\s+property="og:image"\s+content="([^"]+)"""")
         val imageUrl = imagePattern.find(html)?.groupValues?.get(1)
 
-        Log.d(TAG, "Parsed meta tags - name: $name, year: $yearPublished, image: ${imageUrl?.take(50)}")
+        // Try to extract categories and mechanics even in fallback mode
+        val categories = extractLinksFromHtml(html, "boardgamecategory")
+        val mechanics = extractLinksFromHtml(html, "boardgamemechanic")
+
+        Log.d(TAG, "Parsed meta tags - name: $name, year: $yearPublished, image: ${imageUrl?.take(50)}, categories: ${categories.size}, mechanics: ${mechanics.size}")
 
         return BggGameDetails(
             id = bggId,
@@ -226,7 +279,9 @@ class BggScraper @Inject constructor(
             playingTime = null,
             thumbnailUrl = imageUrl,
             imageUrl = imageUrl,
-            description = null
+            description = null,
+            categories = categories,
+            mechanics = mechanics
         )
     }
 
