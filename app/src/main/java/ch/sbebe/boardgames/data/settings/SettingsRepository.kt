@@ -1,6 +1,8 @@
 package ch.sbebe.boardgames.data.settings
 
 import android.content.Context
+import android.net.Uri
+import androidx.core.net.toUri
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -52,6 +54,15 @@ class SettingsRepository @Inject constructor(
 
     private val _bggDataSource = MutableStateFlow(getBggDataSource())
     val bggDataSource: StateFlow<BggDataSource> = _bggDataSource.asStateFlow()
+
+    private val _backupFolderUri = MutableStateFlow(getBackupFolderUri())
+    val backupFolderUri: StateFlow<Uri?> = _backupFolderUri.asStateFlow()
+
+    private val _isAutoBackupEnabled = MutableStateFlow(isAutoBackupEnabled())
+    val autoBackupEnabled: StateFlow<Boolean> = _isAutoBackupEnabled.asStateFlow()
+
+    private val _lastBackupTimestamp = MutableStateFlow(getLastBackupTimestamp())
+    val lastBackupTimestamp: StateFlow<Long?> = _lastBackupTimestamp.asStateFlow()
 
     fun getAnthropicApiKey(): String? {
         return encryptedPrefs.getString(KEY_ANTHROPIC_API_KEY, null)
@@ -141,11 +152,62 @@ class SettingsRepository @Inject constructor(
         _bggDataSource.value = source
     }
 
+    // Backup folder settings
+    fun getBackupFolderUri(): Uri? {
+        val uriString = prefs.getString(KEY_BACKUP_FOLDER_URI, null)
+        return uriString?.toUri()
+    }
+
+    fun setBackupFolderUri(uri: Uri?) {
+        prefs.edit().apply {
+            if (uri == null) {
+                remove(KEY_BACKUP_FOLDER_URI)
+            } else {
+                putString(KEY_BACKUP_FOLDER_URI, uri.toString())
+            }
+            apply()
+        }
+        _backupFolderUri.value = uri
+    }
+
+    fun hasBackupFolder(): Boolean {
+        return getBackupFolderUri() != null
+    }
+
+    fun isAutoBackupEnabled(): Boolean {
+        return prefs.getBoolean(KEY_AUTO_BACKUP_ENABLED, false)
+    }
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled).apply()
+        _isAutoBackupEnabled.value = enabled
+    }
+
+    fun getLastBackupTimestamp(): Long? {
+        val timestamp = prefs.getLong(KEY_LAST_BACKUP_TIMESTAMP, -1L)
+        return if (timestamp == -1L) null else timestamp
+    }
+
+    fun setLastBackupTimestamp(timestamp: Long?) {
+        prefs.edit().apply {
+            if (timestamp == null) {
+                remove(KEY_LAST_BACKUP_TIMESTAMP)
+            } else {
+                putLong(KEY_LAST_BACKUP_TIMESTAMP, timestamp)
+            }
+            apply()
+        }
+        _lastBackupTimestamp.value = timestamp
+    }
+
     companion object {
         private const val KEY_ANTHROPIC_API_KEY = "anthropic_api_key"
         private const val KEY_BGG_API_TOKEN = "bgg_api_token"
         private const val KEY_OPENAI_API_KEY = "openai_api_key"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_BGG_DATA_SOURCE = "bgg_data_source"
+        private const val KEY_BACKUP_FOLDER_URI = "backup_folder_uri"
+        private const val KEY_AUTO_BACKUP_ENABLED = "auto_backup_enabled"
+        private const val KEY_LAST_BACKUP_TIMESTAMP = "last_backup_timestamp"
     }
 }

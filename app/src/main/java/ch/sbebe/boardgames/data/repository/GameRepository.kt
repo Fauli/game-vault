@@ -1,10 +1,17 @@
 package ch.sbebe.boardgames.data.repository
 
+import android.util.Log
+import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
+import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.domain.model.Game
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -12,8 +19,26 @@ import javax.inject.Singleton
 
 @Singleton
 class GameRepository @Inject constructor(
-    private val gameDao: GameDao
+    private val gameDao: GameDao,
+    private val backupRepository: BackupRepository,
+    private val settingsRepository: SettingsRepository
 ) {
+    companion object {
+        private const val TAG = "GameRepository"
+    }
+
+    private val backupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun triggerAutoBackupIfEnabled() {
+        if (settingsRepository.isAutoBackupEnabled() && settingsRepository.hasBackupFolder()) {
+            backupScope.launch {
+                val result = backupRepository.autoBackupToFolder()
+                result.onFailure { e ->
+                    Log.e(TAG, "Auto-backup failed", e)
+                }
+            }
+        }
+    }
     fun getAllGames(): Flow<List<Game>> {
         return gameDao.getAllGames().map { entities ->
             entities.map { it.toDomain() }
@@ -59,6 +84,7 @@ class GameRepository @Inject constructor(
             updatedAt = now
         )
         gameDao.insertGame(entity)
+        triggerAutoBackupIfEnabled()
         return entity.toDomain()
     }
 
@@ -98,6 +124,7 @@ class GameRepository @Inject constructor(
             updatedAt = now
         )
         gameDao.insertGame(entity)
+        triggerAutoBackupIfEnabled()
         return entity.toDomain()
     }
 
@@ -120,10 +147,12 @@ class GameRepository @Inject constructor(
 
     suspend fun updateGame(game: Game) {
         gameDao.updateGame(game.toEntity())
+        triggerAutoBackupIfEnabled()
     }
 
     suspend fun deleteGame(id: String) {
         gameDao.deleteGameById(id)
+        triggerAutoBackupIfEnabled()
     }
 
     private fun GameEntity.toDomain(): Game {
@@ -193,6 +222,7 @@ class GameRepository @Inject constructor(
         val game = gameDao.getGameById(gameId)
         game?.let {
             gameDao.updateGame(it.copy(isWishlist = false, updatedAt = System.currentTimeMillis()))
+            triggerAutoBackupIfEnabled()
         }
     }
 
@@ -200,6 +230,7 @@ class GameRepository @Inject constructor(
         val game = gameDao.getGameById(gameId)
         game?.let {
             gameDao.updateGame(it.copy(isWishlist = true, updatedAt = System.currentTimeMillis()))
+            triggerAutoBackupIfEnabled()
         }
     }
 

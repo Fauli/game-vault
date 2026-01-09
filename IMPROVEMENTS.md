@@ -467,6 +467,7 @@ Add test coverage for core logic.
 - [x] BGG Web Scraper (works without API token while waiting for approval)
 - [x] OpenAI/ChatGPT Vision as alternative to Claude for game detection
 - [x] Swipe Actions on game list (swipe right: toggle played, swipe left: delete with confirmation)
+- [x] Auto-Backup to user-selected folder (supports cloud-synced folders like Google Drive/Dropbox)
 
 ---
 

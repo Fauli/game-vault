@@ -28,8 +28,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Palette
@@ -56,6 +59,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -115,6 +119,27 @@ fun SettingsScreen(
         uri?.let { viewModel.importFromFile(it) }
     }
 
+    // Auto-backup folder picker
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let { folderUri ->
+            // Take persistent permission
+            val takeFlags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            try {
+                viewModel.setBackupFolderUri(folderUri)
+            } catch (e: Exception) {
+                // Handle permission error
+            }
+        }
+    }
+
+    // Auto-backup state
+    val backupFolderUri by viewModel.backupFolderUri.collectAsState()
+    val isAutoBackupEnabled by viewModel.isAutoBackupEnabled.collectAsState()
+    val lastBackupTimestamp by viewModel.lastBackupTimestamp.collectAsState()
+
     LaunchedEffect(state.isSaved) {
         if (state.isSaved) {
             snackbarHostState.showSnackbar("Settings saved")
@@ -151,6 +176,32 @@ fun SettingsScreen(
         state.error?.let { error ->
             snackbarHostState.showSnackbar(error)
             viewModel.clearError()
+        }
+    }
+
+    LaunchedEffect(state.backupSuccess) {
+        state.backupSuccess?.let { count ->
+            snackbarHostState.showSnackbar("Backed up $count games")
+            viewModel.clearBackupSuccess()
+        }
+    }
+
+    LaunchedEffect(state.restoreResult) {
+        state.restoreResult?.let { result ->
+            val message = buildString {
+                append("Restore complete: ")
+                if (result.imported > 0) append("${result.imported} added")
+                if (result.updated > 0) {
+                    if (result.imported > 0) append(", ")
+                    append("${result.updated} updated")
+                }
+                if (result.skipped > 0) {
+                    if (result.imported > 0 || result.updated > 0) append(", ")
+                    append("${result.skipped} skipped")
+                }
+            }
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearRestoreResult()
         }
     }
 
@@ -566,6 +617,179 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Auto-Backup section
+            Card(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    SectionHeader(
+                        icon = Icons.Default.CloudSync,
+                        title = "Auto-Backup"
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Automatically backup your collection to a folder. Use a cloud-synced folder (Google Drive, Dropbox) for automatic cloud backup.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Backup folder selection
+                    Text(
+                        text = "Backup Folder",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (backupFolderUri != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Folder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = backupFolderUri?.lastPathSegment?.replace("primary:", "") ?: "Selected folder",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    } else {
+                        Text(
+                            text = "No folder selected",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { folderPickerLauncher.launch(null) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Default.FolderOpen,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (backupFolderUri != null) "Change" else "Choose Folder")
+                        }
+                        if (backupFolderUri != null) {
+                            OutlinedButton(
+                                onClick = { viewModel.clearBackupFolder() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+
+                    if (backupFolderUri != null) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        HorizontalDivider()
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Auto-backup toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Auto-backup on changes",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = "Backup when games are added, updated, or deleted",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isAutoBackupEnabled,
+                                onCheckedChange = { viewModel.setAutoBackupEnabled(it) }
+                            )
+                        }
+
+                        // Last backup timestamp
+                        lastBackupTimestamp?.let { timestamp ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val dateFormat = SimpleDateFormat("MMM d, yyyy 'at' h:mm a", Locale.getDefault())
+                            Text(
+                                text = "Last backup: ${dateFormat.format(Date(timestamp))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Manual backup/restore buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { viewModel.backupNow() },
+                                enabled = !state.isBackingUp && !state.isRestoring,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (state.isBackingUp) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.Upload,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Backup Now")
+                            }
+                            OutlinedButton(
+                                onClick = { viewModel.restoreFromBackup() },
+                                enabled = !state.isBackingUp && !state.isRestoring,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (state.isRestoring) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.Download,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Restore")
+                            }
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 

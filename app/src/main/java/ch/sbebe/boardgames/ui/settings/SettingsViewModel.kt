@@ -34,7 +34,12 @@ data class SettingsState(
     val isImporting: Boolean = false,
     val exportSuccess: Int? = null,
     val importResult: ImportResult? = null,
-    val error: String? = null
+    val error: String? = null,
+    // Auto-backup state
+    val isBackingUp: Boolean = false,
+    val isRestoring: Boolean = false,
+    val backupSuccess: Int? = null,
+    val restoreResult: ImportResult? = null
 )
 
 @HiltViewModel
@@ -43,6 +48,10 @@ class SettingsViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val tagRepository: TagRepository
 ) : ViewModel() {
+    // Backup folder state
+    val backupFolderUri = settingsRepository.backupFolderUri
+    val isAutoBackupEnabled = settingsRepository.autoBackupEnabled
+    val lastBackupTimestamp = settingsRepository.lastBackupTimestamp
 
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -227,6 +236,66 @@ class SettingsViewModel @Inject constructor(
             }
             tagRepository.initializeDefaultTags()
         }
+    }
+
+    // Auto-backup methods
+    fun setBackupFolderUri(uri: android.net.Uri) {
+        settingsRepository.setBackupFolderUri(uri)
+    }
+
+    fun clearBackupFolder() {
+        settingsRepository.setBackupFolderUri(null)
+        settingsRepository.setAutoBackupEnabled(false)
+    }
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        settingsRepository.setAutoBackupEnabled(enabled)
+    }
+
+    fun backupNow() {
+        _state.update { it.copy(isBackingUp = true, error = null) }
+        viewModelScope.launch {
+            val result = backupRepository.autoBackupToFolder()
+            result.fold(
+                onSuccess = { count ->
+                    _state.update {
+                        it.copy(isBackingUp = false, backupSuccess = count)
+                    }
+                },
+                onFailure = { e ->
+                    _state.update {
+                        it.copy(isBackingUp = false, error = "Backup failed: ${e.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    fun restoreFromBackup() {
+        _state.update { it.copy(isRestoring = true, error = null) }
+        viewModelScope.launch {
+            val result = backupRepository.restoreFromFolder()
+            result.fold(
+                onSuccess = { importResult ->
+                    _state.update {
+                        it.copy(isRestoring = false, restoreResult = importResult)
+                    }
+                },
+                onFailure = { e ->
+                    _state.update {
+                        it.copy(isRestoring = false, error = "Restore failed: ${e.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    fun clearBackupSuccess() {
+        _state.update { it.copy(backupSuccess = null) }
+    }
+
+    fun clearRestoreResult() {
+        _state.update { it.copy(restoreResult = null) }
     }
 
     companion object {
