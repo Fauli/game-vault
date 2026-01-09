@@ -144,17 +144,7 @@ fun InventoryScreen(
                         ) {
                             SortOrder.entries.forEach { order ->
                                 DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            when (order) {
-                                                SortOrder.ALPHABETICAL -> "A-Z"
-                                                SortOrder.RECENT -> "Recently Added"
-                                                SortOrder.RECENTLY_PLAYED -> "Recently Played"
-                                                SortOrder.PLAYED -> "Played"
-                                                SortOrder.UNPLAYED -> "Unplayed"
-                                            }
-                                        )
-                                    },
+                                    text = { Text(order.label) },
                                     onClick = {
                                         viewModel.onSortOrderChange(order)
                                         showSortMenu = false

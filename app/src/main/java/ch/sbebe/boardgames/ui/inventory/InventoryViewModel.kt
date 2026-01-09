@@ -21,12 +21,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class SortOrder {
-    ALPHABETICAL,
-    RECENT,
-    RECENTLY_PLAYED,
-    PLAYED,
-    UNPLAYED
+enum class SortOrder(val label: String) {
+    ALPHABETICAL("A-Z"),
+    RECENT("Recently Added"),
+    RECENTLY_PLAYED("Recently Played"),
+    BGG_RATING("BGG Rating"),
+    MY_RATING("My Rating")
 }
 
 enum class PlayingTimeFilter(val label: String, val maxMinutes: Int?) {
@@ -221,23 +221,21 @@ class InventoryViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val games: StateFlow<List<Game>> = combine(
-        _searchQuery.flatMapLatest { query ->
-            if (query.isBlank()) {
-                when (_sortOrder.value) {
-                    SortOrder.ALPHABETICAL -> repository.getAllGames()
-                    SortOrder.RECENT -> repository.getAllGamesByRecent()
-                    SortOrder.RECENTLY_PLAYED -> repository.getAllGamesByLastPlayed()
-                    SortOrder.PLAYED -> repository.getGamesByPlayedStatus(true)
-                    SortOrder.UNPLAYED -> repository.getGamesByPlayedStatus(false)
+        combine(_searchQuery, _sortOrder) { query, sortOrder -> query to sortOrder }
+            .flatMapLatest { (query, _) ->
+                // Always fetch all games, we'll sort in memory to support all sort options
+                if (query.isBlank()) {
+                    repository.getAllGames()
+                } else {
+                    repository.searchGames(query)
                 }
-            } else {
-                repository.searchGames(query)
-            }
-        },
+            },
+        _sortOrder,
         _filters,
         gameTagMappings
-    ) { gamesList, filters, tagMappings ->
-        gamesList.filter { game ->
+    ) { gamesList, sortOrder, filters, tagMappings ->
+        // First filter
+        val filtered = gamesList.filter { game ->
             val matchesPlayerCount = filters.playerCount == null ||
                 game.supportsPlayerCount(filters.playerCount)
             val matchesPlayingTime = filters.playingTime.matches(game.playingTime)
@@ -252,6 +250,27 @@ class InventoryViewModel @Inject constructor(
 
             matchesPlayerCount && matchesPlayingTime && matchesComplexity &&
                 matchesPlayed && matchesTags && matchesCategories && matchesMechanics
+        }
+
+        // Then sort
+        when (sortOrder) {
+            SortOrder.ALPHABETICAL -> filtered.sortedBy { it.title.lowercase() }
+            SortOrder.RECENT -> filtered.sortedByDescending { it.createdAt }
+            SortOrder.RECENTLY_PLAYED -> filtered.sortedWith(
+                compareBy<Game> { it.lastPlayedAt == null }
+                    .thenByDescending { it.lastPlayedAt }
+                    .thenBy { it.title.lowercase() }
+            )
+            SortOrder.BGG_RATING -> filtered.sortedWith(
+                compareBy<Game> { it.bggRating == null }
+                    .thenByDescending { it.bggRating }
+                    .thenBy { it.title.lowercase() }
+            )
+            SortOrder.MY_RATING -> filtered.sortedWith(
+                compareBy<Game> { it.myRating == null }
+                    .thenByDescending { it.myRating }
+                    .thenBy { it.title.lowercase() }
+            )
         }
     }
         .stateIn(
