@@ -370,18 +370,19 @@ Quick access widget for home screen.
 
 ## Code Quality Improvements
 
-### 15. Photo Cleanup
+### 15. Photo Cleanup ✅ COMPLETED
 **Effort:** Low | **Value:** Medium
 
 Delete orphaned photos when games are deleted.
 
 **Implementation:**
-- [ ] In `GameRepository.deleteGame()`, delete associated photo file
-- [ ] Add cleanup job on app start to find orphaned photos
-- [ ] Photos are stored in `context.filesDir`
+- [x] In `GameRepository.deleteGame()`, delete associated photo file
+- [x] Add cleanup job on app start to find orphaned photos
+- [x] Photos are stored in `context.filesDir`
 
-**Files to modify:**
-- `data/repository/GameRepository.kt`
+**Files modified:**
+- `data/repository/GameRepository.kt` - Added `deletePhotoFile()` and `cleanupOrphanedPhotos()`
+- `MainActivity.kt` - Calls cleanup on app start
 
 ---
 
@@ -468,6 +469,9 @@ Add test coverage for core logic.
 - [x] OpenAI/ChatGPT Vision as alternative to Claude for game detection
 - [x] Swipe Actions on game list (swipe right: toggle played, swipe left: delete with confirmation)
 - [x] Auto-Backup to user-selected folder (supports cloud-synced folders like Google Drive/Dropbox)
+- [x] Photo Cleanup (deletes orphaned photos when games are deleted, cleans up on app start)
+- [x] AI-Generated Game Descriptions (Claude Haiku or GPT-5.2 selectable)
+- [x] AI-Generated Game Recommendations ("If you like this game, you might also like...")
 
 ---
 

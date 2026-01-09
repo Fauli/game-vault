@@ -1,17 +1,22 @@
 package ch.sbebe.boardgames.data.repository
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.domain.model.Game
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -21,7 +26,8 @@ import javax.inject.Singleton
 class GameRepository @Inject constructor(
     private val gameDao: GameDao,
     private val backupRepository: BackupRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    @ApplicationContext private val context: Context
 ) {
     companion object {
         private const val TAG = "GameRepository"
@@ -151,8 +157,41 @@ class GameRepository @Inject constructor(
     }
 
     suspend fun deleteGame(id: String) {
+        // Get the game first to access the photo URI
+        val game = gameDao.getGameById(id)
+        game?.nicePhotoUri?.let { photoUri ->
+            deletePhotoFile(photoUri)
+        }
         gameDao.deleteGameById(id)
         triggerAutoBackupIfEnabled()
+    }
+
+    private fun deletePhotoFile(photoUriString: String) {
+        try {
+            val uri = Uri.parse(photoUriString)
+            when (uri.scheme) {
+                "file" -> {
+                    val file = File(uri.path ?: return)
+                    if (file.exists() && file.delete()) {
+                        Log.d(TAG, "Deleted photo file: ${file.absolutePath}")
+                    }
+                }
+                "content" -> {
+                    // For content URIs in app's files directory
+                    val path = uri.path
+                    if (path != null && path.contains(context.packageName)) {
+                        // Try to resolve to actual file
+                        val fileName = uri.lastPathSegment ?: return
+                        val file = File(context.filesDir, fileName)
+                        if (file.exists() && file.delete()) {
+                            Log.d(TAG, "Deleted photo file: ${file.absolutePath}")
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to delete photo file: $photoUriString", e)
+        }
     }
 
     private fun GameEntity.toDomain(): Game {
@@ -263,5 +302,50 @@ class GameRepository @Inject constructor(
     suspend fun updateDescription(gameId: String, description: String) {
         gameDao.updateDescription(gameId, description)
         triggerAutoBackupIfEnabled()
+    }
+
+    /**
+     * Cleans up orphaned photo files that don't belong to any game.
+     * Call this on app startup to reclaim storage space.
+     */
+    suspend fun cleanupOrphanedPhotos(): Int {
+        var deletedCount = 0
+        try {
+            // Get all photo URIs from the database
+            val allGames = gameDao.getAllGames().first()
+            val validPhotoFiles = allGames.mapNotNull { game ->
+                game.nicePhotoUri?.let { uriString ->
+                    try {
+                        val uri = Uri.parse(uriString)
+                        uri.lastPathSegment
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+            }.toSet()
+
+            // Find all game photo files in the app's files directory
+            val photosDir = context.filesDir
+            val photoFiles = photosDir.listFiles { file ->
+                file.name.startsWith("game_photo_") && file.extension in listOf("jpg", "jpeg", "png")
+            } ?: emptyArray()
+
+            // Delete files that aren't referenced by any game
+            for (file in photoFiles) {
+                if (file.name !in validPhotoFiles) {
+                    if (file.delete()) {
+                        Log.d(TAG, "Deleted orphaned photo: ${file.name}")
+                        deletedCount++
+                    }
+                }
+            }
+
+            if (deletedCount > 0) {
+                Log.i(TAG, "Cleaned up $deletedCount orphaned photo(s)")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error during orphaned photo cleanup", e)
+        }
+        return deletedCount
     }
 }

@@ -7,19 +7,33 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.navigation.NavGraph
 import ch.sbebe.boardgames.ui.theme.GameVaultTheme
 import ch.sbebe.boardgames.ui.theme.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val themeViewModel: ThemeViewModel by viewModels()
 
+    @Inject
+    lateinit var gameRepository: GameRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Cleanup orphaned photos on app start (runs in background)
+        lifecycleScope.launch(Dispatchers.IO) {
+            gameRepository.cleanupOrphanedPhotos()
+        }
+
         setContent {
             val themeMode by themeViewModel.themeMode.collectAsState()
             GameVaultTheme(themeMode = themeMode) {
