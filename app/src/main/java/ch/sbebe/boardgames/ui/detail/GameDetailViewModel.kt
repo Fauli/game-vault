@@ -212,6 +212,10 @@ class GameDetailViewModel @Inject constructor(
         _state.update { it.copy(maxPlayers = maxPlayers) }
     }
 
+    fun onPlayingTimeChange(playingTime: Int?) {
+        _state.update { it.copy(playingTime = playingTime) }
+    }
+
     // BGG Search functions
     fun showBggSearch() {
         _state.update { it.copy(showBggSearchDialog = true, bggSearchResults = emptyList()) }

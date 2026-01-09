@@ -68,6 +68,7 @@ import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
+import ch.sbebe.boardgames.ui.components.OfflineBanner
 import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
 import ch.sbebe.boardgames.ui.components.StarRating
@@ -89,6 +90,7 @@ fun InventoryScreen(
     val sortOrder by viewModel.sortOrder.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val suggestedGame by viewModel.suggestedGame.collectAsState()
+    val isOffline by viewModel.isOffline.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     var showPlayerCountMenu by remember { mutableStateOf(false) }
@@ -182,6 +184,8 @@ fun InventoryScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            OfflineBanner(isOffline = isOffline)
+
             SearchBar(
                 query = searchQuery,
                 onQueryChange = viewModel::onSearchQueryChange,

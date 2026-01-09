@@ -305,6 +305,53 @@ fun GameDetailScreen(
                     }
                 }
 
+                // Playing time section
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Playing Time",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = state.playingTime?.toString() ?: "",
+                            onValueChange = { value ->
+                                viewModel.onPlayingTimeChange(value.toIntOrNull())
+                            },
+                            label = { Text("Minutes") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next
+                            )
+                        )
+                        state.playingTimeDisplay?.let { display ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = display,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 // Photo section
                 Card(
                     modifier = Modifier.fillMaxWidth()

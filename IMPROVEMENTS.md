@@ -383,24 +383,30 @@ Delete orphaned photos when games are deleted.
 
 ---
 
-### 16. Offline Handling & Caching
+### 16. Offline Handling & Caching ✅ COMPLETED
 **Effort:** Medium | **Value:** Medium
 
 Cache BGG data and handle offline gracefully.
 
 **Implementation:**
-- [ ] Cache BGG search results in Room (with TTL)
-- [ ] Cache game details from BGG
-- [ ] Show "offline" indicator when network unavailable
-- [ ] Queue BGG lookups for when back online
-- [ ] Show cached data with "last updated" timestamp
+- [x] Cache BGG search results in Room (with TTL - 1 day for search, 7 days for game details)
+- [x] Cache game details from BGG
+- [x] Show "offline" indicator when network unavailable
+- [x] Return cached data when offline (expired cache used as fallback)
+- [ ] Queue BGG lookups for when back online (future enhancement)
 
-**New files:**
-- `data/local/entity/BggCacheEntity.kt`
-- `data/local/BggCacheDao.kt`
+**Files created:**
+- `data/local/entity/BggCacheEntity.kt` - Cache entities with TTL support
+- `data/local/BggCacheDao.kt` - DAO for cache operations
+- `util/NetworkMonitor.kt` - Network connectivity monitor
+- `ui/components/OfflineBanner.kt` - Offline indicator component
 
-**Files to modify:**
-- `bgg/BggRepository.kt`
+**Files modified:**
+- `bgg/BggRepository.kt` - Cache-first data fetching
+- `data/local/AppDatabase.kt` - Version 10 with cache entities
+- `di/DatabaseModule.kt` - BggCacheDao provider
+- `ui/inventory/InventoryViewModel.kt` - Network state exposure
+- `ui/inventory/InventoryScreen.kt` - Offline banner display
 
 ---
 
@@ -455,6 +461,7 @@ Add test coverage for core logic.
 - [x] Play Log / Game Sessions with play history and logging
 - [x] Collection Statistics Dashboard with charts and insights
 - [x] Wishlist for tracking games you want to buy
+- [x] Offline Handling & Caching for BGG data with offline indicator
 
 ---
 

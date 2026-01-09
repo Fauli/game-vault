@@ -1,5 +1,12 @@
 package ch.sbebe.boardgames.bgg
 
+import ch.sbebe.boardgames.data.local.BggCacheDao
+import ch.sbebe.boardgames.data.local.entity.BggCacheEntity
+import ch.sbebe.boardgames.data.local.entity.BggSearchCacheEntity
+import ch.sbebe.boardgames.util.NetworkMonitor
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -8,12 +15,58 @@ data class BggMatch(
     val matchScore: Double
 )
 
+@Serializable
+private data class CachedSearchResult(
+    val id: Int,
+    val name: String,
+    val yearPublished: Int?
+)
+
 @Singleton
 class BggRepository @Inject constructor(
-    private val bggApi: BggApi
+    private val bggApi: BggApi,
+    private val bggCacheDao: BggCacheDao,
+    private val networkMonitor: NetworkMonitor
 ) {
+    private val json = Json { ignoreUnknownKeys = true }
+
     suspend fun searchAndMatch(title: String): Result<List<BggMatch>> {
+        val normalizedQuery = normalizeTitle(title)
+
+        // Check cache first
+        val cachedSearch = bggCacheDao.getCachedSearchResults(normalizedQuery)
+        if (cachedSearch != null && !cachedSearch.isExpired()) {
+            val cachedResults = parseCachedResults(cachedSearch.resultsJson)
+            return Result.success(
+                cachedResults.map { result ->
+                    BggMatch(
+                        searchResult = result,
+                        matchScore = calculateMatchScore(title, result.name)
+                    )
+                }.sortedByDescending { it.matchScore }
+            )
+        }
+
+        // If offline and no valid cache, return error
+        if (!networkMonitor.isCurrentlyOnline()) {
+            return Result.failure(BggError.NetworkError(Exception("No internet connection and no cached results")))
+        }
+
+        // Fetch from network
         val searchResult = bggApi.searchGames(title)
+
+        // Cache the results
+        searchResult.onSuccess { results ->
+            val resultsJson = json.encodeToString(
+                results.map { CachedSearchResult(it.id, it.name, it.yearPublished) }
+            )
+            bggCacheDao.insertSearchCache(
+                BggSearchCacheEntity(
+                    normalizedQuery = normalizedQuery,
+                    resultsJson = resultsJson
+                )
+            )
+        }
 
         return searchResult.map { results ->
             results.map { result ->
@@ -26,7 +79,84 @@ class BggRepository @Inject constructor(
     }
 
     suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
-        return bggApi.getGameDetails(bggId)
+        // Check cache first
+        val cached = bggCacheDao.getCachedGameDetails(bggId)
+        if (cached != null && !cached.isExpired()) {
+            return Result.success(cached.toGameDetails())
+        }
+
+        // If offline and no valid cache, return error
+        if (!networkMonitor.isCurrentlyOnline()) {
+            // Return expired cache if available
+            if (cached != null) {
+                return Result.success(cached.toGameDetails())
+            }
+            return Result.failure(BggError.NetworkError(Exception("No internet connection and no cached data")))
+        }
+
+        // Fetch from network
+        val result = bggApi.getGameDetails(bggId)
+
+        // Cache the result
+        result.onSuccess { details ->
+            bggCacheDao.insertGameCache(details.toCacheEntity())
+        }
+
+        return result
+    }
+
+    private fun parseCachedResults(json: String): List<BggSearchResult> {
+        return try {
+            this.json.decodeFromString<List<CachedSearchResult>>(json).map {
+                BggSearchResult(it.id, it.name, it.yearPublished)
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun BggCacheEntity.toGameDetails(): BggGameDetails {
+        return BggGameDetails(
+            id = bggId,
+            name = name,
+            yearPublished = yearPublished,
+            rating = rating,
+            weight = weight,
+            minPlayers = minPlayers,
+            maxPlayers = maxPlayers,
+            playingTime = playingTime,
+            thumbnailUrl = thumbnailUrl,
+            imageUrl = imageUrl,
+            description = description
+        )
+    }
+
+    private fun BggGameDetails.toCacheEntity(): BggCacheEntity {
+        return BggCacheEntity(
+            bggId = id,
+            name = name,
+            yearPublished = yearPublished,
+            rating = rating,
+            weight = weight,
+            minPlayers = minPlayers,
+            maxPlayers = maxPlayers,
+            playingTime = playingTime,
+            thumbnailUrl = thumbnailUrl,
+            imageUrl = imageUrl,
+            description = description
+        )
+    }
+
+    suspend fun clearExpiredCache() {
+        val gameExpirationTime = System.currentTimeMillis() - BggCacheEntity.CACHE_TTL_MS
+        val searchExpirationTime = System.currentTimeMillis() - BggSearchCacheEntity.CACHE_TTL_MS
+        bggCacheDao.deleteExpiredGameCache(gameExpirationTime)
+        bggCacheDao.deleteExpiredSearchCache(searchExpirationTime)
+    }
+
+    suspend fun clearAllCache() {
+        bggCacheDao.clearAllGameCache()
+        bggCacheDao.clearAllSearchCache()
     }
 
     fun calculateMatchScore(query: String, candidate: String): Double {
