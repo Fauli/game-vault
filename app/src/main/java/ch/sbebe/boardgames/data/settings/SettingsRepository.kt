@@ -16,6 +16,11 @@ enum class ThemeMode {
     DARK
 }
 
+enum class BggDataSource {
+    API,        // Use official BGG XML API (requires token)
+    SCRAPER     // Use web scraping (no token required)
+}
+
 @Singleton
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context
@@ -44,6 +49,9 @@ class SettingsRepository @Inject constructor(
 
     private val _themeMode = MutableStateFlow(getThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    private val _bggDataSource = MutableStateFlow(getBggDataSource())
+    val bggDataSource: StateFlow<BggDataSource> = _bggDataSource.asStateFlow()
 
     fun getAnthropicApiKey(): String? {
         return encryptedPrefs.getString(KEY_ANTHROPIC_API_KEY, null)
@@ -119,10 +127,25 @@ class SettingsRepository @Inject constructor(
         _themeMode.value = mode
     }
 
+    fun getBggDataSource(): BggDataSource {
+        val value = prefs.getString(KEY_BGG_DATA_SOURCE, BggDataSource.SCRAPER.name)
+        return try {
+            BggDataSource.valueOf(value ?: BggDataSource.SCRAPER.name)
+        } catch (e: IllegalArgumentException) {
+            BggDataSource.SCRAPER
+        }
+    }
+
+    fun setBggDataSource(source: BggDataSource) {
+        prefs.edit().putString(KEY_BGG_DATA_SOURCE, source.name).apply()
+        _bggDataSource.value = source
+    }
+
     companion object {
         private const val KEY_ANTHROPIC_API_KEY = "anthropic_api_key"
         private const val KEY_BGG_API_TOKEN = "bgg_api_token"
         private const val KEY_OPENAI_API_KEY = "openai_api_key"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_BGG_DATA_SOURCE = "bgg_data_source"
     }
 }

@@ -1,8 +1,11 @@
 package ch.sbebe.boardgames.bgg
 
+import android.util.Log
 import ch.sbebe.boardgames.data.local.BggCacheDao
 import ch.sbebe.boardgames.data.local.entity.BggCacheEntity
 import ch.sbebe.boardgames.data.local.entity.BggSearchCacheEntity
+import ch.sbebe.boardgames.data.settings.BggDataSource
+import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.util.NetworkMonitor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -25,47 +28,75 @@ private data class CachedSearchResult(
 @Singleton
 class BggRepository @Inject constructor(
     private val bggApi: BggApi,
+    private val bggScraper: BggScraper,
     private val bggCacheDao: BggCacheDao,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val settingsRepository: SettingsRepository
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    private fun shouldUseScraper(): Boolean {
+        val source = settingsRepository.getBggDataSource()
+        Log.d(TAG, "BGG data source: $source, shouldUseScraper: ${source == BggDataSource.SCRAPER}")
+        return source == BggDataSource.SCRAPER
+    }
+
     suspend fun searchAndMatch(title: String): Result<List<BggMatch>> {
+        Log.d(TAG, "searchAndMatch called with title: $title")
         val normalizedQuery = normalizeTitle(title)
 
-        // Check cache first
+        // Check cache first - only use if we have actual results
         val cachedSearch = bggCacheDao.getCachedSearchResults(normalizedQuery)
         if (cachedSearch != null && !cachedSearch.isExpired()) {
             val cachedResults = parseCachedResults(cachedSearch.resultsJson)
-            return Result.success(
-                cachedResults.map { result ->
-                    BggMatch(
-                        searchResult = result,
-                        matchScore = calculateMatchScore(title, result.name)
-                    )
-                }.sortedByDescending { it.matchScore }
-            )
+            if (cachedResults.isNotEmpty()) {
+                Log.d(TAG, "Returning ${cachedResults.size} cached results")
+                return Result.success(
+                    cachedResults.map { result ->
+                        BggMatch(
+                            searchResult = result,
+                            matchScore = calculateMatchScore(title, result.name)
+                        )
+                    }.sortedByDescending { it.matchScore }
+                )
+            } else {
+                Log.d(TAG, "Cache exists but is empty, fetching from network")
+            }
         }
 
         // If offline and no valid cache, return error
         if (!networkMonitor.isCurrentlyOnline()) {
+            Log.d(TAG, "Offline and no valid cache")
             return Result.failure(BggError.NetworkError(Exception("No internet connection and no cached results")))
         }
 
-        // Fetch from network
-        val searchResult = bggApi.searchGames(title)
+        // Fetch from network using configured data source
+        Log.d(TAG, "Fetching from network, using scraper: ${shouldUseScraper()}")
+        val searchResult = if (shouldUseScraper()) {
+            Log.d(TAG, "Using BggScraper")
+            bggScraper.searchGames(title)
+        } else {
+            Log.d(TAG, "Using BggApi")
+            bggApi.searchGames(title)
+        }
+        Log.d(TAG, "Search result: $searchResult")
 
-        // Cache the results
+        // Only cache non-empty results
         searchResult.onSuccess { results ->
-            val resultsJson = json.encodeToString(
-                results.map { CachedSearchResult(it.id, it.name, it.yearPublished) }
-            )
-            bggCacheDao.insertSearchCache(
-                BggSearchCacheEntity(
-                    normalizedQuery = normalizedQuery,
-                    resultsJson = resultsJson
+            if (results.isNotEmpty()) {
+                Log.d(TAG, "Caching ${results.size} results")
+                val resultsJson = json.encodeToString(
+                    results.map { CachedSearchResult(it.id, it.name, it.yearPublished) }
                 )
-            )
+                bggCacheDao.insertSearchCache(
+                    BggSearchCacheEntity(
+                        normalizedQuery = normalizedQuery,
+                        resultsJson = resultsJson
+                    )
+                )
+            } else {
+                Log.d(TAG, "Not caching empty results")
+            }
         }
 
         return searchResult.map { results ->
@@ -94,8 +125,12 @@ class BggRepository @Inject constructor(
             return Result.failure(BggError.NetworkError(Exception("No internet connection and no cached data")))
         }
 
-        // Fetch from network
-        val result = bggApi.getGameDetails(bggId)
+        // Fetch from network using configured data source
+        val result = if (shouldUseScraper()) {
+            bggScraper.getGameDetails(bggId)
+        } else {
+            bggApi.getGameDetails(bggId)
+        }
 
         // Cache the result
         result.onSuccess { details ->
@@ -200,6 +235,8 @@ class BggRepository @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "BggRepository"
+
         fun normalizeTitle(title: String): String {
             return title
                 .lowercase()

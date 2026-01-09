@@ -1,0 +1,247 @@
+package ch.sbebe.boardgames.bgg
+
+import android.util.Log
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Serializable
+private data class BggSearchResponse(
+    val items: List<BggSearchItem> = emptyList()
+)
+
+@Serializable
+private data class BggSearchItem(
+    val objectid: String,
+    val subtype: String? = null,
+    val name: String,
+    val yearpublished: Int? = null
+)
+
+/**
+ * Web scraper for BoardGameGeek as a fallback when API token is not available.
+ * Uses BGG's internal JSON API endpoints.
+ */
+@Singleton
+class BggScraper @Inject constructor(
+    private val httpClient: HttpClient
+) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    companion object {
+        private const val TAG = "BggScraper"
+        private const val BASE_URL = "https://boardgamegeek.com"
+        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+    }
+
+    /**
+     * Search for games using BGG's internal JSON API.
+     */
+    suspend fun searchGames(query: String): Result<List<BggSearchResult>> {
+        return try {
+            Log.d(TAG, "Searching BGG for: $query")
+            val encodedQuery = java.net.URLEncoder.encode(query, "UTF-8")
+            val url = "$BASE_URL/geeksearch.php?action=search&objecttype=boardgame&q=$encodedQuery"
+
+            val response = httpClient.get(url) {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                header(HttpHeaders.Accept, "application/json")
+            }
+
+            if (!response.status.isSuccess()) {
+                Log.e(TAG, "Search request failed with status: ${response.status}")
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+            }
+
+            val responseText = response.bodyAsText()
+            Log.d(TAG, "Received response, length: ${responseText.length}")
+
+            val searchResponse = json.decodeFromString<BggSearchResponse>(responseText)
+            val results = searchResponse.items
+                .filter { it.subtype == "boardgame" || it.subtype == "boardgameexpansion" }
+                .mapNotNull { item ->
+                    item.objectid.toIntOrNull()?.let { id ->
+                        BggSearchResult(
+                            id = id,
+                            name = item.name,
+                            yearPublished = item.yearpublished
+                        )
+                    }
+                }
+                .take(20)
+
+            Log.d(TAG, "Found ${results.size} search results")
+            Result.success(results)
+        } catch (e: Exception) {
+            Log.e(TAG, "Search error: ${e.message}", e)
+            Result.failure(BggError.NetworkError(e))
+        }
+    }
+
+    /**
+     * Get game details by scraping the BGG game page for embedded JSON data.
+     */
+    suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
+        return try {
+            Log.d(TAG, "Fetching BGG game details for ID: $bggId")
+            val url = "$BASE_URL/boardgame/$bggId"
+
+            val response = httpClient.get(url) {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                header(HttpHeaders.Accept, "text/html")
+            }
+
+            if (!response.status.isSuccess()) {
+                Log.e(TAG, "Details request failed with status: ${response.status}")
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+            }
+
+            val html = response.bodyAsText()
+            Log.d(TAG, "Received HTML response, length: ${html.length}")
+
+            val details = parseHtmlGameDetails(bggId, html)
+
+            if (details != null) {
+                Log.d(TAG, "Parsed game details: ${details.name}")
+                Result.success(details)
+            } else {
+                Log.e(TAG, "Failed to parse game details")
+                Result.failure(BggError.NotFound)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Details fetch error: ${e.message}", e)
+            Result.failure(BggError.NetworkError(e))
+        }
+    }
+
+    private fun parseHtmlGameDetails(bggId: Int, html: String): BggGameDetails? {
+        try {
+            // Look for GEEK.geekitemPreload which contains game data as JSON
+            // The JSON is complex with nested objects, so we extract specific fields directly from HTML
+            val preloadStart = html.indexOf("GEEK.geekitemPreload")
+            if (preloadStart != -1) {
+                // Extract a larger chunk to capture all data (the actual values are deep in the JSON)
+                val chunkEnd = minOf(html.length, preloadStart + 50000)
+                val chunk = html.substring(preloadStart, chunkEnd)
+                Log.d(TAG, "Found geekitemPreload, chunk size: ${chunk.length}")
+                return parseGeekItemChunk(bggId, chunk, html)
+            }
+
+            // Fallback: extract from meta tags and page content
+            Log.d(TAG, "No geekitemPreload found, using meta tag fallback")
+            return parseMetaTagDetails(bggId, html)
+        } catch (e: Exception) {
+            Log.e(TAG, "HTML parsing error: ${e.message}", e)
+            return null
+        }
+    }
+
+    private fun parseGeekItemChunk(bggId: Int, chunk: String, fullHtml: String): BggGameDetails? {
+        try {
+            // Extract name from og:title (more reliable)
+            val namePattern = Regex("""<meta\s+property="og:title"\s+content="([^"]+)"""")
+            val fullTitle = namePattern.find(fullHtml)?.groupValues?.get(1)?.let { decodeHtmlEntities(it) }
+            val name = fullTitle?.replace(Regex("""\s*\(\d{4}\)\s*$"""), "")?.trim()
+                ?: return null
+
+            // Extract year - BGG format is "yearpublished":"1995" (string value)
+            val yearPattern = Regex(""""yearpublished"\s*:\s*"(\d{4})"""")
+            val yearPublished = yearPattern.find(chunk)?.groupValues?.get(1)?.toIntOrNull()
+
+            // Extract players - format is "minplayers":"3"
+            val minPlayersPattern = Regex(""""minplayers"\s*:\s*"(\d+)"""")
+            val maxPlayersPattern = Regex(""""maxplayers"\s*:\s*"(\d+)"""")
+            val minPlayers = minPlayersPattern.find(chunk)?.groupValues?.get(1)?.toIntOrNull()
+            val maxPlayers = maxPlayersPattern.find(chunk)?.groupValues?.get(1)?.toIntOrNull()
+
+            // Extract playing time - format is "maxplaytime":"120"
+            val maxPlaytimePattern = Regex(""""maxplaytime"\s*:\s*"(\d+)"""")
+            val playingTime = maxPlaytimePattern.find(chunk)?.groupValues?.get(1)?.toIntOrNull()
+
+            // Extract rating - format is "average":"7.09144"
+            val ratingPattern = Regex(""""average"\s*:\s*"([\d.]+)"""")
+            val rating = ratingPattern.find(chunk)?.groupValues?.get(1)?.toDoubleOrNull()
+
+            // Extract weight - format is "avgweight":"2.2845"
+            val weightPattern = Regex(""""avgweight"\s*:\s*"([\d.]+)"""")
+            val weight = weightPattern.find(chunk)?.groupValues?.get(1)?.toDoubleOrNull()
+
+            // Extract image from og:image
+            val imagePattern = Regex("""<meta\s+property="og:image"\s+content="([^"]+)"""")
+            val imageUrl = imagePattern.find(fullHtml)?.groupValues?.get(1)
+
+            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, time: $playingTime")
+
+            return BggGameDetails(
+                id = bggId,
+                name = name,
+                yearPublished = yearPublished,
+                rating = rating,
+                weight = weight,
+                minPlayers = minPlayers,
+                maxPlayers = maxPlayers,
+                playingTime = playingTime,
+                thumbnailUrl = imageUrl,
+                imageUrl = imageUrl,
+                description = null
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Chunk parsing error: ${e.message}", e)
+            return null
+        }
+    }
+
+    private fun parseMetaTagDetails(bggId: Int, html: String): BggGameDetails? {
+        // Extract name from og:title
+        val namePattern = Regex("""<meta\s+property="og:title"\s+content="([^"]+)"""")
+        val fullTitle = namePattern.find(html)?.groupValues?.get(1)?.let { decodeHtmlEntities(it) }
+        val name = fullTitle?.replace(Regex("""\s*\(\d{4}\)\s*$"""), "")?.trim()
+            ?: return null
+
+        // Extract year from title
+        val yearPattern = Regex("""\((\d{4})\)""")
+        val yearPublished = yearPattern.find(fullTitle)?.groupValues?.get(1)?.toIntOrNull()
+
+        // Extract image from og:image
+        val imagePattern = Regex("""<meta\s+property="og:image"\s+content="([^"]+)"""")
+        val imageUrl = imagePattern.find(html)?.groupValues?.get(1)
+
+        Log.d(TAG, "Parsed meta tags - name: $name, year: $yearPublished, image: ${imageUrl?.take(50)}")
+
+        return BggGameDetails(
+            id = bggId,
+            name = name,
+            yearPublished = yearPublished,
+            rating = null,
+            weight = null,
+            minPlayers = null,
+            maxPlayers = null,
+            playingTime = null,
+            thumbnailUrl = imageUrl,
+            imageUrl = imageUrl,
+            description = null
+        )
+    }
+
+    private fun decodeHtmlEntities(text: String): String {
+        return text
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
+            .replace("&ndash;", "–")
+            .replace("&mdash;", "—")
+            .replace(Regex("&#(\\d+);")) { match ->
+                match.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: match.value
+            }
+    }
+}

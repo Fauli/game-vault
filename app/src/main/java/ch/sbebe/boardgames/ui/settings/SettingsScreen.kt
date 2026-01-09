@@ -78,6 +78,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.data.local.entity.TagEntity
+import ch.sbebe.boardgames.data.settings.BggDataSource
 import ch.sbebe.boardgames.ui.components.SectionHeader
 import ch.sbebe.boardgames.ui.components.TagChip
 import java.text.SimpleDateFormat
@@ -92,6 +93,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
+    val bggDataSource by viewModel.bggDataSource.collectAsState()
     val tags by viewModel.tags.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showApiKey by remember { mutableStateOf(false) }
@@ -376,58 +378,99 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Configure your BGG API token to enable game search and data lookup.",
+                        text = "Choose how to fetch game data from BoardGameGeek.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-
-                    OutlinedTextField(
-                        value = state.bggToken,
-                        onValueChange = viewModel::onBggTokenChange,
-                        label = { Text("BGG API Token") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        visualTransformation = if (showBggToken) {
-                            VisualTransformation.None
-                        } else {
-                            PasswordVisualTransformation()
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            IconButton(onClick = { showBggToken = !showBggToken }) {
-                                Icon(
-                                    if (showBggToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (showBggToken) "Hide" else "Show"
-                                )
-                            }
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Register at boardgamegeek.com/using_the_xml_api to get your token.",
+                        text = "Data Source",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        SegmentedButton(
+                            selected = bggDataSource == BggDataSource.SCRAPER,
+                            onClick = { viewModel.setBggDataSource(BggDataSource.SCRAPER) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                        ) {
+                            Text("Web Scraper")
+                        }
+                        SegmentedButton(
+                            selected = bggDataSource == BggDataSource.API,
+                            onClick = { viewModel.setBggDataSource(BggDataSource.API) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                        ) {
+                            Text("API (Token)")
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (bggDataSource == BggDataSource.SCRAPER) {
+                            "Web scraper works without registration. Use this while waiting for API approval."
+                        } else {
+                            "API requires a token from boardgamegeek.com/applications (3-6 weeks approval)."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    // Only show token field when API is selected
+                    if (bggDataSource == BggDataSource.API) {
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                    Button(
-                        onClick = viewModel::saveBggToken,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Save BGG Token")
-                    }
+                        OutlinedTextField(
+                            value = state.bggToken,
+                            onValueChange = viewModel::onBggTokenChange,
+                            label = { Text("BGG API Token") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = if (showBggToken) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(onClick = { showBggToken = !showBggToken }) {
+                                    Icon(
+                                        if (showBggToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = if (showBggToken) "Hide" else "Show"
+                                    )
+                                }
+                            }
+                        )
 
-                    if (state.hasExistingBggToken) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = viewModel::clearBggToken,
+
+                        Text(
+                            text = "Register at boardgamegeek.com/using_the_xml_api to get your token.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Button(
+                            onClick = viewModel::saveBggToken,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Clear BGG Token")
+                            Text("Save BGG Token")
+                        }
+
+                        if (state.hasExistingBggToken) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = viewModel::clearBggToken,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Clear BGG Token")
+                            }
                         }
                     }
                 }

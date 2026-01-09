@@ -26,16 +26,11 @@ class BggApi @Inject constructor(
     }
 
     suspend fun searchGames(query: String): Result<List<BggSearchResult>> {
-        val token = settingsRepository.getBggApiToken()
-        if (token.isNullOrBlank()) {
-            return Result.failure(BggError.NotConfigured)
-        }
-
+        // BGG XML API v2 is public and doesn't require authentication
         return try {
             Log.d(TAG, "Searching BGG for: $query")
             val response = httpClient.get("$BASE_URL/search") {
                 header(HttpHeaders.UserAgent, USER_AGENT)
-                header(HttpHeaders.Authorization, "Bearer $token")
                 url {
                     parameters.append("query", query)
                     parameters.append("type", "boardgame")
@@ -61,15 +56,10 @@ class BggApi @Inject constructor(
     }
 
     suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
-        val token = settingsRepository.getBggApiToken()
-        if (token.isNullOrBlank()) {
-            return Result.failure(BggError.NotConfigured)
-        }
-
+        // BGG XML API v2 is public and doesn't require authentication
         return try {
             val response = httpClient.get("$BASE_URL/thing") {
                 header(HttpHeaders.UserAgent, USER_AGENT)
-                header(HttpHeaders.Authorization, "Bearer $token")
                 url {
                     parameters.append("id", bggId.toString())
                     parameters.append("stats", "1")
