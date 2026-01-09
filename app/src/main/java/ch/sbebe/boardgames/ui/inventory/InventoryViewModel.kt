@@ -3,10 +3,13 @@ package ch.sbebe.boardgames.ui.inventory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.repository.GameRepository
+import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.domain.model.Tag
 import ch.sbebe.boardgames.util.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -89,13 +92,15 @@ data class InventoryFilters(
     val playerCount: Int? = null,
     val playingTime: PlayingTimeFilter = PlayingTimeFilter.ANY,
     val complexity: ComplexityFilter = ComplexityFilter.ANY,
-    val played: PlayedFilter = PlayedFilter.ALL
+    val played: PlayedFilter = PlayedFilter.ALL,
+    val selectedTagIds: Set<String> = emptySet()
 ) {
     val activeCount: Int get() = listOf(
         playerCount != null,
         playingTime != PlayingTimeFilter.ANY,
         complexity != ComplexityFilter.ANY,
-        played != PlayedFilter.ALL
+        played != PlayedFilter.ALL,
+        selectedTagIds.isNotEmpty()
     ).count { it }
 }
 
@@ -110,12 +115,16 @@ data class FilterCounts(
 @HiltViewModel
 class InventoryViewModel @Inject constructor(
     private val repository: GameRepository,
+    private val tagRepository: TagRepository,
     private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
     val isOffline: StateFlow<Boolean> = networkMonitor.isOnline
         .map { !it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val allTags: StateFlow<List<Tag>> = tagRepository.getAllTags()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -196,6 +205,9 @@ class InventoryViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterCounts())
 
+    private val gameTagMappings: StateFlow<Map<String, Set<String>>> = tagRepository.getGameTagMappings()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val games: StateFlow<List<Game>> = combine(
         _searchQuery.flatMapLatest { query ->
@@ -211,16 +223,19 @@ class InventoryViewModel @Inject constructor(
                 repository.searchGames(query)
             }
         },
-        _filters
-    ) { gamesList, filters ->
+        _filters,
+        gameTagMappings
+    ) { gamesList, filters, tagMappings ->
         gamesList.filter { game ->
             val matchesPlayerCount = filters.playerCount == null ||
                 game.supportsPlayerCount(filters.playerCount)
             val matchesPlayingTime = filters.playingTime.matches(game.playingTime)
             val matchesComplexity = filters.complexity.matches(game.weight)
             val matchesPlayed = filters.played.matches(game.played)
+            val matchesTags = filters.selectedTagIds.isEmpty() ||
+                tagMappings[game.id]?.any { it in filters.selectedTagIds } == true
 
-            matchesPlayerCount && matchesPlayingTime && matchesComplexity && matchesPlayed
+            matchesPlayerCount && matchesPlayingTime && matchesComplexity && matchesPlayed && matchesTags
         }
     }
         .stateIn(
@@ -257,6 +272,20 @@ class InventoryViewModel @Inject constructor(
         _filters.value = _filters.value.copy(played = filter)
     }
 
+    fun onTagFilterToggle(tagId: String) {
+        val currentTags = _filters.value.selectedTagIds
+        val newTags = if (tagId in currentTags) {
+            currentTags - tagId
+        } else {
+            currentTags + tagId
+        }
+        _filters.value = _filters.value.copy(selectedTagIds = newTags)
+    }
+
+    fun clearTagFilter() {
+        _filters.value = _filters.value.copy(selectedTagIds = emptySet())
+    }
+
     fun clearAllFilters() {
         _filters.value = InventoryFilters()
     }
@@ -270,5 +299,9 @@ class InventoryViewModel @Inject constructor(
 
     fun clearSuggestion() {
         _suggestedGame.value = null
+    }
+
+    fun getTagsForGame(gameId: String): Flow<List<Tag>> {
+        return tagRepository.getTagsForGame(gameId)
     }
 }

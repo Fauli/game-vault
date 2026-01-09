@@ -9,6 +9,7 @@ import ch.sbebe.boardgames.data.local.BggCacheDao
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.ScanDao
+import ch.sbebe.boardgames.data.local.TagDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import dagger.Module
 import dagger.Provides
@@ -138,5 +139,11 @@ object DatabaseModule {
     @Singleton
     fun provideBggCacheDao(database: AppDatabase): BggCacheDao {
         return database.bggCacheDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideTagDao(database: AppDatabase): TagDao {
+        return database.tagDao()
     }
 }

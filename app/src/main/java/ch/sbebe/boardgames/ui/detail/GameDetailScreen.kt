@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Scale
@@ -78,9 +81,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.bgg.BggMatch
+import ch.sbebe.boardgames.ui.components.SelectableTagChip
+import ch.sbebe.boardgames.ui.components.TagChip
 import coil.compose.AsyncImage
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GameDetailScreen(
     onNavigateBack: () -> Unit,
@@ -504,6 +509,89 @@ fun GameDetailScreen(
                             }
                         }
                     }
+                }
+
+                // Tags section
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Label,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Tags",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            }
+                            TextButton(onClick = viewModel::showTagPicker) {
+                                Text(if (state.selectedTagIds.isEmpty()) "Add Tags" else "Edit")
+                            }
+                        }
+
+                        if (state.selectedTagIds.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                state.availableTags
+                                    .filter { it.id in state.selectedTagIds }
+                                    .forEach { tag ->
+                                        TagChip(tag = tag)
+                                    }
+                            }
+                        } else {
+                            Text(
+                                text = "No tags added",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // Tag Picker Dialog
+                if (state.showTagPicker) {
+                    AlertDialog(
+                        onDismissRequest = viewModel::hideTagPicker,
+                        title = { Text("Select Tags") },
+                        text = {
+                            if (state.availableTags.isEmpty()) {
+                                Text("No tags available. Create tags in Settings.")
+                            } else {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    state.availableTags.forEach { tag ->
+                                        SelectableTagChip(
+                                            tag = tag,
+                                            isSelected = tag.id in state.selectedTagIds,
+                                            onToggle = { viewModel.toggleTag(tag.id) }
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = viewModel::hideTagPicker) {
+                                Text("Done")
+                            }
+                        }
+                    )
                 }
 
                 // Rating section

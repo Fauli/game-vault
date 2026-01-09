@@ -9,8 +9,10 @@ import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
+import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.PlaySession
+import ch.sbebe.boardgames.domain.model.Tag
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +53,11 @@ data class GameDetailState(
     // Play session state
     val playSessions: List<PlaySession> = emptyList(),
     val totalPlayCount: Int = 0,
-    val showLogPlayDialog: Boolean = false
+    val showLogPlayDialog: Boolean = false,
+    // Tag state
+    val availableTags: List<Tag> = emptyList(),
+    val selectedTagIds: Set<String> = emptySet(),
+    val showTagPicker: Boolean = false
 ) {
     val lastPlayedDisplay: String
         get() {
@@ -110,6 +116,7 @@ class GameDetailViewModel @Inject constructor(
     private val repository: GameRepository,
     private val playSessionRepository: PlaySessionRepository,
     private val bggRepository: BggRepository,
+    private val tagRepository: TagRepository,
     @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -122,11 +129,29 @@ class GameDetailViewModel @Inject constructor(
     private var existingGame: Game? = null
 
     init {
+        loadAvailableTags()
         if (gameId == null || gameId == "new") {
             _state.update { it.copy(isLoading = false, isNewGame = true) }
         } else {
             loadGame(gameId)
             loadPlaySessions(gameId)
+            loadGameTags(gameId)
+        }
+    }
+
+    private fun loadAvailableTags() {
+        viewModelScope.launch {
+            tagRepository.getAllTags().collect { tags ->
+                _state.update { it.copy(availableTags = tags) }
+            }
+        }
+    }
+
+    private fun loadGameTags(id: String) {
+        viewModelScope.launch {
+            tagRepository.getTagsForGame(id).collect { tags ->
+                _state.update { it.copy(selectedTagIds = tags.map { it.id }.toSet()) }
+            }
         }
     }
 
@@ -351,11 +376,13 @@ class GameDetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
+                val savedGameId: String
                 if (currentState.isNewGame) {
                     val game = repository.createGame(
                         title = currentState.title,
                         notes = currentState.notes.ifBlank { null }
                     )
+                    savedGameId = game.id
                     // Update with all fields
                     repository.updateGame(
                         game.copy(
@@ -374,6 +401,7 @@ class GameDetailViewModel @Inject constructor(
                         )
                     )
                 } else {
+                    savedGameId = gameId!!
                     existingGame?.let { game ->
                         repository.updateGame(
                             game.copy(
@@ -396,6 +424,8 @@ class GameDetailViewModel @Inject constructor(
                         )
                     }
                 }
+                // Save tags
+                saveTags(savedGameId)
                 _state.update { it.copy(isSaved = true) }
             } catch (e: Exception) {
                 _state.update { it.copy(error = e.message ?: "Failed to save") }
@@ -492,5 +522,30 @@ class GameDetailViewModel @Inject constructor(
                 _state.update { it.copy(error = "Failed to delete play: ${e.message}") }
             }
         }
+    }
+
+    // Tag functions
+    fun showTagPicker() {
+        _state.update { it.copy(showTagPicker = true) }
+    }
+
+    fun hideTagPicker() {
+        _state.update { it.copy(showTagPicker = false) }
+    }
+
+    fun toggleTag(tagId: String) {
+        _state.update { state ->
+            val newSelectedIds = if (tagId in state.selectedTagIds) {
+                state.selectedTagIds - tagId
+            } else {
+                state.selectedTagIds + tagId
+            }
+            state.copy(selectedTagIds = newSelectedIds)
+        }
+    }
+
+    private suspend fun saveTags(savedGameId: String) {
+        val selectedTagIds = _state.value.selectedTagIds.toList()
+        tagRepository.setTagsForGame(savedGameId, selectedTagIds)
     }
 }

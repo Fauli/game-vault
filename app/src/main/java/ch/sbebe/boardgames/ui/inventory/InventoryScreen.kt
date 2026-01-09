@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.domain.model.Tag
 import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
@@ -72,9 +76,10 @@ import ch.sbebe.boardgames.ui.components.OfflineBanner
 import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
 import ch.sbebe.boardgames.ui.components.StarRating
+import ch.sbebe.boardgames.ui.components.TagChip
 import coil.compose.AsyncImage
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun InventoryScreen(
     onGameClick: (String) -> Unit,
@@ -92,12 +97,14 @@ fun InventoryScreen(
     val suggestedGame by viewModel.suggestedGame.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
     val filterCounts by viewModel.filterCounts.collectAsState()
+    val allTags by viewModel.allTags.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     var showPlayerCountMenu by remember { mutableStateOf(false) }
     var showPlayingTimeMenu by remember { mutableStateOf(false) }
     var showComplexityMenu by remember { mutableStateOf(false) }
     var showPlayedMenu by remember { mutableStateOf(false) }
+    var showTagMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -452,6 +459,69 @@ fun InventoryScreen(
                         }
                     }
                 }
+
+                // Tag filter
+                if (allTags.isNotEmpty()) {
+                    item {
+                        Box {
+                            FilterChip(
+                                selected = filters.selectedTagIds.isNotEmpty(),
+                                onClick = { showTagMenu = true },
+                                label = {
+                                    Text(
+                                        when {
+                                            filters.selectedTagIds.isEmpty() -> "Tags"
+                                            filters.selectedTagIds.size == 1 -> {
+                                                allTags.find { it.id in filters.selectedTagIds }?.name ?: "Tags"
+                                            }
+                                            else -> "${filters.selectedTagIds.size} tags"
+                                        }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Label,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                trailingIcon = if (filters.selectedTagIds.isNotEmpty()) {
+                                    {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Clear filter",
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { viewModel.clearTagFilter() }
+                                        )
+                                    }
+                                } else null
+                            )
+                            DropdownMenu(
+                                expanded = showTagMenu,
+                                onDismissRequest = { showTagMenu = false }
+                            ) {
+                                allTags.forEach { tag ->
+                                    DropdownMenuItem(
+                                        text = { Text(tag.name) },
+                                        onClick = {
+                                            viewModel.onTagFilterToggle(tag.id)
+                                        },
+                                        trailingIcon = {
+                                            if (tag.id in filters.selectedTagIds) {
+                                                Icon(
+                                                    Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -473,8 +543,10 @@ fun InventoryScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(games, key = { it.id }) { game ->
+                        val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
                         GameListItem(
                             game = game,
+                            tags = tags,
                             onClick = { onGameClick(game.id) }
                         )
                     }
@@ -497,9 +569,11 @@ fun InventoryScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GameListItem(
     game: Game,
+    tags: List<Tag>,
     onClick: () -> Unit
 ) {
     Card(
@@ -629,6 +703,27 @@ private fun GameListItem(
                             BggRatingStars(
                                 rating = rating,
                                 starSize = 12.dp
+                            )
+                        }
+                    }
+                }
+
+                // Tags row
+                if (tags.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        tags.take(3).forEach { tag ->
+                            TagChip(tag = tag)
+                        }
+                        if (tags.size > 3) {
+                            Text(
+                                text = "+${tags.size - 3}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp)
                             )
                         }
                     }

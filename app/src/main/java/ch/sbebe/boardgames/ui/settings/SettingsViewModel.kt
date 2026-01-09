@@ -6,12 +6,17 @@ import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.backup.ImportResult
 import ch.sbebe.boardgames.data.backup.MergeStrategy
+import ch.sbebe.boardgames.data.local.entity.TagEntity
+import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.data.settings.ThemeMode
+import ch.sbebe.boardgames.domain.model.Tag
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -34,13 +39,17 @@ data class SettingsState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val tagRepository: TagRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
+
+    val tags: StateFlow<List<Tag>> = tagRepository.getAllTags()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         val existingKey = settingsRepository.getAnthropicApiKey()
@@ -188,5 +197,43 @@ class SettingsViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) {
         settingsRepository.setThemeMode(mode)
+    }
+
+    fun createTag(name: String, color: Long) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            tagRepository.createTag(name.trim(), color)
+        }
+    }
+
+    fun deleteTag(tagId: String) {
+        viewModelScope.launch {
+            tagRepository.deleteTag(tagId)
+        }
+    }
+
+    fun resetDefaultTags() {
+        viewModelScope.launch {
+            // Delete all existing tags first, then insert defaults
+            tags.value.forEach { tag ->
+                tagRepository.deleteTag(tag.id)
+            }
+            tagRepository.initializeDefaultTags()
+        }
+    }
+
+    companion object {
+        val TAG_COLORS = listOf(
+            TagEntity.COLOR_RED,
+            TagEntity.COLOR_PINK,
+            TagEntity.COLOR_PURPLE,
+            TagEntity.COLOR_DEEP_PURPLE,
+            TagEntity.COLOR_INDIGO,
+            TagEntity.COLOR_BLUE,
+            TagEntity.COLOR_TEAL,
+            TagEntity.COLOR_GREEN,
+            TagEntity.COLOR_YELLOW,
+            TagEntity.COLOR_ORANGE
+        )
     }
 }
