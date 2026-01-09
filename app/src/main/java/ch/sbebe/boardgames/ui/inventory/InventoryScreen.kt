@@ -15,20 +15,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Scale
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -54,6 +62,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.ui.components.BggRatingStars
+import ch.sbebe.boardgames.ui.components.InventoryEmptyState
+import ch.sbebe.boardgames.ui.components.PlayedBadge
+import ch.sbebe.boardgames.ui.components.SearchEmptyState
+import ch.sbebe.boardgames.ui.components.StarRating
 import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,8 +81,13 @@ fun InventoryScreen(
     val games by viewModel.games.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
+    val filters by viewModel.filters.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
+    var showPlayerCountMenu by remember { mutableStateOf(false) }
+    var showPlayingTimeMenu by remember { mutableStateOf(false) }
+    var showComplexityMenu by remember { mutableStateOf(false) }
+    var showPlayedMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -161,29 +179,259 @@ fun InventoryScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // Filter chips
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Player count filter
+                item {
+                    Box {
+                        FilterChip(
+                            selected = filters.playerCount != null,
+                            onClick = { showPlayerCountMenu = true },
+                            label = {
+                                Text(
+                                    if (filters.playerCount != null)
+                                        "${filters.playerCount} players"
+                                    else
+                                        "Players"
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Group,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.playerCount != null) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear filter",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.clearPlayerCountFilter() }
+                                    )
+                                }
+                            } else null
+                        )
+                        DropdownMenu(
+                            expanded = showPlayerCountMenu,
+                            onDismissRequest = { showPlayerCountMenu = false }
+                        ) {
+                            (1..10).forEach { count ->
+                                DropdownMenuItem(
+                                    text = { Text("$count player${if (count > 1) "s" else ""}") },
+                                    onClick = {
+                                        viewModel.onPlayerCountFilterChange(count)
+                                        showPlayerCountMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (filters.playerCount == count) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Playing time filter
+                item {
+                    Box {
+                        FilterChip(
+                            selected = filters.playingTime != PlayingTimeFilter.ANY,
+                            onClick = { showPlayingTimeMenu = true },
+                            label = {
+                                Text(
+                                    if (filters.playingTime != PlayingTimeFilter.ANY)
+                                        filters.playingTime.label
+                                    else
+                                        "Duration"
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.playingTime != PlayingTimeFilter.ANY) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear filter",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.onPlayingTimeFilterChange(PlayingTimeFilter.ANY) }
+                                    )
+                                }
+                            } else null
+                        )
+                        DropdownMenu(
+                            expanded = showPlayingTimeMenu,
+                            onDismissRequest = { showPlayingTimeMenu = false }
+                        ) {
+                            PlayingTimeFilter.entries.filter { it != PlayingTimeFilter.ANY }.forEach { filter ->
+                                DropdownMenuItem(
+                                    text = { Text(filter.label) },
+                                    onClick = {
+                                        viewModel.onPlayingTimeFilterChange(filter)
+                                        showPlayingTimeMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (filters.playingTime == filter) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Complexity filter
+                item {
+                    Box {
+                        FilterChip(
+                            selected = filters.complexity != ComplexityFilter.ANY,
+                            onClick = { showComplexityMenu = true },
+                            label = {
+                                Text(
+                                    if (filters.complexity != ComplexityFilter.ANY)
+                                        filters.complexity.label
+                                    else
+                                        "Complexity"
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Scale,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.complexity != ComplexityFilter.ANY) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear filter",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.onComplexityFilterChange(ComplexityFilter.ANY) }
+                                    )
+                                }
+                            } else null
+                        )
+                        DropdownMenu(
+                            expanded = showComplexityMenu,
+                            onDismissRequest = { showComplexityMenu = false }
+                        ) {
+                            ComplexityFilter.entries.filter { it != ComplexityFilter.ANY }.forEach { filter ->
+                                DropdownMenuItem(
+                                    text = { Text(filter.label) },
+                                    onClick = {
+                                        viewModel.onComplexityFilterChange(filter)
+                                        showComplexityMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (filters.complexity == filter) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Played/Unplayed filter
+                item {
+                    Box {
+                        FilterChip(
+                            selected = filters.played != PlayedFilter.ALL,
+                            onClick = { showPlayedMenu = true },
+                            label = {
+                                Text(
+                                    if (filters.played != PlayedFilter.ALL)
+                                        filters.played.label
+                                    else
+                                        "Status"
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Visibility,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.played != PlayedFilter.ALL) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear filter",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.onPlayedFilterChange(PlayedFilter.ALL) }
+                                    )
+                                }
+                            } else null
+                        )
+                        DropdownMenu(
+                            expanded = showPlayedMenu,
+                            onDismissRequest = { showPlayedMenu = false }
+                        ) {
+                            PlayedFilter.entries.filter { it != PlayedFilter.ALL }.forEach { filter ->
+                                DropdownMenuItem(
+                                    text = { Text(filter.label) },
+                                    onClick = {
+                                        viewModel.onPlayedFilterChange(filter)
+                                        showPlayedMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (filters.played == filter) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             if (games.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (searchQuery.isBlank()) {
-                                "No games yet"
-                            } else {
-                                "No games found for \"$searchQuery\""
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (searchQuery.isBlank()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Tap Scan to photograph your cabinet",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    if (searchQuery.isBlank()) {
+                        InventoryEmptyState(onScanClick = onScanClick)
+                    } else {
+                        SearchEmptyState(query = searchQuery)
                     }
                 }
             } else {
@@ -220,11 +468,11 @@ private fun GameListItem(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Thumbnail
+            // Enhanced Thumbnail - larger with gradient overlay possibility
             Box(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(80.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -239,7 +487,7 @@ private fun GameListItem(
                     Icon(
                         Icons.Default.SportsEsports,
                         contentDescription = null,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(36.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -254,48 +502,65 @@ private fun GameListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Star rating row
+                game.myRating?.let { rating ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StarRating(
+                            rating = rating,
+                            starSize = 14.dp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "$rating/10",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+
+                // Player count and badges row
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (game.played) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(4.dp)
-                                )
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
+                    game.playerCountDisplay?.let { playerCount ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Default.Check,
-                                contentDescription = "Played",
+                                Icons.Default.Group,
+                                contentDescription = null,
                                 modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                tint = MaterialTheme.colorScheme.primary
                             )
-                            Spacer(modifier = Modifier.width(2.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Played",
+                                text = playerCount,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    game.myRating?.let { rating ->
-                        Text(
-                            text = "$rating/10",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                    if (game.played) {
+                        PlayedBadge()
                     }
                     game.bggRating?.let { rating ->
-                        Text(
-                            text = "BGG %.1f".format(rating),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "BGG",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            BggRatingStars(
+                                rating = rating,
+                                starSize = 12.dp
+                            )
+                        }
                     }
                 }
             }

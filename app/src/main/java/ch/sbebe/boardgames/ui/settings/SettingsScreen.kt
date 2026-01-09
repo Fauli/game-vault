@@ -17,7 +17,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import ch.sbebe.boardgames.ui.components.SectionHeader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,6 +73,8 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showApiKey by remember { mutableStateOf(false) }
+    var showOpenAiApiKey by remember { mutableStateOf(false) }
+    var showBggToken by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -147,9 +154,9 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.titleMedium
+                    SectionHeader(
+                        icon = Icons.Default.Palette,
+                        title = "Appearance"
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -193,17 +200,24 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    Text(
-                        text = "AI Provider",
-                        style = MaterialTheme.typography.titleMedium
+                    SectionHeader(
+                        icon = Icons.Default.SmartToy,
+                        title = "AI Providers"
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Configure your Anthropic API key to enable AI-powered game detection.",
+                        text = "Configure at least one API key to enable AI-powered game detection.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(16.dp))
+
+                    // Claude section
+                    Text(
+                        text = "Claude (Anthropic)",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     OutlinedTextField(
                         value = state.apiKey,
@@ -228,7 +242,7 @@ fun SettingsScreen(
                         }
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
                         text = "Get your API key at console.anthropic.com",
@@ -236,22 +250,159 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = viewModel::saveApiKey,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Save")
+                        }
+                        if (state.hasExistingKey) {
+                            OutlinedButton(
+                                onClick = viewModel::clearApiKey,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // OpenAI section
+                    Text(
+                        text = "ChatGPT (OpenAI)",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = state.openAiApiKey,
+                        onValueChange = viewModel::onOpenAiApiKeyChange,
+                        label = { Text("OpenAI API Key") },
+                        placeholder = { Text("sk-...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = if (showOpenAiApiKey) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(onClick = { showOpenAiApiKey = !showOpenAiApiKey }) {
+                                Icon(
+                                    if (showOpenAiApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = if (showOpenAiApiKey) "Hide" else "Show"
+                                )
+                            }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "Get your API key at platform.openai.com",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = viewModel::saveOpenAiApiKey,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Save")
+                        }
+                        if (state.hasExistingOpenAiKey) {
+                            OutlinedButton(
+                                onClick = viewModel::clearOpenAiApiKey,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // BoardGameGeek section
+            Card(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    SectionHeader(
+                        icon = Icons.Default.Extension,
+                        title = "BoardGameGeek"
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Configure your BGG API token to enable game search and data lookup.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    OutlinedTextField(
+                        value = state.bggToken,
+                        onValueChange = viewModel::onBggTokenChange,
+                        label = { Text("BGG API Token") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = if (showBggToken) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(onClick = { showBggToken = !showBggToken }) {
+                                Icon(
+                                    if (showBggToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = if (showBggToken) "Hide" else "Show"
+                                )
+                            }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Register at boardgamegeek.com/using_the_xml_api to get your token.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Button(
-                        onClick = viewModel::saveApiKey,
+                        onClick = viewModel::saveBggToken,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Save API Key")
+                        Text("Save BGG Token")
                     }
 
-                    if (state.hasExistingKey) {
+                    if (state.hasExistingBggToken) {
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
-                            onClick = viewModel::clearApiKey,
+                            onClick = viewModel::clearBggToken,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Clear API Key")
+                            Text("Clear BGG Token")
                         }
                     }
                 }
@@ -260,7 +411,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Your API key is stored securely on this device using encrypted storage. It is never sent anywhere except directly to Anthropic's API.",
+                text = "Your API keys are stored securely on this device using encrypted storage.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -273,9 +424,9 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    Text(
-                        text = "Data & Backup",
-                        style = MaterialTheme.typography.titleMedium
+                    SectionHeader(
+                        icon = Icons.Default.CloudDownload,
+                        title = "Data & Backup"
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(

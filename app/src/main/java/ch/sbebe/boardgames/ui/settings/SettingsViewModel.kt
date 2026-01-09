@@ -19,6 +19,10 @@ import javax.inject.Inject
 data class SettingsState(
     val apiKey: String = "",
     val hasExistingKey: Boolean = false,
+    val openAiApiKey: String = "",
+    val hasExistingOpenAiKey: Boolean = false,
+    val bggToken: String = "",
+    val hasExistingBggToken: Boolean = false,
     val isSaved: Boolean = false,
     val isExporting: Boolean = false,
     val isImporting: Boolean = false,
@@ -40,10 +44,16 @@ class SettingsViewModel @Inject constructor(
 
     init {
         val existingKey = settingsRepository.getAnthropicApiKey()
+        val existingOpenAiKey = settingsRepository.getOpenAIApiKey()
+        val existingBggToken = settingsRepository.getBggApiToken()
         _state.update {
             it.copy(
                 apiKey = existingKey ?: "",
-                hasExistingKey = !existingKey.isNullOrBlank()
+                hasExistingKey = !existingKey.isNullOrBlank(),
+                openAiApiKey = existingOpenAiKey ?: "",
+                hasExistingOpenAiKey = !existingOpenAiKey.isNullOrBlank(),
+                bggToken = existingBggToken ?: "",
+                hasExistingBggToken = !existingBggToken.isNullOrBlank()
             )
         }
     }
@@ -69,6 +79,58 @@ class SettingsViewModel @Inject constructor(
             it.copy(
                 apiKey = "",
                 hasExistingKey = false,
+                isSaved = true
+            )
+        }
+    }
+
+    fun onOpenAiApiKeyChange(key: String) {
+        _state.update { it.copy(openAiApiKey = key, isSaved = false) }
+    }
+
+    fun saveOpenAiApiKey() {
+        val key = _state.value.openAiApiKey
+        settingsRepository.setOpenAIApiKey(key.ifBlank { null })
+        _state.update {
+            it.copy(
+                isSaved = true,
+                hasExistingOpenAiKey = key.isNotBlank()
+            )
+        }
+    }
+
+    fun clearOpenAiApiKey() {
+        settingsRepository.setOpenAIApiKey(null)
+        _state.update {
+            it.copy(
+                openAiApiKey = "",
+                hasExistingOpenAiKey = false,
+                isSaved = true
+            )
+        }
+    }
+
+    fun onBggTokenChange(token: String) {
+        _state.update { it.copy(bggToken = token, isSaved = false) }
+    }
+
+    fun saveBggToken() {
+        val token = _state.value.bggToken
+        settingsRepository.setBggApiToken(token.ifBlank { null })
+        _state.update {
+            it.copy(
+                isSaved = true,
+                hasExistingBggToken = token.isNotBlank()
+            )
+        }
+    }
+
+    fun clearBggToken() {
+        settingsRepository.setBggApiToken(null)
+        _state.update {
+            it.copy(
+                bggToken = "",
+                hasExistingBggToken = false,
                 isSaved = true
             )
         }

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import ch.sbebe.boardgames.ai.AiDetection
 import ch.sbebe.boardgames.ai.AiDetectionResult
 import ch.sbebe.boardgames.ai.AiError
@@ -26,11 +27,19 @@ class ClaudeVisionProvider @Inject constructor(
 ) : AiVisionProvider {
 
     companion object {
-        private const val MAX_IMAGE_SIZE = 1024
-        private const val JPEG_QUALITY = 85
+        private const val TAG = "ClaudeVisionProvider"
+        private const val MAX_IMAGE_SIZE = 1568  // Claude's recommended optimal size
+        private const val JPEG_QUALITY = 95      // Higher quality for better text recognition
 
         private val DETECTION_PROMPT = """
-Analyze this image of a board game shelf/cabinet. Identify all visible board games.
+You are analyzing a photo of board games on a shelf or cabinet. Your task is to identify every board game visible by carefully reading the text on game boxes and spines.
+
+Instructions:
+1. Examine ALL visible text on boxes, spines, and covers
+2. Read titles that may be vertical (on spines) or horizontal (on box fronts)
+3. Include partially visible games with lower confidence
+4. Use the official/full game name when identifiable
+5. Look for recognizable game artwork even if text is unclear
 
 Return ONLY valid JSON in this exact format:
 {
@@ -45,20 +54,27 @@ Return ONLY valid JSON in this exact format:
   "suggestions": []
 }
 
-Rules:
-- confidence: 0.0-1.0 based on how clearly you can read the title
-- If unsure, use lower confidence rather than guessing
-- Only include games you can actually see
-- For partially visible titles, include them with lower confidence
-- Use the official/full game name when possible
+Confidence scoring:
+- 0.9-1.0: Title clearly readable, certain identification
+- 0.7-0.9: Most of title visible, high confidence
+- 0.5-0.7: Partial text or recognized by artwork/design
+- 0.3-0.5: Uncertain, best guess based on visible elements
 """.trim()
     }
 
     override suspend fun analyzeImage(imageUri: Uri): AiDetectionResult {
-        val apiKey = settingsRepository.getAnthropicApiKey()
-            ?: throw AiError.NotConfigured
+        Log.d(TAG, "Starting image analysis for: $imageUri")
 
+        val apiKey = settingsRepository.getAnthropicApiKey()
+        if (apiKey == null) {
+            Log.e(TAG, "API key not configured")
+            throw AiError.NotConfigured
+        }
+        Log.d(TAG, "API key found (length: ${apiKey.length})")
+
+        Log.d(TAG, "Encoding image to base64...")
         val (base64Image, mediaType) = encodeImageToBase64(imageUri)
+        Log.d(TAG, "Image encoded, base64 length: ${base64Image.length}, mediaType: $mediaType")
 
         val request = claudeApi.buildVisionRequest(
             base64Image = base64Image,
@@ -66,13 +82,16 @@ Rules:
             prompt = DETECTION_PROMPT
         )
 
+        Log.d(TAG, "Sending request to Claude API...")
         val result = claudeApi.sendMessage(apiKey, request)
 
         return result.fold(
             onSuccess = { response ->
+                Log.d(TAG, "Received successful response, parsing...")
                 parseDetectionResponse(response)
             },
             onFailure = { error ->
+                Log.e(TAG, "API call failed: ${error::class.simpleName}: ${error.message}", error)
                 throw error
             }
         )

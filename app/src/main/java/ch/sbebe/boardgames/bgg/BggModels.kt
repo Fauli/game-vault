@@ -21,7 +21,13 @@ data class BggGameDetails(
 )
 
 sealed class BggError : Exception() {
-    data class NetworkError(override val cause: Throwable?) : BggError()
+    data class NetworkError(override val cause: Throwable?) : BggError() {
+        override val message: String
+            get() = cause?.let { "${it::class.simpleName}: ${it.message}" } ?: "Unknown network error"
+    }
     data class ParseError(override val message: String) : BggError()
     data object NotFound : BggError()
+    data object NotConfigured : BggError() {
+        override val message: String = "BGG API token not configured. Please add your token in Settings."
+    }
 }

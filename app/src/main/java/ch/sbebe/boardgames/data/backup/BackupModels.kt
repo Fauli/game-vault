@@ -16,6 +16,8 @@ data class GameBackup(
     val normalizedTitle: String,
     val bggId: Int? = null,
     val bggRating: Double? = null,
+    val minPlayers: Int? = null,
+    val maxPlayers: Int? = null,
     val myRating: Int? = null,
     val played: Boolean = false,
     val notes: String? = null,

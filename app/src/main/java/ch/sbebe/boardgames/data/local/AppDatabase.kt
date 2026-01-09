@@ -15,7 +15,7 @@ import ch.sbebe.boardgames.data.local.entity.ScanSessionEntity
         ScanImageEntity::class,
         ScanDetectionEntity::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

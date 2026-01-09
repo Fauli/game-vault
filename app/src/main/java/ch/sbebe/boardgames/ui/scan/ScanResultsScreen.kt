@@ -19,10 +19,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,6 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
+import ch.sbebe.boardgames.ui.components.SectionHeader
+import ch.sbebe.boardgames.ui.theme.Mint400
+import ch.sbebe.boardgames.ui.theme.Orange400
 import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +66,7 @@ fun ScanResultsScreen(
     onNavigateBack: () -> Unit,
     onComplete: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onRetakePhoto: () -> Unit,
     viewModel: ScanResultsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -123,8 +130,8 @@ fun ScanResultsScreen(
                     }
                 }
 
-                // API Key warning
-                if (state.needsApiKey) {
+                // API Key warning - only show if BOTH keys are missing
+                if (state.needsClaudeApiKey && state.needsOpenAiApiKey) {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -150,7 +157,7 @@ fun ScanResultsScreen(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Configure your Anthropic API key to enable AI-powered game detection.",
+                                    text = "Configure at least one API key (Claude or OpenAI) to enable AI-powered game detection.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
@@ -197,34 +204,56 @@ fun ScanResultsScreen(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Something went wrong while analyzing the image. You can try again.",
+                                    text = "Something went wrong while analyzing the image. Try a different AI provider.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Button(
-                                    onClick = { viewModel.analyze() }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 8.dp)
-                                    )
-                                    Text("Try Again")
-                                }
                             }
                         }
                     }
                 }
 
-                // Analyze button or results
+                // Analyze buttons
+                val bothKeysMissing = state.needsClaudeApiKey && state.needsOpenAiApiKey
                 item {
-                    if (state.detections.isEmpty() && !state.isAnalyzing && !state.needsApiKey && !state.hasAnalysisFailed) {
-                        Button(
-                            onClick = { viewModel.analyze() },
-                            modifier = Modifier.fillMaxWidth()
+                    if (state.detections.isEmpty() && !state.isAnalyzing && !bothKeysMissing) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Analyze Image")
+                            // AI analyze buttons
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { viewModel.analyzeWithClaude() },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !state.needsClaudeApiKey
+                                ) {
+                                    Text("Claude")
+                                }
+                                Button(
+                                    onClick = { viewModel.analyzeWithOpenAi() },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !state.needsOpenAiApiKey
+                                ) {
+                                    Text("ChatGPT")
+                                }
+                            }
+                            // Retake button
+                            OutlinedButton(
+                                onClick = onRetakePhoto,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    Icons.Default.CameraAlt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Retake Photo")
+                            }
                         }
                     }
                 }
@@ -281,10 +310,11 @@ fun ScanResultsScreen(
 
                     if (newGames.isNotEmpty()) {
                         item {
-                            Text(
-                                text = "New Games (${newGames.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                            SectionHeader(
+                                icon = Icons.Default.AutoAwesome,
+                                title = "New Games",
+                                count = newGames.size,
+                                iconTint = Orange400
                             )
                         }
 
@@ -299,12 +329,12 @@ fun ScanResultsScreen(
 
                     if (existingGames.isNotEmpty()) {
                         item {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Already in Library (${existingGames.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Spacer(modifier = Modifier.height(16.dp))
+                            SectionHeader(
+                                icon = Icons.AutoMirrored.Filled.LibraryBooks,
+                                title = "Already in Library",
+                                count = existingGames.size,
+                                iconTint = Mint400
                             )
                         }
 

@@ -8,6 +8,12 @@ data class Game(
     val normalizedTitle: String,
     val bggId: Int? = null,
     val bggRating: Double? = null,
+    val minPlayers: Int? = null,
+    val maxPlayers: Int? = null,
+    val yearPublished: Int? = null,
+    val playingTime: Int? = null,
+    val weight: Double? = null,
+    val description: String? = null,
     val myRating: Int? = null,
     val played: Boolean = false,
     val nicePhotoUri: String? = null,
@@ -15,6 +21,57 @@ data class Game(
     val createdAt: Instant,
     val updatedAt: Instant
 ) {
+    /**
+     * Returns a formatted string for player count display.
+     * Examples: "2-4 players", "1 player", "2+ players"
+     */
+    val playerCountDisplay: String?
+        get() = when {
+            minPlayers == null && maxPlayers == null -> null
+            minPlayers == maxPlayers -> "$minPlayers player${if (minPlayers == 1) "" else "s"}"
+            maxPlayers == null -> "$minPlayers+ players"
+            minPlayers == null -> "Up to $maxPlayers players"
+            else -> "$minPlayers-$maxPlayers players"
+        }
+
+    /**
+     * Returns a formatted string for playing time display.
+     * Examples: "45 min", "1-2 hours"
+     */
+    val playingTimeDisplay: String?
+        get() = playingTime?.let { time ->
+            when {
+                time < 60 -> "$time min"
+                time == 60 -> "1 hour"
+                time % 60 == 0 -> "${time / 60} hours"
+                else -> "${time / 60}h ${time % 60}m"
+            }
+        }
+
+    /**
+     * Returns a complexity label based on BGG weight.
+     * Weight is 1-5 scale on BGG.
+     */
+    val complexityLabel: String?
+        get() = weight?.let { w ->
+            when {
+                w < 1.5 -> "Light"
+                w < 2.5 -> "Medium Light"
+                w < 3.5 -> "Medium"
+                w < 4.5 -> "Heavy"
+                else -> "Very Heavy"
+            }
+        }
+
+    /**
+     * Check if this game supports the given player count.
+     */
+    fun supportsPlayerCount(playerCount: Int): Boolean {
+        if (minPlayers == null && maxPlayers == null) return true
+        val min = minPlayers ?: 1
+        val max = maxPlayers ?: Int.MAX_VALUE
+        return playerCount in min..max
+    }
     companion object {
         fun normalizeTitle(title: String): String {
             return title

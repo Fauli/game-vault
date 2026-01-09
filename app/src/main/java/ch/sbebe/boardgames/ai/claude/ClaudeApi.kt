@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.ai.claude
 
+import android.util.Log
 import ch.sbebe.boardgames.ai.AiError
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -8,6 +9,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
@@ -20,8 +22,10 @@ class ClaudeApi @Inject constructor(
     private val json: Json
 ) {
     companion object {
+        private const val TAG = "ClaudeApi"
         private const val CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
         private const val ANTHROPIC_VERSION = "2023-06-01"
+        private const val USER_AGENT = "GameVault/1.0 (Android Board Game Inventory App)"
         const val MODEL_SONNET = "claude-sonnet-4-20250514"
         const val MODEL_HAIKU = "claude-3-haiku-20240307"
     }
@@ -31,18 +35,24 @@ class ClaudeApi @Inject constructor(
         request: ClaudeRequest
     ): Result<ClaudeResponse> {
         return try {
+            Log.d(TAG, "Sending request to Claude API, model: ${request.model}")
             val response = httpClient.post(CLAUDE_API_URL) {
                 contentType(ContentType.Application.Json)
+                header(HttpHeaders.UserAgent, USER_AGENT)
                 header("x-api-key", apiKey)
                 header("anthropic-version", ANTHROPIC_VERSION)
                 setBody(request)
             }
 
+            Log.d(TAG, "Claude API response status: ${response.status}")
+
             if (response.status.isSuccess()) {
                 val claudeResponse: ClaudeResponse = response.body()
+                Log.d(TAG, "Claude API success, stop_reason: ${claudeResponse.stopReason}")
                 Result.success(claudeResponse)
             } else {
                 val errorBody = response.bodyAsText()
+                Log.e(TAG, "Claude API error: ${response.status.value} - $errorBody")
                 val errorMessage = try {
                     val errorResponse = json.decodeFromString<ClaudeErrorResponse>(errorBody)
                     errorResponse.error.message
@@ -52,6 +62,7 @@ class ClaudeApi @Inject constructor(
                 Result.failure(AiError.ApiError(errorMessage))
             }
         } catch (e: Exception) {
+            Log.e(TAG, "Claude API network error: ${e::class.simpleName}: ${e.message}", e)
             Result.failure(AiError.NetworkError(e))
         }
     }

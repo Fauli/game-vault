@@ -5,12 +5,14 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.android.Android
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
@@ -25,18 +27,31 @@ object NetworkModule {
             isLenient = true
             encodeDefaults = true
             prettyPrint = false
+            classDiscriminator = "type"
         }
     }
 
     @Provides
     @Singleton
     fun provideHttpClient(json: Json): HttpClient {
-        return HttpClient(Android) {
+        return HttpClient(OkHttp) {
+            engine {
+                config {
+                    connectTimeout(30, TimeUnit.SECONDS)
+                    readTimeout(120, TimeUnit.SECONDS)
+                    writeTimeout(120, TimeUnit.SECONDS)
+                }
+            }
             install(ContentNegotiation) {
                 json(json)
             }
             install(Logging) {
                 level = LogLevel.BODY
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 120_000  // 2 minutes for large image uploads
+                connectTimeoutMillis = 30_000   // 30 seconds to connect
+                socketTimeoutMillis = 120_000   // 2 minutes for socket
             }
         }
     }

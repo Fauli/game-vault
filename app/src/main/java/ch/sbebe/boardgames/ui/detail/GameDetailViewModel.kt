@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ch.sbebe.boardgames.bgg.BggMatch
+import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.domain.model.Game
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,14 +32,55 @@ data class GameDetailState(
     val nicePhotoUri: String? = null,
     val bggRating: Double? = null,
     val bggId: Int? = null,
+    val minPlayers: Int? = null,
+    val maxPlayers: Int? = null,
+    val yearPublished: Int? = null,
+    val playingTime: Int? = null,
+    val weight: Double? = null,
+    val description: String? = null,
     val isSaved: Boolean = false,
     val isDeleted: Boolean = false,
-    val error: String? = null
-)
+    val error: String? = null,
+    // BGG Search state
+    val isSearchingBgg: Boolean = false,
+    val bggSearchResults: List<BggMatch> = emptyList(),
+    val showBggSearchDialog: Boolean = false
+) {
+    val playerCountDisplay: String?
+        get() = when {
+            minPlayers == null && maxPlayers == null -> null
+            minPlayers == maxPlayers -> "$minPlayers player${if (minPlayers == 1) "" else "s"}"
+            maxPlayers == null -> "$minPlayers+ players"
+            minPlayers == null -> "Up to $maxPlayers players"
+            else -> "$minPlayers-$maxPlayers players"
+        }
+
+    val playingTimeDisplay: String?
+        get() = playingTime?.let { time ->
+            when {
+                time < 60 -> "$time min"
+                time == 60 -> "1 hour"
+                time % 60 == 0 -> "${time / 60} hours"
+                else -> "${time / 60}h ${time % 60}m"
+            }
+        }
+
+    val complexityLabel: String?
+        get() = weight?.let { w ->
+            when {
+                w < 1.5 -> "Light"
+                w < 2.5 -> "Medium Light"
+                w < 3.5 -> "Medium"
+                w < 4.5 -> "Heavy"
+                else -> "Very Heavy"
+            }
+        }
+}
 
 @HiltViewModel
 class GameDetailViewModel @Inject constructor(
     private val repository: GameRepository,
+    private val bggRepository: BggRepository,
     @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -73,7 +116,13 @@ class GameDetailViewModel @Inject constructor(
                             notes = game.notes ?: "",
                             nicePhotoUri = game.nicePhotoUri,
                             bggRating = game.bggRating,
-                            bggId = game.bggId
+                            bggId = game.bggId,
+                            minPlayers = game.minPlayers,
+                            maxPlayers = game.maxPlayers,
+                            yearPublished = game.yearPublished,
+                            playingTime = game.playingTime,
+                            weight = game.weight,
+                            description = game.description
                         )
                     }
                 } else {
@@ -103,6 +152,87 @@ class GameDetailViewModel @Inject constructor(
 
     fun onNotesChange(notes: String) {
         _state.update { it.copy(notes = notes) }
+    }
+
+    fun onMinPlayersChange(minPlayers: Int?) {
+        _state.update { it.copy(minPlayers = minPlayers) }
+    }
+
+    fun onMaxPlayersChange(maxPlayers: Int?) {
+        _state.update { it.copy(maxPlayers = maxPlayers) }
+    }
+
+    // BGG Search functions
+    fun showBggSearch() {
+        _state.update { it.copy(showBggSearchDialog = true, bggSearchResults = emptyList()) }
+    }
+
+    fun hideBggSearch() {
+        _state.update { it.copy(showBggSearchDialog = false, bggSearchResults = emptyList(), isSearchingBgg = false) }
+    }
+
+    fun searchBgg(query: String) {
+        if (query.isBlank()) return
+
+        _state.update { it.copy(isSearchingBgg = true) }
+
+        viewModelScope.launch {
+            val result = bggRepository.searchAndMatch(query)
+            result.onSuccess { matches ->
+                _state.update {
+                    it.copy(
+                        isSearchingBgg = false,
+                        bggSearchResults = matches.take(10) // Limit to top 10 results
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        isSearchingBgg = false,
+                        error = "BGG search failed: ${error.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectBggGame(match: BggMatch) {
+        viewModelScope.launch {
+            _state.update { it.copy(isSearchingBgg = true) }
+
+            // Fetch full details from BGG
+            val detailsResult = bggRepository.getGameDetails(match.searchResult.id)
+            detailsResult.onSuccess { details ->
+                _state.update {
+                    it.copy(
+                        title = match.searchResult.name,
+                        bggId = match.searchResult.id,
+                        bggRating = details.rating,
+                        minPlayers = details.minPlayers,
+                        maxPlayers = details.maxPlayers,
+                        yearPublished = details.yearPublished,
+                        playingTime = details.playingTime,
+                        weight = details.weight,
+                        description = details.description,
+                        showBggSearchDialog = false,
+                        bggSearchResults = emptyList(),
+                        isSearchingBgg = false
+                    )
+                }
+            }.onFailure { error ->
+                // Still apply basic info even if details fetch fails
+                _state.update {
+                    it.copy(
+                        title = match.searchResult.name,
+                        bggId = match.searchResult.id,
+                        showBggSearchDialog = false,
+                        bggSearchResults = emptyList(),
+                        isSearchingBgg = false,
+                        error = "Could not fetch full details: ${error.message}"
+                    )
+                }
+            }
+        }
     }
 
     fun onPhotoSelected(uri: Uri) {
@@ -172,12 +302,20 @@ class GameDetailViewModel @Inject constructor(
                         title = currentState.title,
                         notes = currentState.notes.ifBlank { null }
                     )
-                    // Update with rating, played status, and photo
+                    // Update with all fields
                     repository.updateGame(
                         game.copy(
                             myRating = currentState.myRating,
                             played = currentState.played,
-                            nicePhotoUri = currentState.nicePhotoUri
+                            nicePhotoUri = currentState.nicePhotoUri,
+                            bggId = currentState.bggId,
+                            bggRating = currentState.bggRating,
+                            minPlayers = currentState.minPlayers,
+                            maxPlayers = currentState.maxPlayers,
+                            yearPublished = currentState.yearPublished,
+                            playingTime = currentState.playingTime,
+                            weight = currentState.weight,
+                            description = currentState.description
                         )
                     )
                 } else {
@@ -189,7 +327,15 @@ class GameDetailViewModel @Inject constructor(
                                 myRating = currentState.myRating,
                                 played = currentState.played,
                                 notes = currentState.notes.ifBlank { null },
-                                nicePhotoUri = currentState.nicePhotoUri
+                                nicePhotoUri = currentState.nicePhotoUri,
+                                bggId = currentState.bggId,
+                                bggRating = currentState.bggRating,
+                                minPlayers = currentState.minPlayers,
+                                maxPlayers = currentState.maxPlayers,
+                                yearPublished = currentState.yearPublished,
+                                playingTime = currentState.playingTime,
+                                weight = currentState.weight,
+                                description = currentState.description
                             )
                         )
                     }

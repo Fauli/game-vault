@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -19,6 +21,80 @@ enum class SortOrder {
     RECENT,
     PLAYED,
     UNPLAYED
+}
+
+enum class PlayingTimeFilter(val label: String, val maxMinutes: Int?) {
+    ANY("Any", null),
+    QUICK("< 30 min", 30),
+    MEDIUM("30-60 min", 60),
+    LONG("1-2 hours", 120),
+    EPIC("2+ hours", Int.MAX_VALUE);
+
+    fun matches(playingTime: Int?): Boolean {
+        if (this == ANY) return true
+        if (playingTime == null) return false
+        return when (this) {
+            QUICK -> playingTime < 30
+            MEDIUM -> playingTime in 30..60
+            LONG -> playingTime in 61..120
+            EPIC -> playingTime > 120
+            ANY -> true
+        }
+    }
+}
+
+enum class ComplexityFilter(val label: String) {
+    ANY("Any"),
+    LIGHT("Light"),
+    MEDIUM_LIGHT("Medium Light"),
+    MEDIUM("Medium"),
+    HEAVY("Heavy+");
+
+    fun matches(weight: Double?): Boolean {
+        if (this == ANY) return true
+        if (weight == null) return false
+        return when (this) {
+            LIGHT -> weight < 1.5
+            MEDIUM_LIGHT -> weight in 1.5..2.49
+            MEDIUM -> weight in 2.5..3.49
+            HEAVY -> weight >= 3.5
+            ANY -> true
+        }
+    }
+}
+
+enum class PlayedFilter(val label: String) {
+    ALL("All"),
+    PLAYED("Played"),
+    UNPLAYED("Unplayed");
+
+    fun matches(played: Boolean): Boolean {
+        return when (this) {
+            ALL -> true
+            PLAYED -> played
+            UNPLAYED -> !played
+        }
+    }
+}
+
+data class PlayerCountFilter(
+    val playerCount: Int? = null
+) {
+    val isActive: Boolean get() = playerCount != null
+}
+
+data class InventoryFilters(
+    val playerCount: Int? = null,
+    val playingTime: PlayingTimeFilter = PlayingTimeFilter.ANY,
+    val complexity: ComplexityFilter = ComplexityFilter.ANY,
+    val played: PlayedFilter = PlayedFilter.ALL
+) {
+    val activeCount: Int get() = listOf(
+        playerCount != null,
+        playingTime != PlayingTimeFilter.ANY,
+        complexity != ComplexityFilter.ANY,
+        played != PlayedFilter.ALL
+    ).count { it }
 }
 
 @HiltViewModel
@@ -32,9 +108,17 @@ class InventoryViewModel @Inject constructor(
     private val _sortOrder = MutableStateFlow(SortOrder.ALPHABETICAL)
     val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
 
+    private val _filters = MutableStateFlow(InventoryFilters())
+    val filters: StateFlow<InventoryFilters> = _filters.asStateFlow()
+
+    // Keep for backwards compatibility with existing UI
+    val playerCountFilter: StateFlow<PlayerCountFilter> = _filters
+        .map { PlayerCountFilter(it.playerCount) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PlayerCountFilter())
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val games: StateFlow<List<Game>> = _searchQuery
-        .flatMapLatest { query ->
+    val games: StateFlow<List<Game>> = combine(
+        _searchQuery.flatMapLatest { query ->
             if (query.isBlank()) {
                 when (_sortOrder.value) {
                     SortOrder.ALPHABETICAL -> repository.getAllGames()
@@ -45,7 +129,19 @@ class InventoryViewModel @Inject constructor(
             } else {
                 repository.searchGames(query)
             }
+        },
+        _filters
+    ) { gamesList, filters ->
+        gamesList.filter { game ->
+            val matchesPlayerCount = filters.playerCount == null ||
+                game.supportsPlayerCount(filters.playerCount)
+            val matchesPlayingTime = filters.playingTime.matches(game.playingTime)
+            val matchesComplexity = filters.complexity.matches(game.weight)
+            val matchesPlayed = filters.played.matches(game.played)
+
+            matchesPlayerCount && matchesPlayingTime && matchesComplexity && matchesPlayed
         }
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -58,5 +154,29 @@ class InventoryViewModel @Inject constructor(
 
     fun onSortOrderChange(order: SortOrder) {
         _sortOrder.value = order
+    }
+
+    fun onPlayerCountFilterChange(playerCount: Int?) {
+        _filters.value = _filters.value.copy(playerCount = playerCount)
+    }
+
+    fun clearPlayerCountFilter() {
+        _filters.value = _filters.value.copy(playerCount = null)
+    }
+
+    fun onPlayingTimeFilterChange(filter: PlayingTimeFilter) {
+        _filters.value = _filters.value.copy(playingTime = filter)
+    }
+
+    fun onComplexityFilterChange(filter: ComplexityFilter) {
+        _filters.value = _filters.value.copy(complexity = filter)
+    }
+
+    fun onPlayedFilterChange(filter: PlayedFilter) {
+        _filters.value = _filters.value.copy(played = filter)
+    }
+
+    fun clearAllFilters() {
+        _filters.value = InventoryFilters()
     }
 }

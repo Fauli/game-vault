@@ -97,6 +97,11 @@ fun NavGraph(
                 },
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
+                },
+                onRetakePhoto = {
+                    navController.navigate(Screen.Camera.route) {
+                        popUpTo(Screen.Inventory.route)
+                    }
                 }
             )
         }

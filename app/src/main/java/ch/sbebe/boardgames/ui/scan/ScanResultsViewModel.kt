@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Named
 
 data class DetectionWithBgg(
     val detection: ScanDetection,
@@ -40,7 +41,8 @@ data class ScanResultsState(
     val isFetchingBgg: Boolean = false,
     val isComplete: Boolean = false,
     val error: String? = null,
-    val needsApiKey: Boolean = false,
+    val needsClaudeApiKey: Boolean = false,
+    val needsOpenAiApiKey: Boolean = false,
     val hasAnalysisFailed: Boolean = false
 )
 
@@ -48,7 +50,8 @@ data class ScanResultsState(
 class ScanResultsViewModel @Inject constructor(
     private val scanRepository: ScanRepository,
     private val gameRepository: GameRepository,
-    private val aiVisionProvider: AiVisionProvider,
+    @Named("claude") private val claudeProvider: AiVisionProvider,
+    @Named("openai") private val openAiProvider: AiVisionProvider,
     private val bggRepository: BggRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -75,7 +78,8 @@ class ScanResultsViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             imageUri = image.imageUri,
-                            needsApiKey = !aiVisionProvider.isConfigured()
+                            needsClaudeApiKey = !claudeProvider.isConfigured(),
+                            needsOpenAiApiKey = !openAiProvider.isConfigured()
                         )
                     }
                 } else {
@@ -91,7 +95,15 @@ class ScanResultsViewModel @Inject constructor(
         }
     }
 
-    fun analyze() {
+    fun analyzeWithClaude() {
+        analyzeWith(claudeProvider)
+    }
+
+    fun analyzeWithOpenAi() {
+        analyzeWith(openAiProvider)
+    }
+
+    private fun analyzeWith(provider: AiVisionProvider) {
         val imageId = currentImageId ?: return
         val imageUri = _state.value.imageUri ?: return
 
@@ -99,7 +111,7 @@ class ScanResultsViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                val result = aiVisionProvider.analyzeImage(Uri.parse(imageUri))
+                val result = provider.analyzeImage(Uri.parse(imageUri))
 
                 val detectionEntities = result.detections.map { detection ->
                     ScanDetectionEntity(
@@ -144,7 +156,7 @@ class ScanResultsViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isAnalyzing = false,
-                        needsApiKey = true,
+                        hasAnalysisFailed = true,
                         error = "Please configure your API key in Settings"
                     )
                 }
@@ -157,11 +169,14 @@ class ScanResultsViewModel @Inject constructor(
                     )
                 }
             } catch (e: AiError.NetworkError) {
+                val causeMessage = e.cause?.let { cause ->
+                    "${cause::class.simpleName}: ${cause.message}"
+                } ?: "Unknown network error"
                 _state.update {
                     it.copy(
                         isAnalyzing = false,
                         hasAnalysisFailed = true,
-                        error = "Network error. Please check your connection."
+                        error = "Network error: $causeMessage"
                     )
                 }
             } catch (e: AiError.ParseError) {
@@ -223,7 +238,13 @@ class ScanResultsViewModel @Inject constructor(
                     gameRepository.createGameWithBgg(
                         title = bggMatch.searchResult.name,
                         bggId = bggMatch.searchResult.id,
-                        bggRating = details?.rating
+                        bggRating = details?.rating,
+                        minPlayers = details?.minPlayers,
+                        maxPlayers = details?.maxPlayers,
+                        yearPublished = details?.yearPublished,
+                        playingTime = details?.playingTime,
+                        weight = details?.weight,
+                        description = details?.description
                     )
                 } else {
                     gameRepository.createGame(detection.rawTitle)
@@ -273,7 +294,13 @@ class ScanResultsViewModel @Inject constructor(
                         gameRepository.createGameWithBgg(
                             title = bggMatch.searchResult.name,
                             bggId = bggMatch.searchResult.id,
-                            bggRating = details?.rating
+                            bggRating = details?.rating,
+                            minPlayers = details?.minPlayers,
+                            maxPlayers = details?.maxPlayers,
+                            yearPublished = details?.yearPublished,
+                            playingTime = details?.playingTime,
+                            weight = details?.weight,
+                            description = details?.description
                         )
                     } else {
                         gameRepository.createGame(detection.rawTitle)

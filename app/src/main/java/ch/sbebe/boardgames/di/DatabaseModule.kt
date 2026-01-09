@@ -48,6 +48,8 @@ object DatabaseModule {
                     normalizedTitle = "carcassonne",
                     bggId = 822,
                     bggRating = 7.4,
+                    minPlayers = 2,
+                    maxPlayers = 5,
                     myRating = 8,
                     played = true
                 ),
@@ -57,6 +59,8 @@ object DatabaseModule {
                     normalizedTitle = "uno",
                     bggId = 2223,
                     bggRating = 5.5,
+                    minPlayers = 2,
+                    maxPlayers = 10,
                     myRating = 6,
                     played = true
                 ),
@@ -66,6 +70,8 @@ object DatabaseModule {
                     normalizedTitle = "gloomhaven",
                     bggId = 174430,
                     bggRating = 8.6,
+                    minPlayers = 1,
+                    maxPlayers = 4,
                     myRating = null,
                     played = false
                 ),
@@ -75,6 +81,8 @@ object DatabaseModule {
                     normalizedTitle = "wingspan",
                     bggId = 266192,
                     bggRating = 8.1,
+                    minPlayers = 1,
+                    maxPlayers = 5,
                     myRating = 9,
                     played = true
                 )
@@ -83,8 +91,8 @@ object DatabaseModule {
             seedGames.forEach { game ->
                 db.execSQL(
                     """
-                    INSERT INTO games (id, title, normalizedTitle, bggId, bggRating, myRating, played, nicePhotoUri, notes, createdAt, updatedAt)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO games (id, title, normalizedTitle, bggId, bggRating, minPlayers, maxPlayers, myRating, played, nicePhotoUri, notes, createdAt, updatedAt)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """.trimIndent(),
                     arrayOf(
                         game.id,
@@ -92,6 +100,8 @@ object DatabaseModule {
                         game.normalizedTitle,
                         game.bggId,
                         game.bggRating,
+                        game.minPlayers,
+                        game.maxPlayers,
                         game.myRating,
                         if (game.played) 1 else 0,
                         game.nicePhotoUri,

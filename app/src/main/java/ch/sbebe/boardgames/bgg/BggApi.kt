@@ -1,9 +1,13 @@
 package ch.sbebe.boardgames.bgg
 
+import android.util.Log
 import android.util.Xml
+import ch.sbebe.boardgames.data.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
@@ -12,36 +16,60 @@ import javax.inject.Singleton
 
 @Singleton
 class BggApi @Inject constructor(
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val settingsRepository: SettingsRepository
 ) {
     companion object {
+        private const val TAG = "BggApi"
         private const val BASE_URL = "https://boardgamegeek.com/xmlapi2"
+        private const val USER_AGENT = "GameVault/1.0 (Android Board Game Inventory App)"
     }
 
     suspend fun searchGames(query: String): Result<List<BggSearchResult>> {
+        val token = settingsRepository.getBggApiToken()
+        if (token.isNullOrBlank()) {
+            return Result.failure(BggError.NotConfigured)
+        }
+
         return try {
+            Log.d(TAG, "Searching BGG for: $query")
             val response = httpClient.get("$BASE_URL/search") {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                header(HttpHeaders.Authorization, "Bearer $token")
                 url {
                     parameters.append("query", query)
                     parameters.append("type", "boardgame")
                 }
             }
 
+            Log.d(TAG, "BGG response status: ${response.status}")
+
             if (!response.status.isSuccess()) {
-                return Result.failure(BggError.NetworkError(null))
+                Log.e(TAG, "BGG request failed with status: ${response.status}")
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
             }
 
             val xml = response.bodyAsText()
+            Log.d(TAG, "BGG response length: ${xml.length}")
             val results = parseSearchResults(xml)
+            Log.d(TAG, "Parsed ${results.size} results")
             Result.success(results)
         } catch (e: Exception) {
+            Log.e(TAG, "BGG search error: ${e::class.simpleName}: ${e.message}", e)
             Result.failure(BggError.NetworkError(e))
         }
     }
 
     suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
+        val token = settingsRepository.getBggApiToken()
+        if (token.isNullOrBlank()) {
+            return Result.failure(BggError.NotConfigured)
+        }
+
         return try {
             val response = httpClient.get("$BASE_URL/thing") {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                header(HttpHeaders.Authorization, "Bearer $token")
                 url {
                     parameters.append("id", bggId.toString())
                     parameters.append("stats", "1")
@@ -49,7 +77,7 @@ class BggApi @Inject constructor(
             }
 
             if (!response.status.isSuccess()) {
-                return Result.failure(BggError.NetworkError(null))
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
             }
 
             val xml = response.bodyAsText()
