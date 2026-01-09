@@ -114,4 +114,7 @@ interface GameDao {
 
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND played = 0")
     fun getCountForUnplayedGames(): Flow<Int>
+
+    @Query("UPDATE games SET description = :description, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateDescription(gameId: String, description: String, updatedAt: Long = System.currentTimeMillis())
 }

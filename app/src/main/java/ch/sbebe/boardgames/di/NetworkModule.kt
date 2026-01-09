@@ -26,6 +26,7 @@ object NetworkModule {
             ignoreUnknownKeys = true
             isLenient = true
             encodeDefaults = true
+            explicitNulls = false  // Don't include null values in JSON output
             prettyPrint = false
             classDiscriminator = "type"
         }

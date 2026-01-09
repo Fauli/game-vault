@@ -26,6 +26,7 @@ class OpenAiApi @Inject constructor(
         private const val OPENAI_API_URL = "https://api.openai.com/v1/chat/completions"
         private const val USER_AGENT = "GameVault/1.0 (Android Board Game Inventory App)"
         const val MODEL_GPT4O = "gpt-4o"
+        const val MODEL_GPT4O_MINI = "gpt-4o-mini"
         const val MODEL_GPT5 = "gpt-5.2"
     }
 
@@ -73,10 +74,12 @@ class OpenAiApi @Inject constructor(
         maxTokens: Int = 1024
     ): OpenAiRequest {
         val imageUrl = "data:$mediaType;base64,$base64Image"
+        val useCompletionTokens = model.startsWith("gpt-5")
 
         return OpenAiRequest(
             model = model,
-            maxTokens = maxTokens,
+            maxTokens = if (useCompletionTokens) null else maxTokens,
+            maxCompletionTokens = if (useCompletionTokens) maxTokens else null,
             messages = listOf(
                 OpenAiMessage(
                     role = "user",
@@ -87,6 +90,28 @@ class OpenAiApi @Inject constructor(
                                 detail = "high"
                             )
                         ),
+                        OpenAiContent.Text(text = prompt)
+                    )
+                )
+            )
+        )
+    }
+
+    fun buildTextRequest(
+        prompt: String,
+        model: String = MODEL_GPT4O_MINI,
+        maxTokens: Int = 256
+    ): OpenAiRequest {
+        val useCompletionTokens = model.startsWith("gpt-5")
+
+        return OpenAiRequest(
+            model = model,
+            maxTokens = if (useCompletionTokens) null else maxTokens,
+            maxCompletionTokens = if (useCompletionTokens) maxTokens else null,
+            messages = listOf(
+                OpenAiMessage(
+                    role = "user",
+                    content = listOf(
                         OpenAiContent.Text(text = prompt)
                     )
                 )

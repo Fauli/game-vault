@@ -82,6 +82,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.data.local.entity.TagEntity
+import ch.sbebe.boardgames.data.settings.AiModel
 import ch.sbebe.boardgames.data.settings.BggDataSource
 import ch.sbebe.boardgames.ui.components.SectionHeader
 import ch.sbebe.boardgames.ui.components.TagChip
@@ -98,6 +99,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val bggDataSource by viewModel.bggDataSource.collectAsState()
+    val aiModel by viewModel.aiModel.collectAsState()
     val tags by viewModel.tags.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showApiKey by remember { mutableStateOf(false) }
@@ -411,6 +413,52 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // AI Model selection
+                    Text(
+                        text = "AI Model for Descriptions",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Choose which AI model to use for generating game descriptions and recommendations.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        SegmentedButton(
+                            selected = aiModel == AiModel.CLAUDE_HAIKU,
+                            onClick = { viewModel.setAiModel(AiModel.CLAUDE_HAIKU) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                        ) {
+                            Text("Claude Haiku")
+                        }
+                        SegmentedButton(
+                            selected = aiModel == AiModel.GPT_5,
+                            onClick = { viewModel.setAiModel(AiModel.GPT_5) },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                        ) {
+                            Text("ChatGPT 5.2")
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (aiModel == AiModel.CLAUDE_HAIKU) {
+                            "Fast and affordable. Requires Claude API key."
+                        } else {
+                            "OpenAI's latest model. Requires OpenAI API key."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 

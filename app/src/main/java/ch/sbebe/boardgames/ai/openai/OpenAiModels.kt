@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 data class OpenAiRequest(
     val model: String,
     val messages: List<OpenAiMessage>,
-    @SerialName("max_tokens") val maxTokens: Int
+    @SerialName("max_tokens") val maxTokens: Int? = null,
+    @SerialName("max_completion_tokens") val maxCompletionTokens: Int? = null
 )
 
 @Serializable

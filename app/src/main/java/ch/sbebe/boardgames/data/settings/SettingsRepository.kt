@@ -23,6 +23,11 @@ enum class BggDataSource {
     SCRAPER     // Use web scraping (no token required)
 }
 
+enum class AiModel(val displayName: String, val description: String) {
+    CLAUDE_HAIKU("Claude Haiku", "Fast & affordable"),
+    GPT_5("ChatGPT 5.2", "OpenAI's latest model")
+}
+
 @Singleton
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context
@@ -63,6 +68,9 @@ class SettingsRepository @Inject constructor(
 
     private val _lastBackupTimestamp = MutableStateFlow(getLastBackupTimestamp())
     val lastBackupTimestamp: StateFlow<Long?> = _lastBackupTimestamp.asStateFlow()
+
+    private val _aiModel = MutableStateFlow(getAiModel())
+    val aiModel: StateFlow<AiModel> = _aiModel.asStateFlow()
 
     fun getAnthropicApiKey(): String? {
         return encryptedPrefs.getString(KEY_ANTHROPIC_API_KEY, null)
@@ -200,6 +208,20 @@ class SettingsRepository @Inject constructor(
         _lastBackupTimestamp.value = timestamp
     }
 
+    fun getAiModel(): AiModel {
+        val value = prefs.getString(KEY_AI_MODEL, AiModel.CLAUDE_HAIKU.name)
+        return try {
+            AiModel.valueOf(value ?: AiModel.CLAUDE_HAIKU.name)
+        } catch (e: IllegalArgumentException) {
+            AiModel.CLAUDE_HAIKU
+        }
+    }
+
+    fun setAiModel(model: AiModel) {
+        prefs.edit().putString(KEY_AI_MODEL, model.name).apply()
+        _aiModel.value = model
+    }
+
     companion object {
         private const val KEY_ANTHROPIC_API_KEY = "anthropic_api_key"
         private const val KEY_BGG_API_TOKEN = "bgg_api_token"
@@ -209,5 +231,6 @@ class SettingsRepository @Inject constructor(
         private const val KEY_BACKUP_FOLDER_URI = "backup_folder_uri"
         private const val KEY_AUTO_BACKUP_ENABLED = "auto_backup_enabled"
         private const val KEY_LAST_BACKUP_TIMESTAMP = "last_backup_timestamp"
+        private const val KEY_AI_MODEL = "ai_model"
     }
 }

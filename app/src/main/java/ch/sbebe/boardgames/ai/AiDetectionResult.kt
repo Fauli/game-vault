@@ -24,6 +24,7 @@ data class ImageQuality(
 
 sealed class AiError : Exception() {
     data object NotConfigured : AiError()
+    data class NoApiKey(override val message: String) : AiError()
     data class ApiError(override val message: String) : AiError()
     data class NetworkError(override val cause: Throwable?) : AiError()
     data class ParseError(override val message: String) : AiError()

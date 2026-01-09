@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ch.sbebe.boardgames.ai.GameDescriptionGenerator
+import ch.sbebe.boardgames.ai.GameRecommendationGenerator
 import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
@@ -57,7 +59,13 @@ data class GameDetailState(
     // Tag state
     val availableTags: List<Tag> = emptyList(),
     val selectedTagIds: Set<String> = emptySet(),
-    val showTagPicker: Boolean = false
+    val showTagPicker: Boolean = false,
+    // Description generation state
+    val isGeneratingDescription: Boolean = false,
+    val hasAiProvider: Boolean = false,
+    // Recommendations state
+    val recommendations: List<String> = emptyList(),
+    val isGeneratingRecommendations: Boolean = false
 ) {
     val lastPlayedDisplay: String
         get() {
@@ -117,6 +125,8 @@ class GameDetailViewModel @Inject constructor(
     private val playSessionRepository: PlaySessionRepository,
     private val bggRepository: BggRepository,
     private val tagRepository: TagRepository,
+    private val descriptionGenerator: GameDescriptionGenerator,
+    private val recommendationGenerator: GameRecommendationGenerator,
     @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -130,6 +140,7 @@ class GameDetailViewModel @Inject constructor(
 
     init {
         loadAvailableTags()
+        _state.update { it.copy(hasAiProvider = descriptionGenerator.hasAiProvider()) }
         if (gameId == null || gameId == "new") {
             _state.update { it.copy(isLoading = false, isNewGame = true) }
         } else {
@@ -547,5 +558,85 @@ class GameDetailViewModel @Inject constructor(
     private suspend fun saveTags(savedGameId: String) {
         val selectedTagIds = _state.value.selectedTagIds.toList()
         tagRepository.setTagsForGame(savedGameId, selectedTagIds)
+    }
+
+    // Description generation
+    fun generateDescription() {
+        val currentState = _state.value
+        if (currentState.title.isBlank()) {
+            _state.update { it.copy(error = "Cannot generate description without a game title") }
+            return
+        }
+
+        _state.update { it.copy(isGeneratingDescription = true) }
+
+        viewModelScope.launch {
+            val result = descriptionGenerator.generateDescription(
+                title = currentState.title,
+                year = currentState.yearPublished,
+                playerCount = currentState.playerCountDisplay,
+                playingTime = currentState.playingTimeDisplay,
+                complexity = currentState.complexityLabel,
+                bggRating = currentState.bggRating
+            )
+
+            result.onSuccess { description ->
+                _state.update {
+                    it.copy(
+                        description = description,
+                        isGeneratingDescription = false
+                    )
+                }
+                // Also save to database if not a new game
+                if (gameId != null && gameId != "new") {
+                    repository.updateDescription(gameId, description)
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        isGeneratingDescription = false,
+                        error = error.message ?: "Failed to generate description"
+                    )
+                }
+            }
+        }
+    }
+
+    // Recommendation generation
+    fun generateRecommendations() {
+        val currentState = _state.value
+        if (currentState.title.isBlank()) {
+            _state.update { it.copy(error = "Cannot generate recommendations without a game title") }
+            return
+        }
+
+        _state.update { it.copy(isGeneratingRecommendations = true) }
+
+        viewModelScope.launch {
+            val result = recommendationGenerator.generateRecommendations(
+                title = currentState.title,
+                year = currentState.yearPublished,
+                playerCount = currentState.playerCountDisplay,
+                playingTime = currentState.playingTimeDisplay,
+                complexity = currentState.complexityLabel,
+                bggRating = currentState.bggRating
+            )
+
+            result.onSuccess { recommendations ->
+                _state.update {
+                    it.copy(
+                        recommendations = recommendations,
+                        isGeneratingRecommendations = false
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        isGeneratingRecommendations = false,
+                        error = error.message ?: "Failed to generate recommendations"
+                    )
+                }
+            }
+        }
     }
 }

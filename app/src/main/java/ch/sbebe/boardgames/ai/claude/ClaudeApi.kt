@@ -93,4 +93,23 @@ class ClaudeApi @Inject constructor(
             )
         )
     }
+
+    fun buildTextRequest(
+        prompt: String,
+        model: String = MODEL_HAIKU,
+        maxTokens: Int = 256
+    ): ClaudeRequest {
+        return ClaudeRequest(
+            model = model,
+            maxTokens = maxTokens,
+            messages = listOf(
+                ClaudeMessage(
+                    role = "user",
+                    content = listOf(
+                        ClaudeContent.Text(text = prompt)
+                    )
+                )
+            )
+        )
+    }
 }

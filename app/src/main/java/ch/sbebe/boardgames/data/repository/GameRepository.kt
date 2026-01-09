@@ -259,4 +259,9 @@ class GameRepository @Inject constructor(
     fun getCountForHeavyGames(): Flow<Int> = gameDao.getCountForHeavyGames()
     fun getCountForPlayedGames(): Flow<Int> = gameDao.getCountForPlayedGames()
     fun getCountForUnplayedGames(): Flow<Int> = gameDao.getCountForUnplayedGames()
+
+    suspend fun updateDescription(gameId: String, description: String) {
+        gameDao.updateDescription(gameId, description)
+        triggerAutoBackupIfEnabled()
+    }
 }

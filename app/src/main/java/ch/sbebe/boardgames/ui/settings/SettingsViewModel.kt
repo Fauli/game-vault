@@ -8,6 +8,7 @@ import ch.sbebe.boardgames.data.backup.ImportResult
 import ch.sbebe.boardgames.data.backup.MergeStrategy
 import ch.sbebe.boardgames.data.local.entity.TagEntity
 import ch.sbebe.boardgames.data.repository.TagRepository
+import ch.sbebe.boardgames.data.settings.AiModel
 import ch.sbebe.boardgames.data.settings.BggDataSource
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.data.settings.ThemeMode
@@ -59,6 +60,8 @@ class SettingsViewModel @Inject constructor(
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
 
     val bggDataSource: StateFlow<BggDataSource> = settingsRepository.bggDataSource
+
+    val aiModel: StateFlow<AiModel> = settingsRepository.aiModel
 
     val tags: StateFlow<List<Tag>> = tagRepository.getAllTags()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -213,6 +216,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setBggDataSource(source: BggDataSource) {
         settingsRepository.setBggDataSource(source)
+    }
+
+    fun setAiModel(model: AiModel) {
+        settingsRepository.setAiModel(model)
     }
 
     fun createTag(name: String, color: Long) {

@@ -560,7 +560,7 @@ fun InventoryScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(games, key = { it.id }) { game ->
+                    items(games, key = { "${it.id}_${it.played}" }) { game ->
                         val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
                         SwipeableGameListItem(
                             game = game,
