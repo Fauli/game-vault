@@ -215,4 +215,17 @@ class GameRepository @Inject constructor(
             entities.map { it.toDomain() }
         }
     }
+
+    // Filter count methods
+    fun getCountForPlayerCount(playerCount: Int): Flow<Int> = gameDao.getCountForPlayerCount(playerCount)
+    fun getCountForQuickGames(): Flow<Int> = gameDao.getCountForQuickGames()
+    fun getCountForMediumGames(): Flow<Int> = gameDao.getCountForMediumGames()
+    fun getCountForLongGames(): Flow<Int> = gameDao.getCountForLongGames()
+    fun getCountForEpicGames(): Flow<Int> = gameDao.getCountForEpicGames()
+    fun getCountForLightGames(): Flow<Int> = gameDao.getCountForLightGames()
+    fun getCountForMediumLightGames(): Flow<Int> = gameDao.getCountForMediumLightGames()
+    fun getCountForMediumWeightGames(): Flow<Int> = gameDao.getCountForMediumWeightGames()
+    fun getCountForHeavyGames(): Flow<Int> = gameDao.getCountForHeavyGames()
+    fun getCountForPlayedGames(): Flow<Int> = gameDao.getCountForPlayedGames()
+    fun getCountForUnplayedGames(): Flow<Int> = gameDao.getCountForUnplayedGames()
 }

@@ -99,6 +99,14 @@ data class InventoryFilters(
     ).count { it }
 }
 
+data class FilterCounts(
+    val playerCounts: Map<Int, Int> = emptyMap(),
+    val playingTimeCounts: Map<PlayingTimeFilter, Int> = emptyMap(),
+    val complexityCounts: Map<ComplexityFilter, Int> = emptyMap(),
+    val playedCount: Int = 0,
+    val unplayedCount: Int = 0
+)
+
 @HiltViewModel
 class InventoryViewModel @Inject constructor(
     private val repository: GameRepository,
@@ -125,6 +133,68 @@ class InventoryViewModel @Inject constructor(
     val playerCountFilter: StateFlow<PlayerCountFilter> = _filters
         .map { PlayerCountFilter(it.playerCount) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PlayerCountFilter())
+
+    // Filter counts for showing in filter chips
+    private val playerCountsFlow = combine(
+        combine(
+            repository.getCountForPlayerCount(1),
+            repository.getCountForPlayerCount(2),
+            repository.getCountForPlayerCount(3),
+            repository.getCountForPlayerCount(4),
+            repository.getCountForPlayerCount(5)
+        ) { c1, c2, c3, c4, c5 -> mapOf(1 to c1, 2 to c2, 3 to c3, 4 to c4, 5 to c5) },
+        combine(
+            repository.getCountForPlayerCount(6),
+            repository.getCountForPlayerCount(7),
+            repository.getCountForPlayerCount(8),
+            repository.getCountForPlayerCount(9),
+            repository.getCountForPlayerCount(10)
+        ) { c6, c7, c8, c9, c10 -> mapOf(6 to c6, 7 to c7, 8 to c8, 9 to c9, 10 to c10) }
+    ) { first, second -> first + second }
+
+    private val playingTimeCountsFlow = combine(
+        repository.getCountForQuickGames(),
+        repository.getCountForMediumGames(),
+        repository.getCountForLongGames(),
+        repository.getCountForEpicGames()
+    ) { quick, medium, long, epic ->
+        mapOf(
+            PlayingTimeFilter.QUICK to quick,
+            PlayingTimeFilter.MEDIUM to medium,
+            PlayingTimeFilter.LONG to long,
+            PlayingTimeFilter.EPIC to epic
+        )
+    }
+
+    private val complexityCountsFlow = combine(
+        repository.getCountForLightGames(),
+        repository.getCountForMediumLightGames(),
+        repository.getCountForMediumWeightGames(),
+        repository.getCountForHeavyGames()
+    ) { light, mediumLight, medium, heavy ->
+        mapOf(
+            ComplexityFilter.LIGHT to light,
+            ComplexityFilter.MEDIUM_LIGHT to mediumLight,
+            ComplexityFilter.MEDIUM to medium,
+            ComplexityFilter.HEAVY to heavy
+        )
+    }
+
+    val filterCounts: StateFlow<FilterCounts> = combine(
+        playerCountsFlow,
+        playingTimeCountsFlow,
+        complexityCountsFlow,
+        repository.getCountForPlayedGames(),
+        repository.getCountForUnplayedGames()
+    ) { playerCounts, playingTimeCounts, complexityCounts, playedCount, unplayedCount ->
+        FilterCounts(
+            playerCounts = playerCounts,
+            playingTimeCounts = playingTimeCounts,
+            complexityCounts = complexityCounts,
+            playedCount = playedCount,
+            unplayedCount = unplayedCount
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterCounts())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val games: StateFlow<List<Game>> = combine(

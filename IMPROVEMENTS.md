@@ -25,21 +25,22 @@ Add a button that picks a random game from the current filtered list - perfect f
 
 ---
 
-### 2. Game Count in Filter Chips
+### 2. Game Count in Filter Chips ✅ COMPLETED
 **Effort:** Low | **Value:** Medium
 
 Show how many games match each filter option (e.g., "2 players (12)").
 
 **Implementation:**
-- [ ] Add `getGameCountForPlayerCount(count: Int): Flow<Int>` to `GameRepository`
-- [ ] Expose counts in `InventoryViewModel`
-- [ ] Update filter chip labels to include counts
-- [ ] Consider caching counts to avoid performance issues
+- [x] Add filter count queries to `GameDao`
+- [x] Add `getCountForPlayerCount(count: Int): Flow<Int>` and other count methods to `GameRepository`
+- [x] Expose `FilterCounts` in `InventoryViewModel`
+- [x] Update filter chip dropdown menus to include counts
 
-**Files to modify:**
-- `data/repository/GameRepository.kt`
-- `ui/inventory/InventoryViewModel.kt`
-- `ui/inventory/InventoryScreen.kt`
+**Files modified:**
+- `data/local/GameDao.kt` - Added count queries for all filter types
+- `data/repository/GameRepository.kt` - Added count methods
+- `ui/inventory/InventoryViewModel.kt` - Added `FilterCounts` data class and `filterCounts` StateFlow
+- `ui/inventory/InventoryScreen.kt` - Updated dropdown menus to show counts
 
 ---
 
@@ -462,6 +463,7 @@ Add test coverage for core logic.
 - [x] Collection Statistics Dashboard with charts and insights
 - [x] Wishlist for tracking games you want to buy
 - [x] Offline Handling & Caching for BGG data with offline indicator
+- [x] Game Count in Filter Chips showing matching games per filter option
 
 ---
 

@@ -91,6 +91,7 @@ fun InventoryScreen(
     val filters by viewModel.filters.collectAsState()
     val suggestedGame by viewModel.suggestedGame.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
+    val filterCounts by viewModel.filterCounts.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     var showPlayerCountMenu by remember { mutableStateOf(false) }
@@ -246,8 +247,9 @@ fun InventoryScreen(
                             onDismissRequest = { showPlayerCountMenu = false }
                         ) {
                             (1..10).forEach { count ->
+                                val gameCount = filterCounts.playerCounts[count] ?: 0
                                 DropdownMenuItem(
-                                    text = { Text("$count player${if (count > 1) "s" else ""}") },
+                                    text = { Text("$count player${if (count > 1) "s" else ""} ($gameCount)") },
                                     onClick = {
                                         viewModel.onPlayerCountFilterChange(count)
                                         showPlayerCountMenu = false
@@ -305,8 +307,9 @@ fun InventoryScreen(
                             onDismissRequest = { showPlayingTimeMenu = false }
                         ) {
                             PlayingTimeFilter.entries.filter { it != PlayingTimeFilter.ANY }.forEach { filter ->
+                                val gameCount = filterCounts.playingTimeCounts[filter] ?: 0
                                 DropdownMenuItem(
-                                    text = { Text(filter.label) },
+                                    text = { Text("${filter.label} ($gameCount)") },
                                     onClick = {
                                         viewModel.onPlayingTimeFilterChange(filter)
                                         showPlayingTimeMenu = false
@@ -364,8 +367,9 @@ fun InventoryScreen(
                             onDismissRequest = { showComplexityMenu = false }
                         ) {
                             ComplexityFilter.entries.filter { it != ComplexityFilter.ANY }.forEach { filter ->
+                                val gameCount = filterCounts.complexityCounts[filter] ?: 0
                                 DropdownMenuItem(
-                                    text = { Text(filter.label) },
+                                    text = { Text("${filter.label} ($gameCount)") },
                                     onClick = {
                                         viewModel.onComplexityFilterChange(filter)
                                         showComplexityMenu = false
@@ -423,8 +427,13 @@ fun InventoryScreen(
                             onDismissRequest = { showPlayedMenu = false }
                         ) {
                             PlayedFilter.entries.filter { it != PlayedFilter.ALL }.forEach { filter ->
+                                val gameCount = when (filter) {
+                                    PlayedFilter.PLAYED -> filterCounts.playedCount
+                                    PlayedFilter.UNPLAYED -> filterCounts.unplayedCount
+                                    else -> 0
+                                }
                                 DropdownMenuItem(
-                                    text = { Text(filter.label) },
+                                    text = { Text("${filter.label} ($gameCount)") },
                                     onClick = {
                                         viewModel.onPlayedFilterChange(filter)
                                         showPlayedMenu = false
@@ -577,6 +586,22 @@ private fun GameListItem(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = playerCount,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    game.playingTimeDisplay?.let { time ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = time,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

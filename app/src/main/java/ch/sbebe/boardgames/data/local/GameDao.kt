@@ -75,4 +75,43 @@ interface GameDao {
 
     @Query("SELECT * FROM games ORDER BY createdAt DESC LIMIT :limit")
     fun getRecentlyAddedGames(limit: Int): Flow<List<GameEntity>>
+
+    // Filter count queries (inventory only, excluding wishlist)
+    @Query("""
+        SELECT COUNT(*) FROM games
+        WHERE isWishlist = 0
+        AND (minPlayers IS NULL OR minPlayers <= :playerCount)
+        AND (maxPlayers IS NULL OR maxPlayers >= :playerCount)
+    """)
+    fun getCountForPlayerCount(playerCount: Int): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime < 30")
+    fun getCountForQuickGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime >= 30 AND playingTime <= 60")
+    fun getCountForMediumGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime > 60 AND playingTime <= 120")
+    fun getCountForLongGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime > 120")
+    fun getCountForEpicGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight < 1.5")
+    fun getCountForLightGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight >= 1.5 AND weight < 2.5")
+    fun getCountForMediumLightGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight >= 2.5 AND weight < 3.5")
+    fun getCountForMediumWeightGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight >= 3.5")
+    fun getCountForHeavyGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND played = 1")
+    fun getCountForPlayedGames(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND played = 0")
+    fun getCountForUnplayedGames(): Flow<Int>
 }
