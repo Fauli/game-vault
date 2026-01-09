@@ -111,6 +111,9 @@ class InventoryViewModel @Inject constructor(
     private val _filters = MutableStateFlow(InventoryFilters())
     val filters: StateFlow<InventoryFilters> = _filters.asStateFlow()
 
+    private val _suggestedGame = MutableStateFlow<Game?>(null)
+    val suggestedGame: StateFlow<Game?> = _suggestedGame.asStateFlow()
+
     // Keep for backwards compatibility with existing UI
     val playerCountFilter: StateFlow<PlayerCountFilter> = _filters
         .map { PlayerCountFilter(it.playerCount) }
@@ -178,5 +181,16 @@ class InventoryViewModel @Inject constructor(
 
     fun clearAllFilters() {
         _filters.value = InventoryFilters()
+    }
+
+    fun suggestRandomGame() {
+        val currentGames = games.value
+        if (currentGames.isNotEmpty()) {
+            _suggestedGame.value = currentGames.random()
+        }
+    }
+
+    fun clearSuggestion() {
+        _suggestedGame.value = null
     }
 }

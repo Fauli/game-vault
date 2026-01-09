@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
+import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
 import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
@@ -82,6 +84,7 @@ fun InventoryScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
     val filters by viewModel.filters.collectAsState()
+    val suggestedGame by viewModel.suggestedGame.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     var showPlayerCountMenu by remember { mutableStateOf(false) }
@@ -131,6 +134,12 @@ fun InventoryScreen(
                                 )
                             }
                         }
+                    }
+                    IconButton(
+                        onClick = { viewModel.suggestRandomGame() },
+                        enabled = games.isNotEmpty()
+                    ) {
+                        Icon(Icons.Default.Casino, contentDescription = "Suggest a game")
                     }
                     IconButton(onClick = onSettingsClick) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings")
@@ -448,6 +457,19 @@ fun InventoryScreen(
                 }
             }
         }
+    }
+
+    // Game suggestion dialog
+    suggestedGame?.let { game ->
+        GameSuggestionDialog(
+            game = game,
+            onDismiss = { viewModel.clearSuggestion() },
+            onTryAnother = { viewModel.suggestRandomGame() },
+            onLetsPlay = {
+                viewModel.clearSuggestion()
+                onGameClick(game.id)
+            }
+        )
     }
 }
 
