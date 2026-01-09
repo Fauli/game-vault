@@ -149,6 +149,11 @@ class BggApi @Inject constructor(
         val mechanics = mutableListOf<String>()
         var inItem = false
 
+        // For tracking best player count poll
+        var inNumPlayersPoll = false
+        var currentPollNumPlayers: Int? = null
+        val bestVotesByPlayerCount = mutableMapOf<Int, Int>()
+
         while (eventType != XmlPullParser.END_DOCUMENT) {
             when (eventType) {
                 XmlPullParser.START_TAG -> {
@@ -217,16 +222,45 @@ class BggApi @Inject constructor(
                                 }
                             }
                         }
+                        "poll" -> {
+                            if (inItem && parser.getAttributeValue(null, "name") == "suggested_numplayers") {
+                                inNumPlayersPoll = true
+                            }
+                        }
+                        "results" -> {
+                            if (inNumPlayersPoll) {
+                                // Handle "X+" format (e.g., "6+") by taking just the number
+                                val numPlayersStr = parser.getAttributeValue(null, "numplayers")
+                                currentPollNumPlayers = numPlayersStr?.replace("+", "")?.toIntOrNull()
+                            }
+                        }
+                        "result" -> {
+                            if (inNumPlayersPoll && currentPollNumPlayers != null) {
+                                val voteType = parser.getAttributeValue(null, "value")
+                                if (voteType == "Best") {
+                                    val numVotes = parser.getAttributeValue(null, "numvotes")?.toIntOrNull() ?: 0
+                                    bestVotesByPlayerCount[currentPollNumPlayers!!] = numVotes
+                                }
+                            }
+                        }
                     }
                 }
                 XmlPullParser.END_TAG -> {
-                    if (parser.name == "item") {
-                        inItem = false
+                    when (parser.name) {
+                        "item" -> inItem = false
+                        "poll" -> inNumPlayersPoll = false
+                        "results" -> currentPollNumPlayers = null
                     }
                 }
             }
             eventType = parser.next()
         }
+
+        // Find player count with most "Best" votes (minimum 1 vote to count)
+        val bestPlayerCount = bestVotesByPlayerCount
+            .filter { it.value > 0 }
+            .maxByOrNull { it.value }
+            ?.key
 
         return if (id != null && name != null) {
             BggGameDetails(
@@ -237,6 +271,7 @@ class BggApi @Inject constructor(
                 weight = weight,
                 minPlayers = minPlayers,
                 maxPlayers = maxPlayers,
+                bestPlayerCount = bestPlayerCount,
                 playingTime = playingTime,
                 thumbnailUrl = thumbnailUrl,
                 imageUrl = imageUrl,

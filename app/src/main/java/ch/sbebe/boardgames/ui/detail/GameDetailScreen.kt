@@ -314,6 +314,14 @@ fun GameDetailScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        state.bestPlayerCount?.let { best ->
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Best at $best players",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
 

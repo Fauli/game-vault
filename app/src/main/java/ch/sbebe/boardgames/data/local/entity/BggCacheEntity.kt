@@ -21,6 +21,7 @@ data class BggCacheEntity(
     val weight: Double?,
     val minPlayers: Int?,
     val maxPlayers: Int?,
+    val bestPlayerCount: Int?,
     val playingTime: Int?,
     val thumbnailUrl: String?,
     val imageUrl: String?,

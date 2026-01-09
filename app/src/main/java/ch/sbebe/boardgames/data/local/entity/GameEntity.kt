@@ -21,6 +21,7 @@ data class GameEntity(
     val bggRating: Double? = null,
     val minPlayers: Int? = null,
     val maxPlayers: Int? = null,
+    val bestPlayerCount: Int? = null,
     val yearPublished: Int? = null,
     val playingTime: Int? = null,
     val weight: Double? = null,

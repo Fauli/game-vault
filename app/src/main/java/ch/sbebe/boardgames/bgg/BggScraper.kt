@@ -181,7 +181,10 @@ class BggScraper @Inject constructor(
             val categories = extractLinksFromHtml(fullHtml, "boardgamecategory")
             val mechanics = extractLinksFromHtml(fullHtml, "boardgamemechanic")
 
-            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, time: $playingTime, categories: ${categories.size}, mechanics: ${mechanics.size}")
+            // Extract best player count from poll data
+            val bestPlayerCount = extractBestPlayerCount(chunk)
+
+            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, best: $bestPlayerCount, time: $playingTime, categories: ${categories.size}, mechanics: ${mechanics.size}")
 
             return BggGameDetails(
                 id = bggId,
@@ -191,6 +194,7 @@ class BggScraper @Inject constructor(
                 weight = weight,
                 minPlayers = minPlayers,
                 maxPlayers = maxPlayers,
+                bestPlayerCount = bestPlayerCount,
                 playingTime = playingTime,
                 thumbnailUrl = imageUrl,
                 imageUrl = imageUrl,
@@ -200,6 +204,45 @@ class BggScraper @Inject constructor(
             )
         } catch (e: Exception) {
             Log.e(TAG, "Chunk parsing error: ${e.message}", e)
+            return null
+        }
+    }
+
+    /**
+     * Extract the best player count from the userplayers poll in the embedded JSON.
+     * BGG format: "polls":{"userplayers":{"best":[{"min":4,"max":4}],...}}
+     */
+    private fun extractBestPlayerCount(chunk: String): Int? {
+        try {
+            // First find the userplayers section to avoid matching "best" elsewhere
+            // Must include colon to find the actual data, not just a reference
+            val userPlayersStart = chunk.indexOf("\"userplayers\":{")
+            if (userPlayersStart == -1) {
+                Log.d(TAG, "No userplayers section found")
+                return null
+            }
+
+            // Extract just the userplayers section (next ~500 chars should be enough)
+            val userPlayersEnd = minOf(chunk.length, userPlayersStart + 500)
+            val userPlayersChunk = chunk.substring(userPlayersStart, userPlayersEnd)
+            Log.d(TAG, "userplayers chunk: ${userPlayersChunk.take(200)}")
+
+            // Look for best player count: "best":[{"min":X,"max":X}]
+            val bestPattern = Regex(""""best":\[?\{?"min":(\d+),"max":(\d+)""")
+            val match = bestPattern.find(userPlayersChunk)
+
+            if (match != null) {
+                val min = match.groupValues[1].toIntOrNull()
+                val max = match.groupValues[2].toIntOrNull()
+                Log.d(TAG, "Found best player count: min=$min, max=$max")
+                // If min == max, that's the best count. Otherwise return min as a reasonable choice.
+                return if (min == max) min else min
+            }
+
+            Log.d(TAG, "No best pattern match in userplayers section")
+            return null
+        } catch (e: Exception) {
+            Log.e(TAG, "Error extracting best player count: ${e.message}")
             return null
         }
     }
@@ -276,6 +319,7 @@ class BggScraper @Inject constructor(
             weight = null,
             minPlayers = null,
             maxPlayers = null,
+            bestPlayerCount = null,
             playingTime = null,
             thumbnailUrl = imageUrl,
             imageUrl = imageUrl,

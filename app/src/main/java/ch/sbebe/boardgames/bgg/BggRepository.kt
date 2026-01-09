@@ -112,7 +112,8 @@ class BggRepository @Inject constructor(
     suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
         // Check cache first
         val cached = bggCacheDao.getCachedGameDetails(bggId)
-        if (cached != null && !cached.isExpired()) {
+        // Return cache only if not expired AND has bestPlayerCount (refetch if missing this new field)
+        if (cached != null && !cached.isExpired() && cached.bestPlayerCount != null) {
             return Result.success(cached.toGameDetails())
         }
 
@@ -159,6 +160,7 @@ class BggRepository @Inject constructor(
             weight = weight,
             minPlayers = minPlayers,
             maxPlayers = maxPlayers,
+            bestPlayerCount = bestPlayerCount,
             playingTime = playingTime,
             thumbnailUrl = thumbnailUrl,
             imageUrl = imageUrl,
@@ -183,6 +185,7 @@ class BggRepository @Inject constructor(
             weight = weight,
             minPlayers = minPlayers,
             maxPlayers = maxPlayers,
+            bestPlayerCount = bestPlayerCount,
             playingTime = playingTime,
             thumbnailUrl = thumbnailUrl,
             imageUrl = imageUrl,
