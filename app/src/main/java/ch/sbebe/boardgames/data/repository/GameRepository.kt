@@ -1,0 +1,142 @@
+package ch.sbebe.boardgames.data.repository
+
+import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.entity.GameEntity
+import ch.sbebe.boardgames.domain.model.Game
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.Instant
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class GameRepository @Inject constructor(
+    private val gameDao: GameDao
+) {
+    fun getAllGames(): Flow<List<Game>> {
+        return gameDao.getAllGames().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getAllGamesByRecent(): Flow<List<Game>> {
+        return gameDao.getAllGamesByRecent().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getGamesByPlayedStatus(played: Boolean): Flow<List<Game>> {
+        return gameDao.getGamesByPlayedStatus(played).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun searchGames(query: String): Flow<List<Game>> {
+        return gameDao.searchGames(query).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    suspend fun getGameById(id: String): Game? {
+        return gameDao.getGameById(id)?.toDomain()
+    }
+
+    suspend fun createGame(title: String, notes: String? = null): Game {
+        val now = System.currentTimeMillis()
+        val entity = GameEntity(
+            id = UUID.randomUUID().toString(),
+            title = title,
+            normalizedTitle = Game.normalizeTitle(title),
+            notes = notes,
+            createdAt = now,
+            updatedAt = now
+        )
+        gameDao.insertGame(entity)
+        return entity.toDomain()
+    }
+
+    suspend fun createGameWithBgg(
+        title: String,
+        bggId: Int,
+        bggRating: Double?,
+        notes: String? = null
+    ): Game {
+        // Check for existing game with this BGG ID
+        val existing = gameDao.getGameByBggId(bggId)
+        if (existing != null) {
+            return existing.toDomain()
+        }
+
+        val now = System.currentTimeMillis()
+        val entity = GameEntity(
+            id = UUID.randomUUID().toString(),
+            title = title,
+            normalizedTitle = Game.normalizeTitle(title),
+            bggId = bggId,
+            bggRating = bggRating,
+            notes = notes,
+            createdAt = now,
+            updatedAt = now
+        )
+        gameDao.insertGame(entity)
+        return entity.toDomain()
+    }
+
+    suspend fun findExistingGame(title: String, bggId: Int?): Game? {
+        // First check by BGG ID if available
+        if (bggId != null) {
+            val byBggId = gameDao.getGameByBggId(bggId)
+            if (byBggId != null) return byBggId.toDomain()
+        }
+
+        // Then check by normalized title
+        val normalizedTitle = Game.normalizeTitle(title)
+        val byTitle = gameDao.getGameByNormalizedTitle(normalizedTitle)
+        return byTitle?.toDomain()
+    }
+
+    suspend fun getGameByBggId(bggId: Int): Game? {
+        return gameDao.getGameByBggId(bggId)?.toDomain()
+    }
+
+    suspend fun updateGame(game: Game) {
+        gameDao.updateGame(game.toEntity())
+    }
+
+    suspend fun deleteGame(id: String) {
+        gameDao.deleteGameById(id)
+    }
+
+    private fun GameEntity.toDomain(): Game {
+        return Game(
+            id = id,
+            title = title,
+            normalizedTitle = normalizedTitle,
+            bggId = bggId,
+            bggRating = bggRating,
+            myRating = myRating,
+            played = played,
+            nicePhotoUri = nicePhotoUri,
+            notes = notes,
+            createdAt = Instant.ofEpochMilli(createdAt),
+            updatedAt = Instant.ofEpochMilli(updatedAt)
+        )
+    }
+
+    private fun Game.toEntity(): GameEntity {
+        return GameEntity(
+            id = id,
+            title = title,
+            normalizedTitle = normalizedTitle,
+            bggId = bggId,
+            bggRating = bggRating,
+            myRating = myRating,
+            played = played,
+            nicePhotoUri = nicePhotoUri,
+            notes = notes,
+            createdAt = createdAt.toEpochMilli(),
+            updatedAt = Instant.now().toEpochMilli()
+        )
+    }
+}

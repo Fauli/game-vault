@@ -1,0 +1,118 @@
+package ch.sbebe.boardgames.di
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+import ch.sbebe.boardgames.data.local.AppDatabase
+import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.ScanDao
+import ch.sbebe.boardgames.data.local.entity.GameEntity
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.util.UUID
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun provideAppDatabase(
+        @ApplicationContext context: Context
+    ): AppDatabase {
+        return Room.databaseBuilder(
+            context,
+            AppDatabase::class.java,
+            "boardgames.db"
+        )
+            .fallbackToDestructiveMigration()
+            .addCallback(SeedDatabaseCallback())
+            .build()
+    }
+
+    private class SeedDatabaseCallback : RoomDatabase.Callback() {
+        override fun onCreate(db: SupportSQLiteDatabase) {
+            super.onCreate(db)
+            val seedGames = listOf(
+                GameEntity(
+                    id = UUID.randomUUID().toString(),
+                    title = "Carcassonne",
+                    normalizedTitle = "carcassonne",
+                    bggId = 822,
+                    bggRating = 7.4,
+                    myRating = 8,
+                    played = true
+                ),
+                GameEntity(
+                    id = UUID.randomUUID().toString(),
+                    title = "Uno",
+                    normalizedTitle = "uno",
+                    bggId = 2223,
+                    bggRating = 5.5,
+                    myRating = 6,
+                    played = true
+                ),
+                GameEntity(
+                    id = UUID.randomUUID().toString(),
+                    title = "Gloomhaven",
+                    normalizedTitle = "gloomhaven",
+                    bggId = 174430,
+                    bggRating = 8.6,
+                    myRating = null,
+                    played = false
+                ),
+                GameEntity(
+                    id = UUID.randomUUID().toString(),
+                    title = "Wingspan",
+                    normalizedTitle = "wingspan",
+                    bggId = 266192,
+                    bggRating = 8.1,
+                    myRating = 9,
+                    played = true
+                )
+            )
+
+            seedGames.forEach { game ->
+                db.execSQL(
+                    """
+                    INSERT INTO games (id, title, normalizedTitle, bggId, bggRating, myRating, played, nicePhotoUri, notes, createdAt, updatedAt)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """.trimIndent(),
+                    arrayOf(
+                        game.id,
+                        game.title,
+                        game.normalizedTitle,
+                        game.bggId,
+                        game.bggRating,
+                        game.myRating,
+                        if (game.played) 1 else 0,
+                        game.nicePhotoUri,
+                        game.notes,
+                        game.createdAt,
+                        game.updatedAt
+                    )
+                )
+            }
+        }
+    }
+
+    @Provides
+    @Singleton
+    fun provideGameDao(database: AppDatabase): GameDao {
+        return database.gameDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideScanDao(database: AppDatabase): ScanDao {
+        return database.scanDao()
+    }
+}
