@@ -113,6 +113,7 @@ fun InventoryScreen(
                                             when (order) {
                                                 SortOrder.ALPHABETICAL -> "A-Z"
                                                 SortOrder.RECENT -> "Recently Added"
+                                                SortOrder.RECENTLY_PLAYED -> "Recently Played"
                                                 SortOrder.PLAYED -> "Played"
                                                 SortOrder.UNPLAYED -> "Unplayed"
                                             }
@@ -568,7 +569,15 @@ private fun GameListItem(
                         }
                     }
                     if (game.played) {
-                        PlayedBadge()
+                        if (game.lastPlayedAt != null) {
+                            Text(
+                                text = game.lastPlayedDisplay,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            PlayedBadge()
+                        }
                     }
                     game.bggRating?.let { rating ->
                         Row(verticalAlignment = Alignment.CenterVertically) {

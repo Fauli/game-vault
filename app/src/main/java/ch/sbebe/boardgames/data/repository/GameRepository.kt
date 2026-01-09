@@ -26,6 +26,12 @@ class GameRepository @Inject constructor(
         }
     }
 
+    fun getAllGamesByLastPlayed(): Flow<List<Game>> {
+        return gameDao.getAllGamesByLastPlayed().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
     fun getGamesByPlayedStatus(played: Boolean): Flow<List<Game>> {
         return gameDao.getGamesByPlayedStatus(played).map { entities ->
             entities.map { it.toDomain() }
@@ -135,6 +141,7 @@ class GameRepository @Inject constructor(
             description = description,
             myRating = myRating,
             played = played,
+            lastPlayedAt = lastPlayedAt?.let { Instant.ofEpochMilli(it) },
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             createdAt = Instant.ofEpochMilli(createdAt),
@@ -157,6 +164,7 @@ class GameRepository @Inject constructor(
             description = description,
             myRating = myRating,
             played = played,
+            lastPlayedAt = lastPlayedAt?.toEpochMilli(),
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             createdAt = createdAt.toEpochMilli(),

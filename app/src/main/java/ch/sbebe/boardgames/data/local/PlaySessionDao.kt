@@ -1,0 +1,43 @@
+package ch.sbebe.boardgames.data.local
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PlaySessionDao {
+    @Query("SELECT * FROM play_sessions WHERE gameId = :gameId ORDER BY playedAt DESC")
+    fun getPlaySessionsForGame(gameId: String): Flow<List<PlaySessionEntity>>
+
+    @Query("SELECT * FROM play_sessions ORDER BY playedAt DESC")
+    fun getAllPlaySessions(): Flow<List<PlaySessionEntity>>
+
+    @Query("SELECT * FROM play_sessions ORDER BY playedAt DESC LIMIT :limit")
+    fun getRecentPlaySessions(limit: Int): Flow<List<PlaySessionEntity>>
+
+    @Query("SELECT COUNT(*) FROM play_sessions WHERE gameId = :gameId")
+    fun getPlayCountForGame(gameId: String): Flow<Int>
+
+    @Query("SELECT * FROM play_sessions WHERE id = :id")
+    suspend fun getPlaySessionById(id: String): PlaySessionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlaySession(playSession: PlaySessionEntity)
+
+    @Update
+    suspend fun updatePlaySession(playSession: PlaySessionEntity)
+
+    @Delete
+    suspend fun deletePlaySession(playSession: PlaySessionEntity)
+
+    @Query("DELETE FROM play_sessions WHERE id = :id")
+    suspend fun deletePlaySessionById(id: String)
+
+    @Query("DELETE FROM play_sessions WHERE gameId = :gameId")
+    suspend fun deletePlaySessionsForGame(gameId: String)
+}

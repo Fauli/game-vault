@@ -6,21 +6,22 @@ A prioritized list of features and improvements for the GameVault board game inv
 
 ## Quick Wins
 
-### 1. "Suggest a Game" Button
+### 1. "Suggest a Game" Button ✅ COMPLETED
 **Effort:** Low | **Value:** High
 
 Add a button that picks a random game from the current filtered list - perfect for "what should we play tonight?"
 
 **Implementation:**
-- [ ] Add a dice/shuffle FAB or button to `InventoryScreen`
-- [ ] Create `SuggestionDialog` composable showing random game card
-- [ ] Include "Try Another" and "Let's Play!" buttons
-- [ ] "Let's Play!" navigates to game detail or marks as played
-- [ ] Respect current filters (so "suggest a 2-player game under 1 hour" works)
+- [x] Add a dice/shuffle FAB or button to `InventoryScreen`
+- [x] Create `SuggestionDialog` composable showing random game card
+- [x] Include "Try Another" and "Let's Play!" buttons
+- [x] "Let's Play!" navigates to game detail or marks as played
+- [x] Respect current filters (so "suggest a 2-player game under 1 hour" works)
 
-**Files to modify:**
+**Files modified:**
 - `ui/inventory/InventoryScreen.kt`
-- `ui/inventory/InventoryViewModel.kt` (add `suggestRandomGame()` function)
+- `ui/inventory/InventoryViewModel.kt`
+- `ui/components/GameSuggestionDialog.kt` (new)
 
 ---
 
@@ -42,28 +43,30 @@ Show how many games match each filter option (e.g., "2 players (12)").
 
 ---
 
-### 3. Last Played Date
+### 3. Last Played Date ✅ COMPLETED
 **Effort:** Low | **Value:** Medium
 
 Track when each game was last played.
 
 **Implementation:**
-- [ ] Add `lastPlayedAt: Long?` to `GameEntity`
-- [ ] Add database migration (version 7)
-- [ ] Update `Game` domain model with `lastPlayedAt: Instant?`
-- [ ] Add `lastPlayedDisplay` computed property (e.g., "3 days ago", "Never")
-- [ ] Update "Mark as Played" to set `lastPlayedAt = now`
-- [ ] Show last played in game list item and detail screen
-- [ ] Add sort option "Recently Played"
+- [x] Add `lastPlayedAt: Long?` to `GameEntity`
+- [x] Add database migration (version 7)
+- [x] Update `Game` domain model with `lastPlayedAt: Instant?`
+- [x] Add `lastPlayedDisplay` computed property (e.g., "3 days ago", "Never")
+- [x] Update "Mark as Played" to set `lastPlayedAt = now`
+- [x] Show last played in game list item and detail screen
+- [x] Add sort option "Recently Played"
 
-**Files to modify:**
+**Files modified:**
 - `data/local/entity/GameEntity.kt`
-- `data/local/AppDatabase.kt` (migration)
+- `data/local/AppDatabase.kt` (version 7)
 - `domain/model/Game.kt`
 - `data/repository/GameRepository.kt`
-- `ui/inventory/InventoryViewModel.kt` (new sort option)
+- `data/local/GameDao.kt`
+- `ui/inventory/InventoryViewModel.kt`
 - `ui/inventory/InventoryScreen.kt`
 - `ui/detail/GameDetailScreen.kt`
+- `ui/detail/GameDetailViewModel.kt`
 
 ---
 
@@ -146,35 +149,23 @@ Custom tags for organizing games (e.g., "Party", "Kids", "Date Night").
 
 ---
 
-### 7. Play Log / Game Sessions
+### 7. Play Log / Game Sessions ✅ COMPLETED
 **Effort:** Medium | **Value:** High
 
 Track individual play sessions with date, players, winner, notes.
 
 **Implementation:**
-- [ ] Create `PlaySessionEntity`:
-  ```kotlin
-  data class PlaySessionEntity(
-      val id: String,
-      val gameId: String,
-      val playedAt: Long,
-      val playerCount: Int?,
-      val players: String?,        // Comma-separated names
-      val winner: String?,
-      val notes: String?,
-      val durationMinutes: Int?
-  )
-  ```
-- [ ] Create `PlaySessionDao`
-- [ ] Create `PlaySession` domain model
-- [ ] Add "Log Play" button to GameDetailScreen
-- [ ] Create `LogPlayDialog` with form fields
-- [ ] Show play history in GameDetailScreen (collapsible list)
-- [ ] Update `lastPlayedAt` automatically when logging
-- [ ] Add "Total Plays" count to game model
-- [ ] Stats: Most played games, plays per month chart
+- [x] Create `PlaySessionEntity` with id, gameId, playedAt, playerCount, players, winner, notes, durationMinutes
+- [x] Create `PlaySessionDao`
+- [x] Create `PlaySession` domain model
+- [x] Add "Log Play" button to GameDetailScreen
+- [x] Create `LogPlayDialog` with form fields
+- [x] Show play history in GameDetailScreen (collapsible list)
+- [x] Update `lastPlayedAt` automatically when logging
+- [x] Add "Total Plays" count display
+- [ ] Stats: Most played games, plays per month chart (future enhancement)
 
-**New files:**
+**Files created:**
 - `data/local/entity/PlaySessionEntity.kt`
 - `data/local/PlaySessionDao.kt`
 - `domain/model/PlaySession.kt`
@@ -182,8 +173,9 @@ Track individual play sessions with date, players, winner, notes.
 - `ui/detail/LogPlayDialog.kt`
 - `ui/detail/PlayHistorySection.kt`
 
-**Files to modify:**
-- `data/local/AppDatabase.kt`
+**Files modified:**
+- `data/local/AppDatabase.kt` (version 8)
+- `di/DatabaseModule.kt`
 - `ui/detail/GameDetailScreen.kt`
 - `ui/detail/GameDetailViewModel.kt`
 
@@ -458,6 +450,8 @@ Add test coverage for core logic.
 - [x] Theme support
 - [x] Proper .gitignore
 - [x] "Suggest a Game" button (random game picker with filters)
+- [x] Last Played Date tracking with "Recently Played" sort option
+- [x] Play Log / Game Sessions with play history and logging
 
 ---
 

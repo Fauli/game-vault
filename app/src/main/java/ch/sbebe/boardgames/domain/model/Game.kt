@@ -16,6 +16,7 @@ data class Game(
     val description: String? = null,
     val myRating: Int? = null,
     val played: Boolean = false,
+    val lastPlayedAt: Instant? = null,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
     val createdAt: Instant,
@@ -60,6 +61,31 @@ data class Game(
                 w < 3.5 -> "Medium"
                 w < 4.5 -> "Heavy"
                 else -> "Very Heavy"
+            }
+        }
+
+    /**
+     * Returns a human-readable string for last played time.
+     * Examples: "Today", "Yesterday", "3 days ago", "2 weeks ago", "Never"
+     */
+    val lastPlayedDisplay: String
+        get() {
+            if (lastPlayedAt == null) return "Never"
+
+            val now = Instant.now()
+            val duration = java.time.Duration.between(lastPlayedAt, now)
+            val days = duration.toDays()
+
+            return when {
+                days == 0L -> "Today"
+                days == 1L -> "Yesterday"
+                days < 7 -> "$days days ago"
+                days < 14 -> "1 week ago"
+                days < 30 -> "${days / 7} weeks ago"
+                days < 60 -> "1 month ago"
+                days < 365 -> "${days / 30} months ago"
+                days < 730 -> "1 year ago"
+                else -> "${days / 365} years ago"
             }
         }
 

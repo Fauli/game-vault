@@ -27,6 +27,7 @@ data class GameEntity(
     val description: String? = null,
     val myRating: Int? = null,
     val played: Boolean = false,
+    val lastPlayedAt: Long? = null,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),

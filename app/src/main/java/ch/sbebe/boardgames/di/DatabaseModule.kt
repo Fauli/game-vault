@@ -6,6 +6,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import ch.sbebe.boardgames.data.local.AppDatabase
 import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.ScanDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import dagger.Module
@@ -124,5 +125,11 @@ object DatabaseModule {
     @Singleton
     fun provideScanDao(database: AppDatabase): ScanDao {
         return database.scanDao()
+    }
+
+    @Provides
+    @Singleton
+    fun providePlaySessionDao(database: AppDatabase): PlaySessionDao {
+        return database.playSessionDao()
     }
 }

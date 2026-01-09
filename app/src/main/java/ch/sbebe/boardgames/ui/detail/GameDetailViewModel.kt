@@ -8,7 +8,9 @@ import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
+import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.domain.model.PlaySession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +30,7 @@ data class GameDetailState(
     val title: String = "",
     val myRating: Int? = null,
     val played: Boolean = false,
+    val lastPlayedAt: java.time.Instant? = null,
     val notes: String = "",
     val nicePhotoUri: String? = null,
     val bggRating: Double? = null,
@@ -44,8 +47,33 @@ data class GameDetailState(
     // BGG Search state
     val isSearchingBgg: Boolean = false,
     val bggSearchResults: List<BggMatch> = emptyList(),
-    val showBggSearchDialog: Boolean = false
+    val showBggSearchDialog: Boolean = false,
+    // Play session state
+    val playSessions: List<PlaySession> = emptyList(),
+    val totalPlayCount: Int = 0,
+    val showLogPlayDialog: Boolean = false
 ) {
+    val lastPlayedDisplay: String
+        get() {
+            if (lastPlayedAt == null) return "Never"
+
+            val now = java.time.Instant.now()
+            val duration = java.time.Duration.between(lastPlayedAt, now)
+            val days = duration.toDays()
+
+            return when {
+                days == 0L -> "Today"
+                days == 1L -> "Yesterday"
+                days < 7 -> "$days days ago"
+                days < 14 -> "1 week ago"
+                days < 30 -> "${days / 7} weeks ago"
+                days < 60 -> "1 month ago"
+                days < 365 -> "${days / 30} months ago"
+                days < 730 -> "1 year ago"
+                else -> "${days / 365} years ago"
+            }
+        }
+
     val playerCountDisplay: String?
         get() = when {
             minPlayers == null && maxPlayers == null -> null
@@ -80,6 +108,7 @@ data class GameDetailState(
 @HiltViewModel
 class GameDetailViewModel @Inject constructor(
     private val repository: GameRepository,
+    private val playSessionRepository: PlaySessionRepository,
     private val bggRepository: BggRepository,
     @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle
@@ -97,6 +126,20 @@ class GameDetailViewModel @Inject constructor(
             _state.update { it.copy(isLoading = false, isNewGame = true) }
         } else {
             loadGame(gameId)
+            loadPlaySessions(gameId)
+        }
+    }
+
+    private fun loadPlaySessions(id: String) {
+        viewModelScope.launch {
+            playSessionRepository.getPlaySessionsForGame(id).collect { sessions ->
+                _state.update { it.copy(playSessions = sessions) }
+            }
+        }
+        viewModelScope.launch {
+            playSessionRepository.getPlayCountForGame(id).collect { count ->
+                _state.update { it.copy(totalPlayCount = count) }
+            }
         }
     }
 
@@ -113,6 +156,7 @@ class GameDetailViewModel @Inject constructor(
                             title = game.title,
                             myRating = game.myRating,
                             played = game.played,
+                            lastPlayedAt = game.lastPlayedAt,
                             notes = game.notes ?: "",
                             nicePhotoUri = game.nicePhotoUri,
                             bggRating = game.bggRating,
@@ -147,7 +191,13 @@ class GameDetailViewModel @Inject constructor(
     }
 
     fun onPlayedChange(played: Boolean) {
-        _state.update { it.copy(played = played) }
+        _state.update {
+            it.copy(
+                played = played,
+                // Set lastPlayedAt to now when marking as played
+                lastPlayedAt = if (played) java.time.Instant.now() else it.lastPlayedAt
+            )
+        }
     }
 
     fun onNotesChange(notes: String) {
@@ -307,6 +357,7 @@ class GameDetailViewModel @Inject constructor(
                         game.copy(
                             myRating = currentState.myRating,
                             played = currentState.played,
+                            lastPlayedAt = currentState.lastPlayedAt,
                             nicePhotoUri = currentState.nicePhotoUri,
                             bggId = currentState.bggId,
                             bggRating = currentState.bggRating,
@@ -326,6 +377,7 @@ class GameDetailViewModel @Inject constructor(
                                 normalizedTitle = Game.normalizeTitle(currentState.title),
                                 myRating = currentState.myRating,
                                 played = currentState.played,
+                                lastPlayedAt = currentState.lastPlayedAt,
                                 notes = currentState.notes.ifBlank { null },
                                 nicePhotoUri = currentState.nicePhotoUri,
                                 bggId = currentState.bggId,
@@ -362,5 +414,79 @@ class GameDetailViewModel @Inject constructor(
 
     fun clearError() {
         _state.update { it.copy(error = null) }
+    }
+
+    // Play session functions
+    fun showLogPlayDialog() {
+        _state.update { it.copy(showLogPlayDialog = true) }
+    }
+
+    fun hideLogPlayDialog() {
+        _state.update { it.copy(showLogPlayDialog = false) }
+    }
+
+    fun logPlay(
+        playerCount: Int?,
+        players: String,
+        winner: String,
+        notes: String,
+        durationMinutes: Int?
+    ) {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            try {
+                val playerList = players.split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+
+                playSessionRepository.createPlaySession(
+                    gameId = gameId,
+                    playerCount = playerCount,
+                    players = playerList,
+                    winner = winner.ifBlank { null },
+                    notes = notes.ifBlank { null },
+                    durationMinutes = durationMinutes
+                )
+
+                // Update lastPlayedAt and played status
+                val now = java.time.Instant.now()
+                _state.update {
+                    it.copy(
+                        showLogPlayDialog = false,
+                        played = true,
+                        lastPlayedAt = now
+                    )
+                }
+
+                // Also update the game in the database
+                existingGame?.let { game ->
+                    repository.updateGame(
+                        game.copy(
+                            played = true,
+                            lastPlayedAt = now
+                        )
+                    )
+                    existingGame = game.copy(played = true, lastPlayedAt = now)
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        showLogPlayDialog = false,
+                        error = "Failed to log play: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun deletePlaySession(session: PlaySession) {
+        viewModelScope.launch {
+            try {
+                playSessionRepository.deletePlaySession(session.id)
+            } catch (e: Exception) {
+                _state.update { it.copy(error = "Failed to delete play: ${e.message}") }
+            }
+        }
     }
 }

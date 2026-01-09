@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Schedule
@@ -152,6 +153,23 @@ fun GameDetailScreen(
             onSearch = viewModel::searchBgg,
             onSelect = viewModel::selectBggGame,
             onDismiss = viewModel::hideBggSearch
+        )
+    }
+
+    // Log Play Dialog
+    if (state.showLogPlayDialog) {
+        LogPlayDialog(
+            gameTitle = state.title,
+            onDismiss = viewModel::hideLogPlayDialog,
+            onConfirm = { input ->
+                viewModel.logPlay(
+                    playerCount = input.playerCount,
+                    players = input.players,
+                    winner = input.winner,
+                    notes = input.notes,
+                    durationMinutes = input.durationMinutes
+                )
+            }
         )
     }
 
@@ -479,24 +497,67 @@ fun GameDetailScreen(
                     }
                 }
 
-                // Played toggle
+                // Played toggle and Log Play
                 Card(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(16.dp)
                     ) {
-                        Text(
-                            text = "Played",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Switch(
-                            checked = state.played,
-                            onCheckedChange = viewModel::onPlayedChange
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Played",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Switch(
+                                checked = state.played,
+                                onCheckedChange = viewModel::onPlayedChange
+                            )
+                        }
+                        if (state.played || state.lastPlayedAt != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Last played: ${state.lastPlayedDisplay}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // Log Play button (only for existing games)
+                        if (!state.isNewGame) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            FilledTonalButton(
+                                onClick = viewModel::showLogPlayDialog,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Log Play")
+                            }
+                        }
+                    }
+                }
+
+                // Play History Section (only for existing games)
+                if (!state.isNewGame) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        PlayHistorySection(
+                            playSessions = state.playSessions,
+                            totalPlays = state.totalPlayCount,
+                            onDeleteSession = viewModel::deletePlaySession,
+                            modifier = Modifier.padding(16.dp)
                         )
                     }
                 }

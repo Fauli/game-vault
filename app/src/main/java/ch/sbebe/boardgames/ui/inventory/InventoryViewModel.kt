@@ -19,6 +19,7 @@ import javax.inject.Inject
 enum class SortOrder {
     ALPHABETICAL,
     RECENT,
+    RECENTLY_PLAYED,
     PLAYED,
     UNPLAYED
 }
@@ -126,6 +127,7 @@ class InventoryViewModel @Inject constructor(
                 when (_sortOrder.value) {
                     SortOrder.ALPHABETICAL -> repository.getAllGames()
                     SortOrder.RECENT -> repository.getAllGamesByRecent()
+                    SortOrder.RECENTLY_PLAYED -> repository.getAllGamesByLastPlayed()
                     SortOrder.PLAYED -> repository.getGamesByPlayedStatus(true)
                     SortOrder.UNPLAYED -> repository.getGamesByPlayedStatus(false)
                 }

@@ -17,6 +17,9 @@ interface GameDao {
     @Query("SELECT * FROM games ORDER BY createdAt DESC")
     fun getAllGamesByRecent(): Flow<List<GameEntity>>
 
+    @Query("SELECT * FROM games ORDER BY CASE WHEN lastPlayedAt IS NULL THEN 1 ELSE 0 END, lastPlayedAt DESC, title ASC")
+    fun getAllGamesByLastPlayed(): Flow<List<GameEntity>>
+
     @Query("SELECT * FROM games WHERE played = :played ORDER BY title ASC")
     fun getGamesByPlayedStatus(played: Boolean): Flow<List<GameEntity>>
 
