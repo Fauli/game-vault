@@ -3,7 +3,8 @@ package ch.sbebe.boardgames.bgg
 data class BggSearchResult(
     val id: Int,
     val name: String,
-    val yearPublished: Int?
+    val yearPublished: Int?,
+    val isExpansion: Boolean = false
 )
 
 data class BggGameDetails(
@@ -20,7 +21,10 @@ data class BggGameDetails(
     val imageUrl: String?,
     val description: String?,
     val categories: List<String> = emptyList(),
-    val mechanics: List<String> = emptyList()
+    val mechanics: List<String> = emptyList(),
+    val isExpansion: Boolean = false,
+    val parentBggId: Int? = null,
+    val expansionBggIds: List<Int> = emptyList()
 )
 
 sealed class BggError : Exception() {

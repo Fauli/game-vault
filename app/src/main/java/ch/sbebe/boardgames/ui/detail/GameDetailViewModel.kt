@@ -71,7 +71,13 @@ data class GameDetailState(
     val hasAiProvider: Boolean = false,
     // Recommendations state
     val recommendations: List<String> = emptyList(),
-    val isGeneratingRecommendations: Boolean = false
+    val isGeneratingRecommendations: Boolean = false,
+    // Expansion state
+    val isExpansion: Boolean = false,
+    val parentBggId: Int? = null,
+    val parentGameId: String? = null,
+    val parentGame: Game? = null,
+    val expansions: List<Game> = emptyList()
 ) {
     val lastPlayedDisplay: String
         get() {
@@ -172,6 +178,14 @@ class GameDetailViewModel @Inject constructor(
         }
     }
 
+    private fun loadExpansions(id: String) {
+        viewModelScope.launch {
+            repository.getExpansionsForGame(id).collect { expansions ->
+                _state.update { it.copy(expansions = expansions) }
+            }
+        }
+    }
+
     private fun loadPlaySessions(id: String) {
         viewModelScope.launch {
             playSessionRepository.getPlaySessionsForGame(id).collect { sessions ->
@@ -212,9 +226,19 @@ class GameDetailViewModel @Inject constructor(
                             description = game.description,
                             categories = game.categories,
                             mechanics = game.mechanics,
-                            bggImageUrl = game.bggImageUrl
+                            bggImageUrl = game.bggImageUrl,
+                            isExpansion = game.isExpansion,
+                            parentBggId = game.parentBggId,
+                            parentGameId = game.parentGameId
                         )
                     }
+                    // Load parent game if this is an expansion
+                    if (game.parentGameId != null) {
+                        val parent = repository.getParentGame(game)
+                        _state.update { it.copy(parentGame = parent) }
+                    }
+                    // Load expansions if this is a base game
+                    loadExpansions(id)
                 } else {
                     _state.update {
                         it.copy(isLoading = false, error = "Game not found")
@@ -317,6 +341,8 @@ class GameDetailViewModel @Inject constructor(
                         description = details.description,
                         categories = details.categories,
                         mechanics = details.mechanics,
+                        isExpansion = details.isExpansion,
+                        parentBggId = details.parentBggId,
                         showBggSearchDialog = false,
                         bggSearchResults = emptyList(),
                         isSearchingBgg = false
@@ -449,11 +475,40 @@ class GameDetailViewModel @Inject constructor(
                     )
                     savedGameId = game.id
                     // Update with all fields
-                    repository.updateGame(
-                        game.copy(
+                    val updatedGame = game.copy(
+                        myRating = currentState.myRating,
+                        played = currentState.played,
+                        lastPlayedAt = currentState.lastPlayedAt,
+                        nicePhotoUri = currentState.nicePhotoUri,
+                        bggId = currentState.bggId,
+                        bggRating = currentState.bggRating,
+                        minPlayers = currentState.minPlayers,
+                        maxPlayers = currentState.maxPlayers,
+                        bestPlayerCount = currentState.bestPlayerCount,
+                        yearPublished = currentState.yearPublished,
+                        playingTime = currentState.playingTime,
+                        weight = currentState.weight,
+                        description = currentState.description,
+                        categories = currentState.categories,
+                        mechanics = currentState.mechanics,
+                        isWishlist = currentState.isWishlistMode,
+                        isExpansion = currentState.isExpansion,
+                        parentBggId = currentState.parentBggId
+                    )
+                    repository.updateGame(updatedGame)
+                    // Auto-link expansions
+                    repository.autoLinkExpansion(updatedGame)
+                    repository.linkOrphanExpansions(updatedGame)
+                } else {
+                    savedGameId = gameId!!
+                    existingGame?.let { game ->
+                        val updatedGame = game.copy(
+                            title = currentState.title,
+                            normalizedTitle = Game.normalizeTitle(currentState.title),
                             myRating = currentState.myRating,
                             played = currentState.played,
                             lastPlayedAt = currentState.lastPlayedAt,
+                            notes = currentState.notes.ifBlank { null },
                             nicePhotoUri = currentState.nicePhotoUri,
                             bggId = currentState.bggId,
                             bggRating = currentState.bggRating,
@@ -466,34 +521,13 @@ class GameDetailViewModel @Inject constructor(
                             description = currentState.description,
                             categories = currentState.categories,
                             mechanics = currentState.mechanics,
-                            isWishlist = currentState.isWishlistMode
+                            isExpansion = currentState.isExpansion,
+                            parentBggId = currentState.parentBggId
                         )
-                    )
-                } else {
-                    savedGameId = gameId!!
-                    existingGame?.let { game ->
-                        repository.updateGame(
-                            game.copy(
-                                title = currentState.title,
-                                normalizedTitle = Game.normalizeTitle(currentState.title),
-                                myRating = currentState.myRating,
-                                played = currentState.played,
-                                lastPlayedAt = currentState.lastPlayedAt,
-                                notes = currentState.notes.ifBlank { null },
-                                nicePhotoUri = currentState.nicePhotoUri,
-                                bggId = currentState.bggId,
-                                bggRating = currentState.bggRating,
-                                minPlayers = currentState.minPlayers,
-                                maxPlayers = currentState.maxPlayers,
-                                bestPlayerCount = currentState.bestPlayerCount,
-                                yearPublished = currentState.yearPublished,
-                                playingTime = currentState.playingTime,
-                                weight = currentState.weight,
-                                description = currentState.description,
-                                categories = currentState.categories,
-                                mechanics = currentState.mechanics
-                            )
-                        )
+                        repository.updateGame(updatedGame)
+                        // Auto-link expansions
+                        repository.autoLinkExpansion(updatedGame)
+                        repository.linkOrphanExpansions(updatedGame)
                     }
                 }
                 // Save tags

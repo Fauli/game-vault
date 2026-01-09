@@ -33,7 +33,7 @@ class BggApi @Inject constructor(
                 header(HttpHeaders.UserAgent, USER_AGENT)
                 url {
                     parameters.append("query", query)
-                    parameters.append("type", "boardgame")
+                    parameters.append("type", "boardgame,boardgameexpansion")
                 }
             }
 
@@ -91,6 +91,7 @@ class BggApi @Inject constructor(
         var currentId: Int? = null
         var currentName: String? = null
         var currentYear: Int? = null
+        var currentIsExpansion: Boolean = false
 
         while (eventType != XmlPullParser.END_DOCUMENT) {
             when (eventType) {
@@ -98,6 +99,7 @@ class BggApi @Inject constructor(
                     when (parser.name) {
                         "item" -> {
                             currentId = parser.getAttributeValue(null, "id")?.toIntOrNull()
+                            currentIsExpansion = parser.getAttributeValue(null, "type") == "boardgameexpansion"
                             currentName = null
                             currentYear = null
                         }
@@ -117,7 +119,8 @@ class BggApi @Inject constructor(
                             BggSearchResult(
                                 id = currentId,
                                 name = currentName,
-                                yearPublished = currentYear
+                                yearPublished = currentYear,
+                                isExpansion = currentIsExpansion
                             )
                         )
                     }
@@ -148,6 +151,9 @@ class BggApi @Inject constructor(
         val categories = mutableListOf<String>()
         val mechanics = mutableListOf<String>()
         var inItem = false
+        var isExpansion = false
+        var parentBggId: Int? = null
+        val expansionBggIds = mutableListOf<Int>()
 
         // For tracking best player count poll
         var inNumPlayersPoll = false
@@ -160,6 +166,7 @@ class BggApi @Inject constructor(
                     when (parser.name) {
                         "item" -> {
                             id = parser.getAttributeValue(null, "id")?.toIntOrNull()
+                            isExpansion = parser.getAttributeValue(null, "type") == "boardgameexpansion"
                             inItem = true
                         }
                         "name" -> {
@@ -216,9 +223,17 @@ class BggApi @Inject constructor(
                             if (inItem) {
                                 val linkType = parser.getAttributeValue(null, "type")
                                 val linkValue = parser.getAttributeValue(null, "value")
+                                val linkId = parser.getAttributeValue(null, "id")?.toIntOrNull()
                                 when (linkType) {
                                     "boardgamecategory" -> linkValue?.let { categories.add(it) }
                                     "boardgamemechanic" -> linkValue?.let { mechanics.add(it) }
+                                    "boardgameexpansion" -> linkId?.let { expansionBggIds.add(it) }
+                                    "boardgame" -> {
+                                        // This is the parent game (only present if current item is an expansion)
+                                        if (isExpansion && linkId != null) {
+                                            parentBggId = linkId
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -277,7 +292,10 @@ class BggApi @Inject constructor(
                 imageUrl = imageUrl,
                 description = description,
                 categories = categories,
-                mechanics = mechanics
+                mechanics = mechanics,
+                isExpansion = isExpansion,
+                parentBggId = parentBggId,
+                expansionBggIds = expansionBggIds
             )
         } else {
             null

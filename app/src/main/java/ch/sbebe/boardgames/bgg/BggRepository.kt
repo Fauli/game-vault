@@ -22,7 +22,8 @@ data class BggMatch(
 private data class CachedSearchResult(
     val id: Int,
     val name: String,
-    val yearPublished: Int?
+    val yearPublished: Int?,
+    val isExpansion: Boolean = false
 )
 
 @Singleton
@@ -86,7 +87,7 @@ class BggRepository @Inject constructor(
             if (results.isNotEmpty()) {
                 Log.d(TAG, "Caching ${results.size} results")
                 val resultsJson = json.encodeToString(
-                    results.map { CachedSearchResult(it.id, it.name, it.yearPublished) }
+                    results.map { CachedSearchResult(it.id, it.name, it.yearPublished, it.isExpansion) }
                 )
                 bggCacheDao.insertSearchCache(
                     BggSearchCacheEntity(
@@ -144,7 +145,7 @@ class BggRepository @Inject constructor(
     private fun parseCachedResults(json: String): List<BggSearchResult> {
         return try {
             this.json.decodeFromString<List<CachedSearchResult>>(json).map {
-                BggSearchResult(it.id, it.name, it.yearPublished)
+                BggSearchResult(it.id, it.name, it.yearPublished, it.isExpansion)
             }
         } catch (e: Exception) {
             emptyList()
@@ -172,7 +173,10 @@ class BggRepository @Inject constructor(
             mechanics = mechanicsJson?.let {
                 try { json.decodeFromString<List<String>>(it) }
                 catch (e: Exception) { emptyList() }
-            } ?: emptyList()
+            } ?: emptyList(),
+            isExpansion = isExpansion,
+            parentBggId = parentBggId,
+            expansionBggIds = emptyList()  // Not cached, fetched on demand
         )
     }
 
@@ -191,7 +195,9 @@ class BggRepository @Inject constructor(
             imageUrl = imageUrl,
             description = description,
             categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
-            mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null
+            mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null,
+            isExpansion = isExpansion,
+            parentBggId = parentBggId
         )
     }
 

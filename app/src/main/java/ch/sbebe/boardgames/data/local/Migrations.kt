@@ -31,3 +31,13 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
         database.execSQL("ALTER TABLE bgg_cache ADD COLUMN bestPlayerCount INTEGER DEFAULT NULL")
     }
 }
+
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE games ADD COLUMN isExpansion INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE games ADD COLUMN parentGameId TEXT DEFAULT NULL")
+        database.execSQL("ALTER TABLE games ADD COLUMN parentBggId INTEGER DEFAULT NULL")
+        database.execSQL("ALTER TABLE bgg_cache ADD COLUMN isExpansion INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE bgg_cache ADD COLUMN parentBggId INTEGER DEFAULT NULL")
+    }
+}

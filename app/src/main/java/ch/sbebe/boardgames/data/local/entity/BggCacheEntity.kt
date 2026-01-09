@@ -28,6 +28,8 @@ data class BggCacheEntity(
     val description: String?,
     val categoriesJson: String? = null,
     val mechanicsJson: String? = null,
+    val isExpansion: Boolean = false,
+    val parentBggId: Int? = null,
     val cachedAt: Long = System.currentTimeMillis()
 ) {
     companion object {

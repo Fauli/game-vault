@@ -71,7 +71,8 @@ class BggScraper @Inject constructor(
                         BggSearchResult(
                             id = id,
                             name = item.name,
-                            yearPublished = item.yearpublished
+                            yearPublished = item.yearpublished,
+                            isExpansion = item.subtype == "boardgameexpansion"
                         )
                     }
                 }
@@ -184,7 +185,22 @@ class BggScraper @Inject constructor(
             // Extract best player count from poll data
             val bestPlayerCount = extractBestPlayerCount(chunk)
 
-            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, best: $bestPlayerCount, time: $playingTime, categories: ${categories.size}, mechanics: ${mechanics.size}")
+            // Extract expansion info - check if item type is boardgameexpansion
+            val subtypePattern = Regex(""""subtype"\s*:\s*"(boardgame|boardgameexpansion)"""")
+            val subtype = subtypePattern.find(chunk)?.groupValues?.get(1)
+            val isExpansion = subtype == "boardgameexpansion"
+
+            // Extract parent game ID (if this is an expansion)
+            val parentBggId = if (isExpansion) {
+                extractLinkIdsFromHtml(fullHtml, "boardgame").firstOrNull()
+            } else null
+
+            // Extract expansion IDs (if this is a base game)
+            val expansionBggIds = if (!isExpansion) {
+                extractLinkIdsFromHtml(fullHtml, "boardgameexpansion")
+            } else emptyList()
+
+            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, best: $bestPlayerCount, time: $playingTime, isExpansion: $isExpansion, parentBggId: $parentBggId, expansions: ${expansionBggIds.size}, categories: ${categories.size}, mechanics: ${mechanics.size}")
 
             return BggGameDetails(
                 id = bggId,
@@ -200,7 +216,10 @@ class BggScraper @Inject constructor(
                 imageUrl = imageUrl,
                 description = null,
                 categories = categories,
-                mechanics = mechanics
+                mechanics = mechanics,
+                isExpansion = isExpansion,
+                parentBggId = parentBggId,
+                expansionBggIds = expansionBggIds
             )
         } catch (e: Exception) {
             Log.e(TAG, "Chunk parsing error: ${e.message}", e)
@@ -290,6 +309,49 @@ class BggScraper @Inject constructor(
         return results
     }
 
+    /**
+     * Extract BGG IDs from links of a specific type (e.g., boardgame, boardgameexpansion).
+     * Used to find parent game ID or expansion IDs.
+     */
+    private fun extractLinkIdsFromHtml(html: String, linkType: String): List<Int> {
+        val results = mutableListOf<Int>()
+        try {
+            // First try to extract from the links JSON structure
+            // Format: "boardgame":[{"objectid":"1234",...},...]
+            val linksStart = html.indexOf("\"$linkType\":[")
+            if (linksStart != -1) {
+                val linksEnd = html.indexOf("]", linksStart)
+                if (linksEnd != -1) {
+                    val linksSection = html.substring(linksStart, linksEnd + 1)
+                    // Extract objectid from the JSON array
+                    val idPattern = Regex(""""objectid"\s*:\s*"(\d+)"""")
+                    idPattern.findAll(linksSection).forEach { match ->
+                        match.groupValues[1].toIntOrNull()?.let { id ->
+                            if (id !in results) {
+                                results.add(id)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Fallback: extract from HTML links if JSON extraction didn't find any
+            if (results.isEmpty()) {
+                val linkPattern = Regex("""<a\s+href="/$linkType/(\d+)/[^"]*"""", RegexOption.IGNORE_CASE)
+                linkPattern.findAll(html).forEach { match ->
+                    match.groupValues[1].toIntOrNull()?.let { id ->
+                        if (id !in results) {
+                            results.add(id)
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error extracting $linkType link IDs: ${e.message}")
+        }
+        return results
+    }
+
     private fun parseMetaTagDetails(bggId: Int, html: String): BggGameDetails? {
         // Extract name from og:title
         val namePattern = Regex("""<meta\s+property="og:title"\s+content="([^"]+)"""")
@@ -309,7 +371,18 @@ class BggScraper @Inject constructor(
         val categories = extractLinksFromHtml(html, "boardgamecategory")
         val mechanics = extractLinksFromHtml(html, "boardgamemechanic")
 
-        Log.d(TAG, "Parsed meta tags - name: $name, year: $yearPublished, image: ${imageUrl?.take(50)}, categories: ${categories.size}, mechanics: ${mechanics.size}")
+        // Check if URL indicates this is an expansion
+        val isExpansion = html.contains("/boardgameexpansion/$bggId")
+
+        // Extract parent and expansion links
+        val parentBggId = if (isExpansion) {
+            extractLinkIdsFromHtml(html, "boardgame").firstOrNull()
+        } else null
+        val expansionBggIds = if (!isExpansion) {
+            extractLinkIdsFromHtml(html, "boardgameexpansion")
+        } else emptyList()
+
+        Log.d(TAG, "Parsed meta tags - name: $name, year: $yearPublished, image: ${imageUrl?.take(50)}, isExpansion: $isExpansion, categories: ${categories.size}, mechanics: ${mechanics.size}")
 
         return BggGameDetails(
             id = bggId,
@@ -325,7 +398,10 @@ class BggScraper @Inject constructor(
             imageUrl = imageUrl,
             description = null,
             categories = categories,
-            mechanics = mechanics
+            mechanics = mechanics,
+            isExpansion = isExpansion,
+            parentBggId = parentBggId,
+            expansionBggIds = expansionBggIds
         )
     }
 

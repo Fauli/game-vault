@@ -226,6 +226,9 @@ class GameRepository @Inject constructor(
                 catch (e: Exception) { emptyList() }
             } ?: emptyList(),
             bggImageUrl = bggImageUrl,
+            isExpansion = isExpansion,
+            parentGameId = parentGameId,
+            parentBggId = parentBggId,
             createdAt = Instant.ofEpochMilli(createdAt),
             updatedAt = Instant.ofEpochMilli(updatedAt)
         )
@@ -254,6 +257,9 @@ class GameRepository @Inject constructor(
             categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
             mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null,
             bggImageUrl = bggImageUrl,
+            isExpansion = isExpansion,
+            parentGameId = parentGameId,
+            parentBggId = parentBggId,
             createdAt = createdAt.toEpochMilli(),
             updatedAt = Instant.now().toEpochMilli()
         )
@@ -409,5 +415,62 @@ class GameRepository @Inject constructor(
             Log.e(TAG, "Error during orphaned photo cleanup", e)
         }
         return deletedCount
+    }
+
+    // Expansion methods
+    fun getExpansionsForGame(gameId: String): Flow<List<Game>> {
+        return gameDao.getExpansionsForGame(gameId).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    suspend fun findByBggId(bggId: Int): Game? {
+        return gameDao.findByBggId(bggId)?.toDomain()
+    }
+
+    suspend fun setParentGame(gameId: String, parentId: String?) {
+        gameDao.setParentGame(gameId, parentId)
+        triggerAutoBackupIfEnabled()
+    }
+
+    suspend fun updateExpansionInfo(gameId: String, isExpansion: Boolean, parentBggId: Int?) {
+        gameDao.updateExpansionInfo(gameId, isExpansion, parentBggId)
+        triggerAutoBackupIfEnabled()
+    }
+
+    /**
+     * Auto-link an expansion to its parent game if both exist in the inventory.
+     * Call this after adding a game or fetching BGG data.
+     */
+    suspend fun autoLinkExpansion(game: Game) {
+        if (game.isExpansion && game.parentBggId != null && game.parentGameId == null) {
+            val parent = gameDao.findByBggId(game.parentBggId)
+            if (parent != null) {
+                Log.d(TAG, "Auto-linking expansion ${game.title} to parent ${parent.title}")
+                gameDao.setParentGame(game.id, parent.id)
+                triggerAutoBackupIfEnabled()
+            }
+        }
+    }
+
+    /**
+     * Link orphan expansions to a newly added base game.
+     * Call this when a base game is added that might have orphan expansions waiting.
+     */
+    suspend fun linkOrphanExpansions(baseGame: Game) {
+        if (baseGame.bggId != null && !baseGame.isExpansion) {
+            val orphans = gameDao.getOrphanExpansionsForBggId(baseGame.bggId)
+            for (orphan in orphans) {
+                Log.d(TAG, "Linking orphan expansion ${orphan.title} to base game ${baseGame.title}")
+                gameDao.setParentGame(orphan.id, baseGame.id)
+            }
+            if (orphans.isNotEmpty()) {
+                triggerAutoBackupIfEnabled()
+            }
+        }
+    }
+
+    suspend fun getParentGame(game: Game): Game? {
+        return game.parentGameId?.let { gameDao.getGameById(it)?.toDomain() }
     }
 }

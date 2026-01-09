@@ -127,4 +127,20 @@ interface GameDao {
 
     @Query("SELECT * FROM games WHERE bggId IS NOT NULL AND categoriesJson IS NULL AND isWishlist = 0")
     suspend fun getGamesNeedingEnrichment(): List<GameEntity>
+
+    // Expansion queries
+    @Query("SELECT * FROM games WHERE parentGameId = :gameId ORDER BY title ASC")
+    fun getExpansionsForGame(gameId: String): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE bggId = :bggId LIMIT 1")
+    suspend fun findByBggId(bggId: Int): GameEntity?
+
+    @Query("UPDATE games SET parentGameId = :parentId, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun setParentGame(gameId: String, parentId: String?, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE games SET isExpansion = :isExpansion, parentBggId = :parentBggId, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateExpansionInfo(gameId: String, isExpansion: Boolean, parentBggId: Int?, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM games WHERE parentBggId = :bggId AND parentGameId IS NULL")
+    suspend fun getOrphanExpansionsForBggId(bggId: Int): List<GameEntity>
 }
