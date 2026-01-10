@@ -50,6 +50,24 @@ interface PlaySessionDao {
         LIMIT :limit
     """)
     fun getMostPlayedGameIds(limit: Int): Flow<List<GamePlayCount>>
+
+    // Enhanced stats queries
+
+    // Total play session count
+    @Query("SELECT COUNT(*) FROM play_sessions")
+    fun getTotalPlaySessionCount(): Flow<Int>
+
+    // Play sessions since a timestamp (for "this month" stats)
+    @Query("SELECT COUNT(*) FROM play_sessions WHERE playedAt >= :timestamp")
+    fun getPlaySessionCountSince(timestamp: Long): Flow<Int>
+
+    // Average player count across all sessions
+    @Query("SELECT AVG(playerCount) FROM play_sessions WHERE playerCount IS NOT NULL AND playerCount > 0")
+    fun getAveragePlayerCount(): Flow<Double?>
+
+    // Play sessions with dates for trend analysis
+    @Query("SELECT playedAt FROM play_sessions ORDER BY playedAt ASC")
+    fun getAllPlaySessionDates(): Flow<List<Long>>
 }
 
 data class GamePlayCount(

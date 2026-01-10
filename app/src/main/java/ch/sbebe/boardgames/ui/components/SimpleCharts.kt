@@ -193,3 +193,133 @@ fun StatCard(
         }
     }
 }
+
+data class LineChartPoint(
+    val x: Float,
+    val y: Float,
+    val label: String
+)
+
+@Composable
+fun SimpleLineChart(
+    points: List<LineChartPoint>,
+    modifier: Modifier = Modifier,
+    lineColor: Color = MaterialTheme.colorScheme.primary,
+    fillColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+    showLabels: Boolean = true,
+    height: Dp = 120.dp
+) {
+    if (points.isEmpty()) return
+
+    val maxY = points.maxOfOrNull { it.y } ?: 1f
+    val minY = 0f
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+        ) {
+            if (points.size < 2) return@Canvas
+
+            val xStep = size.width / (points.size - 1).coerceAtLeast(1)
+            val yRange = (maxY - minY).coerceAtLeast(1f)
+
+            // Create path for the line
+            val linePath = androidx.compose.ui.graphics.Path()
+            val fillPath = androidx.compose.ui.graphics.Path()
+
+            points.forEachIndexed { index, point ->
+                val x = index * xStep
+                val y = size.height - ((point.y - minY) / yRange * size.height)
+
+                if (index == 0) {
+                    linePath.moveTo(x, y)
+                    fillPath.moveTo(x, size.height)
+                    fillPath.lineTo(x, y)
+                } else {
+                    linePath.lineTo(x, y)
+                    fillPath.lineTo(x, y)
+                }
+            }
+
+            // Complete fill path
+            fillPath.lineTo((points.size - 1) * xStep, size.height)
+            fillPath.close()
+
+            // Draw fill
+            drawPath(
+                path = fillPath,
+                color = fillColor
+            )
+
+            // Draw line
+            drawPath(
+                path = linePath,
+                color = lineColor,
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
+
+            // Draw points
+            points.forEachIndexed { index, point ->
+                val x = index * xStep
+                val y = size.height - ((point.y - minY) / yRange * size.height)
+                drawCircle(
+                    color = lineColor,
+                    radius = 4.dp.toPx(),
+                    center = Offset(x, y)
+                )
+            }
+        }
+
+        // X-axis labels
+        if (showLabels && points.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Show first, middle, and last labels to avoid crowding
+                val labelsToShow = when {
+                    points.size <= 3 -> points.indices.toList()
+                    points.size <= 6 -> listOf(0, points.size / 2, points.size - 1)
+                    else -> listOf(0, points.size / 4, points.size / 2, 3 * points.size / 4, points.size - 1)
+                }
+
+                points.forEachIndexed { index, point ->
+                    if (index in labelsToShow) {
+                        Text(
+                            text = point.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CompactStatCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}

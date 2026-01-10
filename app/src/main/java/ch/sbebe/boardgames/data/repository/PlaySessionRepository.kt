@@ -76,6 +76,12 @@ class PlaySessionRepository @Inject constructor(
         playSessionDao.deletePlaySessionsForGame(gameId)
     }
 
+    // Enhanced stats methods
+    fun getTotalPlaySessionCount(): Flow<Int> = playSessionDao.getTotalPlaySessionCount()
+    fun getPlaySessionCountSince(timestamp: Long): Flow<Int> = playSessionDao.getPlaySessionCountSince(timestamp)
+    fun getAveragePlayerCount(): Flow<Double?> = playSessionDao.getAveragePlayerCount()
+    fun getAllPlaySessionDates(): Flow<List<Long>> = playSessionDao.getAllPlaySessionDates()
+
     private fun PlaySessionEntity.toDomain(): PlaySession {
         return PlaySession(
             id = id,

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import ch.sbebe.boardgames.data.backup.BackupRepository
+import ch.sbebe.boardgames.data.local.CategoryMechanicPair
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import ch.sbebe.boardgames.data.settings.SettingsRepository
@@ -364,6 +365,71 @@ class GameRepository @Inject constructor(
     fun getCountForHeavyGames(): Flow<Int> = gameDao.getCountForHeavyGames()
     fun getCountForPlayedGames(): Flow<Int> = gameDao.getCountForPlayedGames()
     fun getCountForUnplayedGames(): Flow<Int> = gameDao.getCountForUnplayedGames()
+
+    // Enhanced stats methods
+    fun getSoloPlayableCount(): Flow<Int> = gameDao.getSoloPlayableCount()
+    fun getAverageMyRating(): Flow<Double?> = gameDao.getAverageMyRating()
+    fun getCountByMyRating(rating: Int): Flow<Int> = gameDao.getCountByMyRating(rating)
+    fun getExpansionCount(): Flow<Int> = gameDao.getExpansionCount()
+    fun getBaseGameCount(): Flow<Int> = gameDao.getBaseGameCount()
+    fun getPartyGameCount(): Flow<Int> = gameDao.getPartyGameCount()
+    fun getCountForBestPlayerCount(count: Int): Flow<Int> = gameDao.getCountForBestPlayerCount(count)
+    fun getAveragePlayingTime(): Flow<Double?> = gameDao.getAveragePlayingTime()
+    fun getGamesAddedSince(timestamp: Long): Flow<Int> = gameDao.getGamesAddedSince(timestamp)
+
+    fun getOldestUnplayedGames(limit: Int = 5): Flow<List<Game>> {
+        return gameDao.getOldestUnplayedGames(limit).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getDustyGames(cutoffTimestamp: Long, limit: Int = 5): Flow<List<Game>> {
+        return gameDao.getDustyGames(cutoffTimestamp, limit).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getHiddenGems(limit: Int = 5): Flow<List<Game>> {
+        return gameDao.getHiddenGems(limit).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getOverratedGames(limit: Int = 5): Flow<List<Game>> {
+        return gameDao.getOverratedGames(limit).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getAllGameCreationDates(): Flow<List<Long>> = gameDao.getAllGameCreationDates()
+
+    fun getAllCategoriesAndMechanicsStats(): Flow<Pair<Map<String, Int>, Map<String, Int>>> {
+        return gameDao.getAllCategoriesAndMechanics().map { pairs ->
+            val categoryCounts = mutableMapOf<String, Int>()
+            val mechanicCounts = mutableMapOf<String, Int>()
+
+            for (pair in pairs) {
+                pair.categoriesJson?.let { catJson ->
+                    try {
+                        val categories = json.decodeFromString<List<String>>(catJson)
+                        categories.forEach { cat ->
+                            categoryCounts[cat] = (categoryCounts[cat] ?: 0) + 1
+                        }
+                    } catch (_: Exception) {}
+                }
+                pair.mechanicsJson?.let { mechJson ->
+                    try {
+                        val mechanics = json.decodeFromString<List<String>>(mechJson)
+                        mechanics.forEach { mech ->
+                            mechanicCounts[mech] = (mechanicCounts[mech] ?: 0) + 1
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
+            Pair(categoryCounts, mechanicCounts)
+        }
+    }
 
     suspend fun updateDescription(gameId: String, description: String) {
         gameDao.updateDescription(gameId, description)

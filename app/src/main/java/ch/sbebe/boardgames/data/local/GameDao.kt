@@ -159,4 +159,68 @@ interface GameDao {
 
     @Query("SELECT * FROM games WHERE parentBggId = :bggId AND parentGameId IS NULL")
     suspend fun getOrphanExpansionsForBggId(bggId: Int): List<GameEntity>
+
+    // Enhanced stats queries
+
+    // Solo playable games (minPlayers <= 1)
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minPlayers IS NOT NULL AND minPlayers <= 1")
+    fun getSoloPlayableCount(): Flow<Int>
+
+    // My rating analytics
+    @Query("SELECT AVG(myRating) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL")
+    fun getAverageMyRating(): Flow<Double?>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating = :rating")
+    fun getCountByMyRating(rating: Int): Flow<Int>
+
+    // Expansion/base game stats
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND isExpansion = 1")
+    fun getExpansionCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND isExpansion = 0")
+    fun getBaseGameCount(): Flow<Int>
+
+    // Oldest unplayed games (shelf of shame)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 0 ORDER BY createdAt ASC LIMIT :limit")
+    fun getOldestUnplayedGames(limit: Int): Flow<List<GameEntity>>
+
+    // Dusty games (played but not recently)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 1 AND lastPlayedAt IS NOT NULL AND lastPlayedAt < :cutoffTimestamp ORDER BY lastPlayedAt ASC LIMIT :limit")
+    fun getDustyGames(cutoffTimestamp: Long, limit: Int): Flow<List<GameEntity>>
+
+    // Collection growth (games added since timestamp)
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND createdAt >= :timestamp")
+    fun getGamesAddedSince(timestamp: Long): Flow<Int>
+
+    // Player count coverage
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND maxPlayers IS NOT NULL AND maxPlayers >= 6")
+    fun getPartyGameCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND bestPlayerCount = :count")
+    fun getCountForBestPlayerCount(count: Int): Flow<Int>
+
+    // Average playing time
+    @Query("SELECT AVG(playingTime) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND playingTime IS NOT NULL")
+    fun getAveragePlayingTime(): Flow<Double?>
+
+    // All inventory games for category/mechanic analysis
+    @Query("SELECT categoriesJson, mechanicsJson FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND (categoriesJson IS NOT NULL OR mechanicsJson IS NOT NULL)")
+    fun getAllCategoriesAndMechanics(): Flow<List<CategoryMechanicPair>>
+
+    // Hidden gems (my rating > BGG rating by at least 1 point)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL AND (myRating - (bggRating / 2.0)) >= 0.5 ORDER BY (myRating - (bggRating / 2.0)) DESC LIMIT :limit")
+    fun getHiddenGems(limit: Int): Flow<List<GameEntity>>
+
+    // Overrated games (BGG rating > my rating by at least 1 point)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL AND ((bggRating / 2.0) - myRating) >= 0.5 ORDER BY ((bggRating / 2.0) - myRating) DESC LIMIT :limit")
+    fun getOverratedGames(limit: Int): Flow<List<GameEntity>>
+
+    // Games with creation dates for growth chart
+    @Query("SELECT createdAt FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY createdAt ASC")
+    fun getAllGameCreationDates(): Flow<List<Long>>
 }
+
+data class CategoryMechanicPair(
+    val categoriesJson: String?,
+    val mechanicsJson: String?
+)
