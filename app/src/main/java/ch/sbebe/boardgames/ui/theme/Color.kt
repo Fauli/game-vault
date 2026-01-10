@@ -50,10 +50,15 @@ val GradientPurpleEnd = Color(0xFF764BA2)
 val GradientOrangeStart = Color(0xFFFF9A56)
 val GradientOrangeEnd = Color(0xFFFF6B6B)
 
-// Surface colors for dark theme
-val DarkSurface = Color(0xFF1E1B2E)
-val DarkSurfaceVariant = Color(0xFF2D2640)
-val DarkBackground = Color(0xFF121020)
+// Surface colors for dark theme - refined purple (desaturated for less eye strain)
+val DarkSurface = Color(0xFF1C1A24)          // Subtle purple tint, less saturated
+val DarkSurfaceVariant = Color(0xFF2A2833)   // Muted purple-gray
+val DarkBackground = Color(0xFF14131A)       // Near-black with hint of purple
+
+// Text colors for dark theme - clean and readable
+val DarkOnBackground = Color(0xFFEAE8EF)     // Off-white with subtle warmth
+val DarkOnSurface = Color(0xFFEAE8EF)        // Same for consistency
+val DarkOnSurfaceVariant = Color(0xFFB8B5C2) // Medium gray with purple hint
 
 // Light theme surfaces
 val LightSurface = Color(0xFFFFFBFE)

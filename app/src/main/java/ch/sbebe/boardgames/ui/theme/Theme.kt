@@ -47,7 +47,7 @@ private val LightColorScheme = lightColorScheme(
     outline = Purple300
 )
 
-// Custom Dark Color Scheme - Deep Purple with vibrant accents
+// Custom Dark Color Scheme - Refined purple with improved readability
 private val DarkColorScheme = darkColorScheme(
     primary = Purple300,
     onPrimary = Purple900,
@@ -55,23 +55,23 @@ private val DarkColorScheme = darkColorScheme(
     onPrimaryContainer = Purple100,
     secondary = Orange300,
     onSecondary = Orange700,
-    secondaryContainer = Orange600,
-    onSecondaryContainer = Orange50,
+    secondaryContainer = Color(0xFF4A3D2E),   // Muted brown-orange for less visual noise
+    onSecondaryContainer = Orange100,
     tertiary = Mint300,
     onTertiary = Mint600,
-    tertiaryContainer = Mint600,
-    onTertiaryContainer = Mint50,
+    tertiaryContainer = Color(0xFF1E3D35),    // Muted dark teal
+    onTertiaryContainer = Mint100,
     error = Red400,
     onError = Color.White,
-    errorContainer = Red600,
+    errorContainer = Color(0xFF4A2525),       // Muted dark red
     onErrorContainer = Color(0xFFFFDAD6),
     background = DarkBackground,
-    onBackground = Purple50,
+    onBackground = DarkOnBackground,          // Clean off-white instead of purple-tinted
     surface = DarkSurface,
-    onSurface = Purple50,
+    onSurface = DarkOnSurface,                // Clean off-white instead of purple-tinted
     surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = Purple200,
-    outline = Purple400
+    onSurfaceVariant = DarkOnSurfaceVariant,  // Better contrast gray
+    outline = Color(0xFF5C5868)               // Neutral purple-gray for better visibility
 )
 
 // Rounded shapes for playful feel

@@ -307,7 +307,7 @@ private fun LogoTitle(title: String) {
         Image(
             painter = painterResource(id = R.drawable.top_left_logo),
             contentDescription = "GameVault logo",
-            modifier = Modifier.size(32.dp)
+            modifier = Modifier.size(40.dp)
         )
         Text(title)
     }
