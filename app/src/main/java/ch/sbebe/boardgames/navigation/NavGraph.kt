@@ -17,6 +17,7 @@ import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereScreen
 import ch.sbebe.boardgames.ui.wishlist.WishlistScreen
 
 sealed class Screen(val route: String) {
+    data object Main : Screen("main")
     data object Inventory : Screen("inventory")
     data object GameDetail : Screen("game/{gameId}?isWishlist={isWishlist}&isPlayedElsewhere={isPlayedElsewhere}") {
         fun createRoute(gameId: String, isWishlist: Boolean = false, isPlayedElsewhere: Boolean = false) =
@@ -38,8 +39,24 @@ fun NavGraph(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Screen.Inventory.route
+        startDestination = Screen.Main.route
     ) {
+        // Main screen with bottom navigation
+        composable(Screen.Main.route) {
+            MainScreen(
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings.route)
+                },
+                onNavigateToGameDetail = { gameId, isWishlist, isPlayedElsewhere ->
+                    navController.navigate(Screen.GameDetail.createRoute(gameId, isWishlist, isPlayedElsewhere))
+                },
+                onNavigateToCamera = {
+                    navController.navigate(Screen.Camera.route)
+                }
+            )
+        }
+
+        // Legacy Inventory route (for backward compatibility with scan flow)
         composable(Screen.Inventory.route) {
             InventoryScreen(
                 onGameClick = { gameId ->
@@ -119,8 +136,9 @@ fun NavGraph(
                     navController.popBackStack()
                 },
                 onComplete = {
-                    navController.navigate(Screen.Inventory.route) {
-                        popUpTo(Screen.Inventory.route) { inclusive = true }
+                    // Navigate back to main screen after scan completion
+                    navController.navigate(Screen.Main.route) {
+                        popUpTo(Screen.Main.route) { inclusive = true }
                     }
                 },
                 onNavigateToSettings = {
@@ -128,7 +146,7 @@ fun NavGraph(
                 },
                 onRetakePhoto = {
                     navController.navigate(Screen.Camera.route) {
-                        popUpTo(Screen.Inventory.route)
+                        popUpTo(Screen.Main.route)
                     }
                 }
             )
@@ -142,6 +160,7 @@ fun NavGraph(
             )
         }
 
+        // Legacy routes for backward compatibility
         composable(Screen.Stats.route) {
             StatsScreen(
                 onNavigateBack = {

@@ -76,24 +76,44 @@ fun StatsScreen(
             )
         }
     ) { paddingValues ->
-        if (state.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+        StatsContentInternal(
+            state = state,
+            modifier = Modifier.padding(paddingValues)
+        )
+    }
+}
+
+/**
+ * Content composable for use in bottom navigation (no Scaffold wrapper).
+ */
+@Composable
+fun StatsContent(
+    viewModel: StatsViewModel = hiltViewModel()
+) {
+    val state by viewModel.state.collectAsState()
+    StatsContentInternal(state = state)
+}
+
+@Composable
+private fun StatsContentInternal(
+    state: StatsState,
+    modifier: Modifier = Modifier
+) {
+    if (state.isLoading) {
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
                 // ==================== SECTION 1: Collection Overview ====================
                 SectionHeader(title = "Collection Overview", icon = Icons.Default.Extension)
 
@@ -713,7 +733,6 @@ fun StatsScreen(
             }
         }
     }
-}
 
 @Composable
 private fun SectionHeader(

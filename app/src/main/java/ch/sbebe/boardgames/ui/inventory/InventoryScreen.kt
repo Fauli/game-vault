@@ -68,6 +68,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -708,6 +709,581 @@ fun InventoryScreen(
                             activePlayerCountFilter = filters.playerCount
                         )
                     }
+                }
+            }
+        }
+    }
+
+    // Game suggestion dialog
+    suggestedGame?.let { game ->
+        GameSuggestionDialog(
+            game = game,
+            onDismiss = { viewModel.clearSuggestion() },
+            onTryAnother = { viewModel.suggestRandomGame() },
+            onLetsPlay = {
+                viewModel.clearSuggestion()
+                onGameClick(game.id)
+            }
+        )
+    }
+
+    // Delete confirmation dialog
+    gameToDelete?.let { game ->
+        AlertDialog(
+            onDismissRequest = { gameToDelete = null },
+            title = { Text("Delete Game") },
+            text = { Text("Are you sure you want to delete \"${game.title}\"? This action cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteGame(game.id)
+                        gameToDelete = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { gameToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+/**
+ * Content composable for use in bottom navigation (no Scaffold wrapper).
+ * MainScreen owns the sort state and passes it down.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun InventoryContent(
+    onGameClick: (String) -> Unit,
+    sortOrder: SortOrder,
+    onSortOrderChanged: (SortOrder) -> Unit,
+    triggerRandomGame: Int,
+    viewModel: InventoryViewModel = hiltViewModel()
+) {
+    val games by viewModel.games.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val filters by viewModel.filters.collectAsState()
+    val suggestedGame by viewModel.suggestedGame.collectAsState()
+    val isOffline by viewModel.isOffline.collectAsState()
+    val filterCounts by viewModel.filterCounts.collectAsState()
+    val allTags by viewModel.allTags.collectAsState()
+    val allCategories by viewModel.allCategories.collectAsState()
+    val allMechanics by viewModel.allMechanics.collectAsState()
+
+    var showPlayerCountMenu by remember { mutableStateOf(false) }
+    var showPlayingTimeMenu by remember { mutableStateOf(false) }
+    var showComplexityMenu by remember { mutableStateOf(false) }
+    var showPlayedMenu by remember { mutableStateOf(false) }
+    var showTagMenu by remember { mutableStateOf(false) }
+    var showCategoryMenu by remember { mutableStateOf(false) }
+    var showMechanicMenu by remember { mutableStateOf(false) }
+    var gameToDelete by remember { mutableStateOf<Game?>(null) }
+    val view = LocalView.current
+
+    // Apply sort order from MainScreen to ViewModel (MainScreen is source of truth)
+    LaunchedEffect(sortOrder) {
+        viewModel.onSortOrderChange(sortOrder)
+    }
+
+    // Trigger random game suggestion when triggerRandomGame changes
+    LaunchedEffect(triggerRandomGame) {
+        if (triggerRandomGame > 0 && games.isNotEmpty()) {
+            viewModel.suggestRandomGame()
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        OfflineBanner(isOffline = isOffline)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = viewModel::onSearchQueryChange,
+            placeholder = { Text("Search games...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear")
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Filter chips
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Player count filter
+            item {
+                Box {
+                    FilterChip(
+                        selected = filters.playerCount != null,
+                        onClick = { showPlayerCountMenu = true },
+                        label = {
+                            Text(
+                                if (filters.playerCount != null)
+                                    "${filters.playerCount} players"
+                                else
+                                    "Players"
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Group,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (filters.playerCount != null) {
+                            {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Clear filter",
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clickable { viewModel.clearPlayerCountFilter() }
+                                )
+                            }
+                        } else null
+                    )
+                    DropdownMenu(
+                        expanded = showPlayerCountMenu,
+                        onDismissRequest = { showPlayerCountMenu = false }
+                    ) {
+                        (1..10).forEach { count ->
+                            val gameCount = filterCounts.playerCounts[count] ?: 0
+                            DropdownMenuItem(
+                                text = { Text("$count player${if (count > 1) "s" else ""} ($gameCount)") },
+                                onClick = {
+                                    viewModel.onPlayerCountFilterChange(count)
+                                    showPlayerCountMenu = false
+                                },
+                                trailingIcon = {
+                                    if (filters.playerCount == count) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Playing time filter
+            item {
+                Box {
+                    FilterChip(
+                        selected = filters.playingTime != PlayingTimeFilter.ANY,
+                        onClick = { showPlayingTimeMenu = true },
+                        label = {
+                            Text(
+                                if (filters.playingTime != PlayingTimeFilter.ANY)
+                                    filters.playingTime.label
+                                else
+                                    "Duration"
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (filters.playingTime != PlayingTimeFilter.ANY) {
+                            {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Clear filter",
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clickable { viewModel.onPlayingTimeFilterChange(PlayingTimeFilter.ANY) }
+                                )
+                            }
+                        } else null
+                    )
+                    DropdownMenu(
+                        expanded = showPlayingTimeMenu,
+                        onDismissRequest = { showPlayingTimeMenu = false }
+                    ) {
+                        PlayingTimeFilter.entries.filter { it != PlayingTimeFilter.ANY }.forEach { filter ->
+                            val gameCount = filterCounts.playingTimeCounts[filter] ?: 0
+                            DropdownMenuItem(
+                                text = { Text("${filter.label} ($gameCount)") },
+                                onClick = {
+                                    viewModel.onPlayingTimeFilterChange(filter)
+                                    showPlayingTimeMenu = false
+                                },
+                                trailingIcon = {
+                                    if (filters.playingTime == filter) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Complexity filter
+            item {
+                Box {
+                    FilterChip(
+                        selected = filters.complexity != ComplexityFilter.ANY,
+                        onClick = { showComplexityMenu = true },
+                        label = {
+                            Text(
+                                if (filters.complexity != ComplexityFilter.ANY)
+                                    filters.complexity.label
+                                else
+                                    "Complexity"
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Scale,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (filters.complexity != ComplexityFilter.ANY) {
+                            {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Clear filter",
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clickable { viewModel.onComplexityFilterChange(ComplexityFilter.ANY) }
+                                )
+                            }
+                        } else null
+                    )
+                    DropdownMenu(
+                        expanded = showComplexityMenu,
+                        onDismissRequest = { showComplexityMenu = false }
+                    ) {
+                        ComplexityFilter.entries.filter { it != ComplexityFilter.ANY }.forEach { filter ->
+                            val gameCount = filterCounts.complexityCounts[filter] ?: 0
+                            DropdownMenuItem(
+                                text = { Text("${filter.label} ($gameCount)") },
+                                onClick = {
+                                    viewModel.onComplexityFilterChange(filter)
+                                    showComplexityMenu = false
+                                },
+                                trailingIcon = {
+                                    if (filters.complexity == filter) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Played/Unplayed filter
+            item {
+                Box {
+                    FilterChip(
+                        selected = filters.played != PlayedFilter.ALL,
+                        onClick = { showPlayedMenu = true },
+                        label = {
+                            Text(
+                                if (filters.played != PlayedFilter.ALL)
+                                    filters.played.label
+                                else
+                                    "Status"
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Visibility,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (filters.played != PlayedFilter.ALL) {
+                            {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Clear filter",
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clickable { viewModel.onPlayedFilterChange(PlayedFilter.ALL) }
+                                )
+                            }
+                        } else null
+                    )
+                    DropdownMenu(
+                        expanded = showPlayedMenu,
+                        onDismissRequest = { showPlayedMenu = false }
+                    ) {
+                        PlayedFilter.entries.filter { it != PlayedFilter.ALL }.forEach { filter ->
+                            val gameCount = when (filter) {
+                                PlayedFilter.PLAYED -> filterCounts.playedCount
+                                PlayedFilter.UNPLAYED -> filterCounts.unplayedCount
+                                else -> 0
+                            }
+                            DropdownMenuItem(
+                                text = { Text("${filter.label} ($gameCount)") },
+                                onClick = {
+                                    viewModel.onPlayedFilterChange(filter)
+                                    showPlayedMenu = false
+                                },
+                                trailingIcon = {
+                                    if (filters.played == filter) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Tag filter
+            if (allTags.isNotEmpty()) {
+                item {
+                    Box {
+                        FilterChip(
+                            selected = filters.selectedTagIds.isNotEmpty(),
+                            onClick = { showTagMenu = true },
+                            label = {
+                                Text(
+                                    when {
+                                        filters.selectedTagIds.isEmpty() -> "Tags"
+                                        filters.selectedTagIds.size == 1 -> {
+                                            allTags.find { it.id in filters.selectedTagIds }?.name ?: "Tags"
+                                        }
+                                        else -> "${filters.selectedTagIds.size} tags"
+                                    }
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Label,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.selectedTagIds.isNotEmpty()) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear filter",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.clearTagFilter() }
+                                    )
+                                }
+                            } else null
+                        )
+                        DropdownMenu(
+                            expanded = showTagMenu,
+                            onDismissRequest = { showTagMenu = false }
+                        ) {
+                            allTags.forEach { tag ->
+                                DropdownMenuItem(
+                                    text = { Text(tag.name) },
+                                    onClick = {
+                                        viewModel.onTagFilterToggle(tag.id)
+                                    },
+                                    trailingIcon = {
+                                        if (tag.id in filters.selectedTagIds) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Category filter
+                if (allCategories.isNotEmpty()) {
+                    item {
+                        Box {
+                            FilterChip(
+                                selected = filters.selectedCategories.isNotEmpty(),
+                                onClick = { showCategoryMenu = true },
+                                label = {
+                                    Text(
+                                        when {
+                                            filters.selectedCategories.isEmpty() -> "Category"
+                                            filters.selectedCategories.size == 1 -> filters.selectedCategories.first()
+                                            else -> "${filters.selectedCategories.size} categories"
+                                        }
+                                    )
+                                },
+                                trailingIcon = if (filters.selectedCategories.isNotEmpty()) {
+                                    {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Clear filter",
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { viewModel.clearCategoryFilter() }
+                                        )
+                                    }
+                                } else null
+                            )
+                            DropdownMenu(
+                                expanded = showCategoryMenu,
+                                onDismissRequest = { showCategoryMenu = false }
+                            ) {
+                                allCategories.forEach { category ->
+                                    DropdownMenuItem(
+                                        text = { Text(category) },
+                                        onClick = {
+                                            viewModel.onCategoryFilterToggle(category)
+                                        },
+                                        trailingIcon = {
+                                            if (category in filters.selectedCategories) {
+                                                Icon(
+                                                    Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Mechanic filter
+                if (allMechanics.isNotEmpty()) {
+                    item {
+                        Box {
+                            FilterChip(
+                                selected = filters.selectedMechanics.isNotEmpty(),
+                                onClick = { showMechanicMenu = true },
+                                label = {
+                                    Text(
+                                        when {
+                                            filters.selectedMechanics.isEmpty() -> "Mechanic"
+                                            filters.selectedMechanics.size == 1 -> filters.selectedMechanics.first()
+                                            else -> "${filters.selectedMechanics.size} mechanics"
+                                        }
+                                    )
+                                },
+                                trailingIcon = if (filters.selectedMechanics.isNotEmpty()) {
+                                    {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Clear filter",
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { viewModel.clearMechanicFilter() }
+                                        )
+                                    }
+                                } else null
+                            )
+                            DropdownMenu(
+                                expanded = showMechanicMenu,
+                                onDismissRequest = { showMechanicMenu = false }
+                            ) {
+                                allMechanics.forEach { mechanic ->
+                                    DropdownMenuItem(
+                                        text = { Text(mechanic) },
+                                        onClick = {
+                                            viewModel.onMechanicFilterToggle(mechanic)
+                                        },
+                                        trailingIcon = {
+                                            if (mechanic in filters.selectedMechanics) {
+                                                Icon(
+                                                    Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (games.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (searchQuery.isBlank()) {
+                    InventoryEmptyState(onScanClick = {})
+                } else {
+                    SearchEmptyState(query = searchQuery)
+                }
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    items = games,
+                    key = { "${it.id}_${it.played}" },
+                    contentType = { "game_item" }
+                ) { game ->
+                    val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
+                    SwipeableGameListItem(
+                        game = game,
+                        tags = tags,
+                        onClick = { onGameClick(game.id) },
+                        onTogglePlayed = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                            viewModel.togglePlayedStatus(game)
+                        },
+                        onDeleteRequest = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            gameToDelete = game
+                        },
+                        activePlayerCountFilter = filters.playerCount
+                    )
                 }
             }
         }

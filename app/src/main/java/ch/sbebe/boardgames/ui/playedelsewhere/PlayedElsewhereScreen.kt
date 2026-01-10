@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -152,124 +153,202 @@ fun PlayedElsewhereScreen(
             }
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            // Search bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = viewModel::onSearchQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Search played games...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear")
-                        }
-                    }
-                },
-                singleLine = true
-            )
+        PlayedElsewhereContentInternal(
+            playedElsewhereGames = playedElsewhereGames,
+            searchQuery = searchQuery,
+            onSearchQueryChange = viewModel::onSearchQueryChange,
+            onGameClick = onGameClick,
+            onMoveToInventory = viewModel::moveToInventory,
+            onMoveToWishlist = viewModel::moveToWishlist,
+            onDeleteGame = viewModel::deleteGame,
+            modifier = Modifier.padding(paddingValues)
+        )
+    }
+}
 
-            if (playedElsewhereGames.isEmpty()) {
-                // Empty state
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+/**
+ * Content composable for use in bottom navigation (no Scaffold wrapper).
+ * MainScreen owns the sort state and passes it down.
+ */
+@Composable
+fun PlayedElsewhereContent(
+    onGameClick: (String) -> Unit,
+    sortOrder: PlayedElsewhereSortOrder,
+    onSortOrderChanged: (PlayedElsewhereSortOrder) -> Unit,
+    viewModel: PlayedElsewhereViewModel = hiltViewModel()
+) {
+    val playedElsewhereGames by viewModel.playedElsewhereGames.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+
+    // Apply sort order from MainScreen to ViewModel (MainScreen is source of truth)
+    LaunchedEffect(sortOrder) {
+        viewModel.onSortOrderChange(sortOrder)
+    }
+
+    PlayedElsewhereContentInternal(
+        playedElsewhereGames = playedElsewhereGames,
+        searchQuery = searchQuery,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onGameClick = onGameClick,
+        onMoveToInventory = viewModel::moveToInventory,
+        onMoveToWishlist = viewModel::moveToWishlist,
+        onDeleteGame = viewModel::deleteGame
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayedElsewhereContentInternal(
+    playedElsewhereGames: List<Game>,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onGameClick: (String) -> Unit,
+    onMoveToInventory: (String) -> Unit,
+    onMoveToWishlist: (String) -> Unit,
+    onDeleteGame: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var gameToDelete by remember { mutableStateOf<Game?>(null) }
+
+    // Delete confirmation dialog
+    gameToDelete?.let { game ->
+        AlertDialog(
+            onDismissRequest = { gameToDelete = null },
+            title = { Text("Delete Game") },
+            text = { Text("Are you sure you want to delete \"${game.title}\"? This action cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteGame(game.id)
+                        gameToDelete = null
+                    }
                 ) {
-                    Column(
-                        modifier = Modifier.padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            Icons.Default.PlayCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(80.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = if (searchQuery.isNotEmpty()) "No games found" else "No games played elsewhere",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = if (searchQuery.isNotEmpty()) "Try a different search term" else "Log games you've played at a friend's place or cafe!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { gameToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Column(
+        modifier = modifier.fillMaxSize()
+    ) {
+        // Search bar
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            placeholder = { Text("Search played games...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { onSearchQueryChange("") }) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear")
                     }
                 }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            },
+            singleLine = true
+        )
+
+        if (playedElsewhereGames.isEmpty()) {
+            // Empty state
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    items(playedElsewhereGames, key = { it.id }) { game ->
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { dismissValue ->
-                                when (dismissValue) {
-                                    SwipeToDismissBoxValue.StartToEnd -> {
-                                        viewModel.moveToWishlist(game.id)
-                                        true
-                                    }
-                                    SwipeToDismissBoxValue.EndToStart -> {
-                                        gameToDelete = game
-                                        false // Don't dismiss, show dialog instead
-                                    }
-                                    else -> false
+                    Icon(
+                        Icons.Default.PlayCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(80.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = if (searchQuery.isNotEmpty()) "No games found" else "No games played elsewhere",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (searchQuery.isNotEmpty()) "Try a different search term" else "Log games you've played at a friend's place or cafe!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(playedElsewhereGames, key = { it.id }) { game ->
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { dismissValue ->
+                            when (dismissValue) {
+                                SwipeToDismissBoxValue.StartToEnd -> {
+                                    onMoveToWishlist(game.id)
+                                    true
                                 }
+                                SwipeToDismissBoxValue.EndToStart -> {
+                                    gameToDelete = game
+                                    false // Don't dismiss, show dialog instead
+                                }
+                                else -> false
                             }
-                        )
-
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            backgroundContent = {
-                                val alignment = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
-                                    SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
-                                    else -> Alignment.Center
-                                }
-                                val color = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.tertiary
-                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
-                                    else -> MaterialTheme.colorScheme.surface
-                                }
-                                val icon = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> Icons.Default.ShoppingCart
-                                    SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
-                                    else -> Icons.Default.ShoppingCart
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(color)
-                                        .padding(horizontal = 20.dp),
-                                    contentAlignment = alignment
-                                ) {
-                                    Icon(
-                                        icon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                            }
-                        ) {
-                            PlayedElsewhereGameItem(
-                                game = game,
-                                onClick = { onGameClick(game.id) },
-                                onMoveToInventory = { viewModel.moveToInventory(game.id) }
-                            )
                         }
+                    )
+
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        backgroundContent = {
+                            val alignment = when (dismissState.dismissDirection) {
+                                SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                                else -> Alignment.Center
+                            }
+                            val color = when (dismissState.dismissDirection) {
+                                SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.tertiary
+                                SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.surface
+                            }
+                            val icon = when (dismissState.dismissDirection) {
+                                SwipeToDismissBoxValue.StartToEnd -> Icons.Default.ShoppingCart
+                                SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
+                                else -> Icons.Default.ShoppingCart
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(color)
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = alignment
+                            ) {
+                                Icon(
+                                    icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+                        }
+                    ) {
+                        PlayedElsewhereGameItem(
+                            game = game,
+                            onClick = { onGameClick(game.id) },
+                            onMoveToInventory = { onMoveToInventory(game.id) }
+                        )
                     }
                 }
             }
