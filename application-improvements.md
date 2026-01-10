@@ -436,7 +436,8 @@ LazyColumn(
 
 Track completed items here by moving them from above.
 
-- [ ] (Move completed items here with date)
+- [x] **#4 Add Save Confirmation Feedback** - Shows "Game saved" snackbar before navigating back (2026-01-10)
+- [x] **#5 Add Search Debouncing** - 300ms debounce on inventory search for better performance (2026-01-10)
 
 ---
 

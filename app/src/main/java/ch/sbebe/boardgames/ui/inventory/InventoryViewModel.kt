@@ -9,12 +9,14 @@ import ch.sbebe.boardgames.domain.model.Tag
 import ch.sbebe.boardgames.util.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -219,9 +221,15 @@ class InventoryViewModel @Inject constructor(
     private val gameTagMappings: StateFlow<Map<String, Set<String>>> = tagRepository.getGameTagMappings()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    // Debounced search query for better performance
+    @OptIn(FlowPreview::class)
+    private val debouncedSearchQuery = _searchQuery
+        .debounce(300)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     val games: StateFlow<List<Game>> = combine(
-        combine(_searchQuery, _sortOrder) { query, sortOrder -> query to sortOrder }
+        combine(debouncedSearchQuery, _sortOrder) { query, sortOrder -> query to sortOrder }
             .flatMapLatest { (query, _) ->
                 // Fetch inventory games only (excludes wishlist and played elsewhere)
                 if (query.isBlank()) {

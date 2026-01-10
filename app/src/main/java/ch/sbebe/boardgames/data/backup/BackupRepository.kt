@@ -5,9 +5,13 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.PlaySessionDao
+import ch.sbebe.boardgames.data.local.TagDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
+import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
+import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
+import ch.sbebe.boardgames.data.local.entity.TagEntity
 import ch.sbebe.boardgames.data.settings.SettingsRepository
-import ch.sbebe.boardgames.domain.model.Game
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -23,6 +27,8 @@ import javax.inject.Singleton
 class BackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val gameDao: GameDao,
+    private val tagDao: TagDao,
+    private val playSessionDao: PlaySessionDao,
     private val json: Json,
     private val settingsRepository: SettingsRepository
 ) {
@@ -30,12 +36,15 @@ class BackupRepository @Inject constructor(
         private const val TAG = "BackupRepository"
         private const val BACKUP_FILE_NAME = "gamevault_backup.json"
         private const val BACKUP_DEBOUNCE_MS = 30_000L  // 30 seconds
+        private const val CURRENT_BACKUP_VERSION = 2
     }
 
     private val backupMutex = Mutex()
     private var lastBackupTime = 0L
+
     suspend fun exportToJson(): Result<String> = withContext(Dispatchers.IO) {
         try {
+            // Export games with all fields
             val games = gameDao.getAllGames().first()
             val backupGames = games.map { entity ->
                 GameBackup(
@@ -46,15 +55,73 @@ class BackupRepository @Inject constructor(
                     bggRating = entity.bggRating,
                     minPlayers = entity.minPlayers,
                     maxPlayers = entity.maxPlayers,
+                    bestPlayerCount = entity.bestPlayerCount,
+                    yearPublished = entity.yearPublished,
+                    playingTime = entity.playingTime,
+                    weight = entity.weight,
+                    description = entity.description,
                     myRating = entity.myRating,
                     played = entity.played,
+                    lastPlayedAt = entity.lastPlayedAt,
+                    isWishlist = entity.isWishlist,
+                    isPlayedElsewhere = entity.isPlayedElsewhere,
+                    nicePhotoUri = entity.nicePhotoUri,
                     notes = entity.notes,
+                    categoriesJson = entity.categoriesJson,
+                    mechanicsJson = entity.mechanicsJson,
+                    bggImageUrl = entity.bggImageUrl,
+                    localBggImagePath = entity.localBggImagePath,
+                    isExpansion = entity.isExpansion,
+                    parentGameId = entity.parentGameId,
+                    parentBggId = entity.parentBggId,
                     createdAt = entity.createdAt,
                     updatedAt = entity.updatedAt
                 )
             }
 
-            val backup = BackupData(games = backupGames)
+            // Export tags
+            val tags = tagDao.getAllTags().first()
+            val backupTags = tags.map { entity ->
+                TagBackup(
+                    id = entity.id,
+                    name = entity.name,
+                    color = entity.color,
+                    createdAt = entity.createdAt
+                )
+            }
+
+            // Export game-tag relationships
+            val gameTags = tagDao.getAllGameTagMappings().first()
+            val backupGameTags = gameTags.map { crossRef ->
+                GameTagBackup(
+                    gameId = crossRef.gameId,
+                    tagId = crossRef.tagId
+                )
+            }
+
+            // Export play sessions
+            val playSessions = playSessionDao.getAllPlaySessions().first()
+            val backupPlaySessions = playSessions.map { entity ->
+                PlaySessionBackup(
+                    id = entity.id,
+                    gameId = entity.gameId,
+                    playedAt = entity.playedAt,
+                    playerCount = entity.playerCount,
+                    players = entity.players,
+                    winner = entity.winner,
+                    notes = entity.notes,
+                    durationMinutes = entity.durationMinutes,
+                    createdAt = entity.createdAt
+                )
+            }
+
+            val backup = BackupData(
+                version = CURRENT_BACKUP_VERSION,
+                games = backupGames,
+                tags = backupTags,
+                gameTags = backupGameTags,
+                playSessions = backupPlaySessions
+            )
             val jsonString = json.encodeToString(backup)
             Result.success(jsonString)
         } catch (e: Exception) {
@@ -88,10 +155,11 @@ class BackupRepository @Inject constructor(
 
             val backup = json.decodeFromString<BackupData>(jsonString)
 
-            var imported = 0
-            var skipped = 0
-            var updated = 0
+            var gamesImported = 0
+            var gamesSkipped = 0
+            var gamesUpdated = 0
 
+            // Import games
             for (gameBackup in backup.games) {
                 val existingByBggId = gameBackup.bggId?.let { gameDao.getGameByBggId(it) }
                 val existingByTitle = gameDao.getGameByNormalizedTitle(gameBackup.normalizedTitle)
@@ -99,39 +167,121 @@ class BackupRepository @Inject constructor(
 
                 when {
                     existing == null -> {
-                        // New game - insert
+                        // New game - insert with all fields
                         gameDao.insertGame(gameBackup.toEntity())
-                        imported++
+                        gamesImported++
                     }
                     mergeStrategy == MergeStrategy.SKIP_EXISTING -> {
-                        skipped++
+                        gamesSkipped++
                     }
                     mergeStrategy == MergeStrategy.OVERWRITE -> {
                         gameDao.updateGame(gameBackup.toEntity().copy(id = existing.id))
-                        updated++
+                        gamesUpdated++
                     }
                     mergeStrategy == MergeStrategy.MERGE -> {
-                        // Merge: keep existing ratings/played status if backup doesn't have them
-                        val merged = existing.copy(
-                            bggId = gameBackup.bggId ?: existing.bggId,
-                            bggRating = gameBackup.bggRating ?: existing.bggRating,
-                            minPlayers = gameBackup.minPlayers ?: existing.minPlayers,
-                            maxPlayers = gameBackup.maxPlayers ?: existing.maxPlayers,
-                            myRating = gameBackup.myRating ?: existing.myRating,
-                            played = gameBackup.played || existing.played,
-                            notes = gameBackup.notes ?: existing.notes,
-                            updatedAt = System.currentTimeMillis()
-                        )
+                        // Merge: keep existing values if backup doesn't have them
+                        val merged = mergeGameEntity(existing, gameBackup)
                         gameDao.updateGame(merged)
-                        updated++
+                        gamesUpdated++
                     }
                 }
             }
 
-            Result.success(ImportResult(imported, skipped, updated))
+            // Import tags (always merge - skip existing by name)
+            var tagsImported = 0
+            for (tagBackup in backup.tags) {
+                val existingTag = tagDao.getTagByName(tagBackup.name)
+                if (existingTag == null) {
+                    tagDao.insertTag(tagBackup.toEntity())
+                    tagsImported++
+                }
+            }
+
+            // Import game-tag relationships
+            // First, build a map of old tag IDs to new tag IDs (in case tags were merged)
+            val tagIdMap = mutableMapOf<String, String>()
+            for (tagBackup in backup.tags) {
+                val existingTag = tagDao.getTagByName(tagBackup.name)
+                if (existingTag != null) {
+                    tagIdMap[tagBackup.id] = existingTag.id
+                }
+            }
+
+            var gameTagsImported = 0
+            for (gameTagBackup in backup.gameTags) {
+                // Map the tag ID (in case tag was merged with existing)
+                val actualTagId = tagIdMap[gameTagBackup.tagId] ?: gameTagBackup.tagId
+
+                // Check if the game exists
+                val gameExists = gameDao.getGameById(gameTagBackup.gameId) != null
+                val tagExists = tagDao.getTagById(actualTagId) != null
+
+                if (gameExists && tagExists) {
+                    try {
+                        tagDao.addTagToGame(GameTagCrossRef(gameTagBackup.gameId, actualTagId))
+                        gameTagsImported++
+                    } catch (e: Exception) {
+                        // Ignore duplicates
+                    }
+                }
+            }
+
+            // Import play sessions
+            var playSessionsImported = 0
+            for (playSessionBackup in backup.playSessions) {
+                // Check if the game exists
+                val gameExists = gameDao.getGameById(playSessionBackup.gameId) != null
+                if (gameExists) {
+                    val existingSession = playSessionDao.getPlaySessionById(playSessionBackup.id)
+                    if (existingSession == null) {
+                        playSessionDao.insertPlaySession(playSessionBackup.toEntity())
+                        playSessionsImported++
+                    }
+                }
+            }
+
+            Log.d(TAG, "Import complete: games=$gamesImported/$gamesSkipped/$gamesUpdated, tags=$tagsImported, gameTags=$gameTagsImported, playSessions=$playSessionsImported")
+
+            Result.success(ImportResult(
+                imported = gamesImported,
+                skipped = gamesSkipped,
+                updated = gamesUpdated,
+                tagsImported = tagsImported,
+                gameTagsImported = gameTagsImported,
+                playSessionsImported = playSessionsImported
+            ))
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun mergeGameEntity(existing: GameEntity, backup: GameBackup): GameEntity {
+        return existing.copy(
+            bggId = backup.bggId ?: existing.bggId,
+            bggRating = backup.bggRating ?: existing.bggRating,
+            minPlayers = backup.minPlayers ?: existing.minPlayers,
+            maxPlayers = backup.maxPlayers ?: existing.maxPlayers,
+            bestPlayerCount = backup.bestPlayerCount ?: existing.bestPlayerCount,
+            yearPublished = backup.yearPublished ?: existing.yearPublished,
+            playingTime = backup.playingTime ?: existing.playingTime,
+            weight = backup.weight ?: existing.weight,
+            description = backup.description ?: existing.description,
+            myRating = backup.myRating ?: existing.myRating,
+            played = backup.played || existing.played,
+            lastPlayedAt = maxOf(backup.lastPlayedAt ?: 0L, existing.lastPlayedAt ?: 0L).takeIf { it > 0 },
+            isWishlist = backup.isWishlist || existing.isWishlist,
+            isPlayedElsewhere = backup.isPlayedElsewhere || existing.isPlayedElsewhere,
+            nicePhotoUri = backup.nicePhotoUri ?: existing.nicePhotoUri,
+            notes = backup.notes ?: existing.notes,
+            categoriesJson = backup.categoriesJson ?: existing.categoriesJson,
+            mechanicsJson = backup.mechanicsJson ?: existing.mechanicsJson,
+            bggImageUrl = backup.bggImageUrl ?: existing.bggImageUrl,
+            localBggImagePath = backup.localBggImagePath ?: existing.localBggImagePath,
+            isExpansion = backup.isExpansion || existing.isExpansion,
+            parentGameId = backup.parentGameId ?: existing.parentGameId,
+            parentBggId = backup.parentBggId ?: existing.parentBggId,
+            updatedAt = System.currentTimeMillis()
+        )
     }
 
     private fun GameBackup.toEntity() = GameEntity(
@@ -142,11 +292,46 @@ class BackupRepository @Inject constructor(
         bggRating = bggRating,
         minPlayers = minPlayers,
         maxPlayers = maxPlayers,
+        bestPlayerCount = bestPlayerCount,
+        yearPublished = yearPublished,
+        playingTime = playingTime,
+        weight = weight,
+        description = description,
         myRating = myRating,
         played = played,
+        lastPlayedAt = lastPlayedAt,
+        isWishlist = isWishlist,
+        isPlayedElsewhere = isPlayedElsewhere,
+        nicePhotoUri = nicePhotoUri,
         notes = notes,
+        categoriesJson = categoriesJson,
+        mechanicsJson = mechanicsJson,
+        bggImageUrl = bggImageUrl,
+        localBggImagePath = localBggImagePath,
+        isExpansion = isExpansion,
+        parentGameId = parentGameId,
+        parentBggId = parentBggId,
         createdAt = createdAt,
         updatedAt = updatedAt
+    )
+
+    private fun TagBackup.toEntity() = TagEntity(
+        id = id,
+        name = name,
+        color = color,
+        createdAt = createdAt
+    )
+
+    private fun PlaySessionBackup.toEntity() = PlaySessionEntity(
+        id = id,
+        gameId = gameId,
+        playedAt = playedAt,
+        playerCount = playerCount,
+        players = players,
+        winner = winner,
+        notes = notes,
+        durationMinutes = durationMinutes,
+        createdAt = createdAt
     )
 
     // Auto-backup methods
@@ -185,7 +370,7 @@ class BackupRepository @Inject constructor(
                 settingsRepository.setLastBackupTimestamp(now)
 
                 val backup = json.decodeFromString<BackupData>(jsonString)
-                Log.d(TAG, "Auto-backup completed: ${backup.games.size} games")
+                Log.d(TAG, "Auto-backup completed: ${backup.games.size} games, ${backup.tags.size} tags, ${backup.playSessions.size} play sessions")
                 Result.success(backup.games.size)
             } catch (e: Exception) {
                 Log.e(TAG, "Auto-backup failed", e)
@@ -327,5 +512,8 @@ enum class MergeStrategy {
 data class ImportResult(
     val imported: Int,
     val skipped: Int,
-    val updated: Int
+    val updated: Int,
+    val tagsImported: Int = 0,
+    val gameTagsImported: Int = 0,
+    val playSessionsImported: Int = 0
 )

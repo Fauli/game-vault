@@ -4,9 +4,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class BackupData(
-    val version: Int = 1,
+    val version: Int = 2,  // Bumped version for new format
     val exportedAt: Long = System.currentTimeMillis(),
-    val games: List<GameBackup>
+    val games: List<GameBackup>,
+    val tags: List<TagBackup> = emptyList(),
+    val gameTags: List<GameTagBackup> = emptyList(),
+    val playSessions: List<PlaySessionBackup> = emptyList()
 )
 
 @Serializable
@@ -18,9 +21,52 @@ data class GameBackup(
     val bggRating: Double? = null,
     val minPlayers: Int? = null,
     val maxPlayers: Int? = null,
+    val bestPlayerCount: Int? = null,
+    val yearPublished: Int? = null,
+    val playingTime: Int? = null,
+    val weight: Double? = null,
+    val description: String? = null,
     val myRating: Int? = null,
     val played: Boolean = false,
+    val lastPlayedAt: Long? = null,
+    val isWishlist: Boolean = false,
+    val isPlayedElsewhere: Boolean = false,
+    val nicePhotoUri: String? = null,
     val notes: String? = null,
+    val categoriesJson: String? = null,
+    val mechanicsJson: String? = null,
+    val bggImageUrl: String? = null,
+    val localBggImagePath: String? = null,
+    val isExpansion: Boolean = false,
+    val parentGameId: String? = null,
+    val parentBggId: Int? = null,
     val createdAt: Long,
     val updatedAt: Long
+)
+
+@Serializable
+data class TagBackup(
+    val id: String,
+    val name: String,
+    val color: Long,
+    val createdAt: Long
+)
+
+@Serializable
+data class GameTagBackup(
+    val gameId: String,
+    val tagId: String
+)
+
+@Serializable
+data class PlaySessionBackup(
+    val id: String,
+    val gameId: String,
+    val playedAt: Long,
+    val playerCount: Int? = null,
+    val players: String? = null,
+    val winner: String? = null,
+    val notes: String? = null,
+    val durationMinutes: Int? = null,
+    val createdAt: Long
 )

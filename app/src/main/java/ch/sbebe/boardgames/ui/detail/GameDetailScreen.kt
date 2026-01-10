@@ -125,7 +125,10 @@ fun GameDetailScreen(
     }
 
     LaunchedEffect(state.isSaved, state.isDeleted) {
-        if (state.isSaved || state.isDeleted) {
+        if (state.isSaved) {
+            snackbarHostState.showSnackbar("Game saved")
+            onNavigateBack()
+        } else if (state.isDeleted) {
             onNavigateBack()
         }
     }
