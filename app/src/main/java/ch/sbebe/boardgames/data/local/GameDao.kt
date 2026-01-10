@@ -141,8 +141,11 @@ interface GameDao {
     @Query("UPDATE games SET categoriesJson = :categoriesJson, mechanicsJson = :mechanicsJson, updatedAt = :updatedAt WHERE id = :gameId")
     suspend fun updateCategoriesAndMechanics(gameId: String, categoriesJson: String?, mechanicsJson: String?, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("SELECT * FROM games WHERE bggId IS NOT NULL AND categoriesJson IS NULL AND isWishlist = 0")
+    @Query("SELECT * FROM games WHERE bggId IS NOT NULL AND isWishlist = 0 AND (categoriesJson IS NULL OR bestPlayerCount IS NULL)")
     suspend fun getGamesNeedingEnrichment(): List<GameEntity>
+
+    @Query("UPDATE games SET bestPlayerCount = :bestPlayerCount, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateBestPlayerCount(gameId: String, bestPlayerCount: Int?, updatedAt: Long = System.currentTimeMillis())
 
     // Expansion queries
     @Query("SELECT * FROM games WHERE parentGameId = :gameId ORDER BY title ASC")

@@ -110,6 +110,7 @@ class GameRepository @Inject constructor(
         bggRating: Double?,
         minPlayers: Int? = null,
         maxPlayers: Int? = null,
+        bestPlayerCount: Int? = null,
         yearPublished: Int? = null,
         playingTime: Int? = null,
         weight: Double? = null,
@@ -131,6 +132,7 @@ class GameRepository @Inject constructor(
             bggRating = bggRating,
             minPlayers = minPlayers,
             maxPlayers = maxPlayers,
+            bestPlayerCount = bestPlayerCount,
             yearPublished = yearPublished,
             playingTime = playingTime,
             weight = weight,
@@ -539,6 +541,11 @@ class GameRepository @Inject constructor(
         val categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null
         val mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null
         gameDao.updateCategoriesAndMechanics(gameId, categoriesJson, mechanicsJson)
+        triggerAutoBackupIfEnabled()
+    }
+
+    suspend fun updateBestPlayerCount(gameId: String, bestPlayerCount: Int?) {
+        gameDao.updateBestPlayerCount(gameId, bestPlayerCount)
         triggerAutoBackupIfEnabled()
     }
 

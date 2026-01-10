@@ -55,16 +55,33 @@ class BggEnrichmentWorker @AssistedInject constructor(
             try {
                 val result = bggRepository.getGameDetails(bggId)
                 result.onSuccess { details ->
+                    var enriched = false
+
+                    // Update categories and mechanics if available
                     if (details.categories.isNotEmpty() || details.mechanics.isNotEmpty()) {
                         gameRepository.updateCategoriesAndMechanics(
                             gameId = game.id,
                             categories = details.categories,
                             mechanics = details.mechanics
                         )
-                        successCount++
+                        enriched = true
                         Log.d(TAG, "Enriched '${game.title}' with ${details.categories.size} categories, ${details.mechanics.size} mechanics")
+                    }
+
+                    // Update bestPlayerCount if available and game doesn't have it
+                    if (details.bestPlayerCount != null && game.bestPlayerCount == null) {
+                        gameRepository.updateBestPlayerCount(
+                            gameId = game.id,
+                            bestPlayerCount = details.bestPlayerCount
+                        )
+                        enriched = true
+                        Log.d(TAG, "Enriched '${game.title}' with bestPlayerCount: ${details.bestPlayerCount}")
+                    }
+
+                    if (enriched) {
+                        successCount++
                     } else {
-                        Log.d(TAG, "No categories/mechanics found for '${game.title}'")
+                        Log.d(TAG, "No new data to enrich for '${game.title}'")
                     }
                 }.onFailure { error ->
                     Log.w(TAG, "Failed to fetch details for '${game.title}': ${error.message}")
