@@ -58,6 +58,7 @@ data class GameDetailState(
     val categories: List<String> = emptyList(),
     val mechanics: List<String> = emptyList(),
     val bggImageUrl: String? = null,
+    val localBggImagePath: String? = null,
     val isFetchingImage: Boolean = false,
     val isSaved: Boolean = false,
     val isDeleted: Boolean = false,
@@ -287,6 +288,7 @@ class GameDetailViewModel @Inject constructor(
                             categories = game.categories,
                             mechanics = game.mechanics,
                             bggImageUrl = game.bggImageUrl,
+                            localBggImagePath = game.localBggImagePath,
                             isExpansion = game.isExpansion,
                             parentBggId = game.parentBggId,
                             parentGameId = game.parentGameId
@@ -480,16 +482,32 @@ class GameDetailViewModel @Inject constructor(
             result.onSuccess { details ->
                 val imageUrl = details.imageUrl
                 if (imageUrl != null) {
-                    // Save to database if not a new game
+                    // Save to database and download locally if not a new game
                     if (gameId != null && gameId != "new") {
                         repository.updateBggImageUrl(gameId, imageUrl)
-                        existingGame = existingGame?.copy(bggImageUrl = imageUrl)
-                    }
-                    _state.update {
-                        it.copy(
+                        // Download the image locally
+                        val localPath = withContext(Dispatchers.IO) {
+                            repository.downloadBggImage(gameId, imageUrl)
+                        }
+                        existingGame = existingGame?.copy(
                             bggImageUrl = imageUrl,
-                            isFetchingImage = false
+                            localBggImagePath = localPath
                         )
+                        _state.update {
+                            it.copy(
+                                bggImageUrl = imageUrl,
+                                localBggImagePath = localPath,
+                                isFetchingImage = false
+                            )
+                        }
+                    } else {
+                        // New game - just store URL, download will happen on save
+                        _state.update {
+                            it.copy(
+                                bggImageUrl = imageUrl,
+                                isFetchingImage = false
+                            )
+                        }
                     }
                 } else {
                     _state.update {
@@ -570,6 +588,7 @@ class GameDetailViewModel @Inject constructor(
                         categories = currentState.categories,
                         mechanics = currentState.mechanics,
                         bggImageUrl = currentState.bggImageUrl,
+                        localBggImagePath = currentState.localBggImagePath,
                         isWishlist = currentState.isWishlistMode,
                         isExpansion = currentState.isExpansion,
                         parentBggId = currentState.parentBggId
@@ -578,6 +597,13 @@ class GameDetailViewModel @Inject constructor(
                     // Auto-link expansions
                     repository.autoLinkExpansion(updatedGame)
                     repository.linkOrphanExpansions(updatedGame)
+
+                    // Download BGG image if we have URL but no local path
+                    if (currentState.bggImageUrl != null && currentState.localBggImagePath == null) {
+                        withContext(Dispatchers.IO) {
+                            repository.downloadBggImage(savedGameId, currentState.bggImageUrl)
+                        }
+                    }
                 } else {
                     savedGameId = gameId!!
                     existingGame?.let { game ->
@@ -601,6 +627,7 @@ class GameDetailViewModel @Inject constructor(
                             categories = currentState.categories,
                             mechanics = currentState.mechanics,
                             bggImageUrl = currentState.bggImageUrl,
+                            localBggImagePath = currentState.localBggImagePath,
                             isExpansion = currentState.isExpansion,
                             parentBggId = currentState.parentBggId
                         )

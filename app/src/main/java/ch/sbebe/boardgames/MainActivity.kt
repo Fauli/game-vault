@@ -29,9 +29,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Cleanup orphaned photos on app start (runs in background)
+        // Cleanup orphaned photos and download missing BGG images on app start (runs in background)
         lifecycleScope.launch(Dispatchers.IO) {
             gameRepository.cleanupOrphanedPhotos()
+            gameRepository.downloadMissingBggImages()
         }
 
         setContent {

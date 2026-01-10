@@ -121,6 +121,12 @@ interface GameDao {
     @Query("UPDATE games SET bggImageUrl = :imageUrl, updatedAt = :updatedAt WHERE id = :gameId")
     suspend fun updateBggImageUrl(gameId: String, imageUrl: String?, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE games SET localBggImagePath = :localPath, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateLocalBggImagePath(gameId: String, localPath: String?, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM games WHERE bggImageUrl IS NOT NULL AND localBggImagePath IS NULL")
+    suspend fun getGamesWithMissingLocalBggImage(): List<GameEntity>
+
     // Categories and mechanics queries
     @Query("UPDATE games SET categoriesJson = :categoriesJson, mechanicsJson = :mechanicsJson, updatedAt = :updatedAt WHERE id = :gameId")
     suspend fun updateCategoriesAndMechanics(gameId: String, categoriesJson: String?, mechanicsJson: String?, updatedAt: Long = System.currentTimeMillis())

@@ -25,7 +25,7 @@ import ch.sbebe.boardgames.data.local.entity.TagEntity
         TagEntity::class,
         GameTagCrossRef::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

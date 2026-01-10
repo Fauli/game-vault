@@ -160,10 +160,14 @@ class GameRepository @Inject constructor(
     }
 
     suspend fun deleteGame(id: String) {
-        // Get the game first to access the photo URI
+        // Get the game first to access the photo URIs
         val game = gameDao.getGameById(id)
         game?.nicePhotoUri?.let { photoUri ->
             deletePhotoFile(photoUri)
+        }
+        // Also delete local BGG image if exists
+        game?.localBggImagePath?.let { localPath ->
+            deletePhotoFile(localPath)
         }
         gameDao.deleteGameById(id)
         triggerAutoBackupIfEnabled()
@@ -226,6 +230,7 @@ class GameRepository @Inject constructor(
                 catch (e: Exception) { emptyList() }
             } ?: emptyList(),
             bggImageUrl = bggImageUrl,
+            localBggImagePath = localBggImagePath,
             isExpansion = isExpansion,
             parentGameId = parentGameId,
             parentBggId = parentBggId,
@@ -257,6 +262,7 @@ class GameRepository @Inject constructor(
             categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
             mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null,
             bggImageUrl = bggImageUrl,
+            localBggImagePath = localBggImagePath,
             isExpansion = isExpansion,
             parentGameId = parentGameId,
             parentBggId = parentBggId,
@@ -330,6 +336,71 @@ class GameRepository @Inject constructor(
     suspend fun updateBggImageUrl(gameId: String, imageUrl: String?) {
         gameDao.updateBggImageUrl(gameId, imageUrl)
         triggerAutoBackupIfEnabled()
+    }
+
+    suspend fun updateLocalBggImagePath(gameId: String, localPath: String?) {
+        gameDao.updateLocalBggImagePath(gameId, localPath)
+        triggerAutoBackupIfEnabled()
+    }
+
+    /**
+     * Downloads a BGG image and saves it locally.
+     * Returns the local file URI string or null if download failed.
+     */
+    suspend fun downloadBggImage(gameId: String, imageUrl: String): String? {
+        return try {
+            val photosDir = File(context.filesDir, "game_photos")
+            if (!photosDir.exists()) {
+                photosDir.mkdirs()
+            }
+
+            val fileName = "bgg_${gameId}.jpg"
+            val destFile = File(photosDir, fileName)
+
+            // Download the image
+            val url = java.net.URL(imageUrl)
+            url.openStream().use { input ->
+                destFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+
+            val localUri = Uri.fromFile(destFile).toString()
+            // Update the database
+            gameDao.updateLocalBggImagePath(gameId, localUri)
+            triggerAutoBackupIfEnabled()
+
+            Log.d(TAG, "Downloaded BGG image for game $gameId to $localUri")
+            localUri
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to download BGG image for game $gameId", e)
+            null
+        }
+    }
+
+    /**
+     * Downloads BGG images for all games that have a bggImageUrl but no localBggImagePath.
+     * Call this on app startup to migrate existing games.
+     */
+    suspend fun downloadMissingBggImages(): Int {
+        var downloadedCount = 0
+        try {
+            val gamesNeedingDownload = gameDao.getGamesWithMissingLocalBggImage()
+            for (entity in gamesNeedingDownload) {
+                entity.bggImageUrl?.let { imageUrl ->
+                    val result = downloadBggImage(entity.id, imageUrl)
+                    if (result != null) {
+                        downloadedCount++
+                    }
+                }
+            }
+            if (downloadedCount > 0) {
+                Log.i(TAG, "Downloaded $downloadedCount BGG image(s)")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error downloading missing BGG images", e)
+        }
+        return downloadedCount
     }
 
     // Categories and mechanics methods

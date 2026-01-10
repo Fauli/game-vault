@@ -11,6 +11,7 @@ import ch.sbebe.boardgames.data.local.MIGRATION_11_12
 import ch.sbebe.boardgames.data.local.MIGRATION_12_13
 import ch.sbebe.boardgames.data.local.MIGRATION_13_14
 import ch.sbebe.boardgames.data.local.MIGRATION_14_15
+import ch.sbebe.boardgames.data.local.MIGRATION_15_16
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.ScanDao
 import ch.sbebe.boardgames.data.local.TagDao
@@ -40,7 +41,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "boardgames.db"
         )
-            .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+            .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
             .fallbackToDestructiveMigration()
             .addCallback(SeedDatabaseCallback())
             .build()

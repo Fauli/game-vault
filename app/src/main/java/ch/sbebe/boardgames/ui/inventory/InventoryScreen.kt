@@ -858,9 +858,9 @@ private fun GameListItem(
                             contentScale = ContentScale.Crop
                         )
                     }
-                    game.bggImageUrl != null -> {
+                    game.localBggImagePath != null || game.bggImageUrl != null -> {
                         AsyncImage(
-                            model = game.bggImageUrl,
+                            model = game.localBggImagePath ?: game.bggImageUrl,
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop

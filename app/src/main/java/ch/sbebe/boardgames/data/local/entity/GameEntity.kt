@@ -35,6 +35,7 @@ data class GameEntity(
     val categoriesJson: String? = null,
     val mechanicsJson: String? = null,
     val bggImageUrl: String? = null,
+    val localBggImagePath: String? = null,
     val isExpansion: Boolean = false,
     val parentGameId: String? = null,
     val parentBggId: Int? = null,

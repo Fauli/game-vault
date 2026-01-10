@@ -507,8 +507,9 @@ fun GameDetailScreen(
                                     Text("Gallery")
                                 }
                             }
-                        } else if (state.bggImageUrl != null) {
-                            // Show BGG image
+                        } else if (state.localBggImagePath != null || state.bggImageUrl != null) {
+                            // Show BGG image (prefer local, fallback to URL)
+                            val bggImageSource = state.localBggImagePath ?: state.bggImageUrl
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -516,7 +517,7 @@ fun GameDetailScreen(
                                     .clip(RoundedCornerShape(8.dp))
                             ) {
                                 AsyncImage(
-                                    model = state.bggImageUrl,
+                                    model = bggImageSource,
                                     contentDescription = "Game box art from BGG",
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop

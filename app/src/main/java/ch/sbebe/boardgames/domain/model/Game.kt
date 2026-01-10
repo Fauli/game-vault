@@ -24,6 +24,7 @@ data class Game(
     val categories: List<String> = emptyList(),
     val mechanics: List<String> = emptyList(),
     val bggImageUrl: String? = null,
+    val localBggImagePath: String? = null,
     val isExpansion: Boolean = false,
     val parentGameId: String? = null,
     val parentBggId: Int? = null,
