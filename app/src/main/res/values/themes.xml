@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.GameVault" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Splash screen theme -->
+    <style name="Theme.GameVault" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/purple_500</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/top_left_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.GameVault.Main</item>
+    </style>
+
+    <!-- Main app theme (post-splash) -->
+    <style name="Theme.GameVault.Main" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>
