@@ -491,6 +491,7 @@ class GameDetailViewModel @Inject constructor(
                         description = currentState.description,
                         categories = currentState.categories,
                         mechanics = currentState.mechanics,
+                        bggImageUrl = currentState.bggImageUrl,
                         isWishlist = currentState.isWishlistMode,
                         isExpansion = currentState.isExpansion,
                         parentBggId = currentState.parentBggId
@@ -521,6 +522,7 @@ class GameDetailViewModel @Inject constructor(
                             description = currentState.description,
                             categories = currentState.categories,
                             mechanics = currentState.mechanics,
+                            bggImageUrl = currentState.bggImageUrl,
                             isExpansion = currentState.isExpansion,
                             parentBggId = currentState.parentBggId
                         )
