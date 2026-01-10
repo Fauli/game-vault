@@ -126,7 +126,7 @@ fun MainScreen(
                     )
                 }
                 BottomNavItem.Stats -> {
-                    TopAppBar(title = { Text("Collection Stats") })
+                    TopAppBar(title = { LogoTitle("Collection Stats") })
                 }
             }
         },
@@ -249,19 +249,7 @@ private fun InventoryTopAppBar(
     onSettings: () -> Unit
 ) {
     TopAppBar(
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.top_left_logo),
-                    contentDescription = "GameVault logo",
-                    modifier = Modifier.size(32.dp)
-                )
-                Text("Game Vault")
-            }
-        },
+        title = { LogoTitle("Game Vault") },
         actions = {
             SortDropdown(
                 currentSort = sortOrder,
@@ -294,7 +282,7 @@ private fun <T> SortableTopAppBar(
     onSortOrderChange: (T) -> Unit
 ) where T : Enum<T>, T : LabeledSortOrder {
     TopAppBar(
-        title = { Text(title) },
+        title = { LogoTitle(title) },
         actions = {
             SortDropdown(
                 currentSort = sortOrder,
@@ -305,6 +293,24 @@ private fun <T> SortableTopAppBar(
             )
         }
     )
+}
+
+/**
+ * Reusable title with logo for all top app bars.
+ */
+@Composable
+private fun LogoTitle(title: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.top_left_logo),
+            contentDescription = "GameVault logo",
+            modifier = Modifier.size(32.dp)
+        )
+        Text(title)
+    }
 }
 
 /**
