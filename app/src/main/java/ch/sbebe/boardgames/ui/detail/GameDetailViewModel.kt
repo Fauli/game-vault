@@ -37,6 +37,12 @@ data class BggExpansionInfo(
     val ownedGameId: String? = null
 )
 
+data class BggSearchResultWithOwnership(
+    val match: BggMatch,
+    val existsInLibrary: Boolean,
+    val existingGameId: String? = null
+)
+
 data class GameDetailState(
     val isLoading: Boolean = true,
     val isNewGame: Boolean = false,
@@ -71,7 +77,7 @@ data class GameDetailState(
     val error: String? = null,
     // BGG Search state
     val isSearchingBgg: Boolean = false,
-    val bggSearchResults: List<BggMatch> = emptyList(),
+    val bggSearchResults: List<BggSearchResultWithOwnership> = emptyList(),
     val showBggSearchDialog: Boolean = false,
     // Play session state
     val playSessions: List<PlaySession> = emptyList(),
@@ -419,10 +425,19 @@ class GameDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val result = bggRepository.searchAndMatch(query)
             result.onSuccess { matches ->
+                // Check ownership for each result
+                val resultsWithOwnership = matches.take(10).map { match ->
+                    val existingGame = repository.findByBggId(match.searchResult.id)
+                    BggSearchResultWithOwnership(
+                        match = match,
+                        existsInLibrary = existingGame != null,
+                        existingGameId = existingGame?.id
+                    )
+                }
                 _state.update {
                     it.copy(
                         isSearchingBgg = false,
-                        bggSearchResults = matches.take(10) // Limit to top 10 results
+                        bggSearchResults = resultsWithOwnership
                     )
                 }
             }.onFailure { error ->

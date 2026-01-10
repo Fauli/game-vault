@@ -28,16 +28,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -45,25 +45,24 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.ui.inventory.InventoryContent
+import ch.sbebe.boardgames.ui.inventory.InventoryViewModel
 import ch.sbebe.boardgames.ui.inventory.SortOrder
 import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereContent
 import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereSortOrder
+import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereViewModel
 import ch.sbebe.boardgames.ui.stats.StatsContent
 import ch.sbebe.boardgames.ui.wishlist.WishlistContent
 import ch.sbebe.boardgames.ui.wishlist.WishlistSortOrder
+import ch.sbebe.boardgames.ui.wishlist.WishlistViewModel
 
 /**
- * Main screen with bottom navigation bar containing 4 tabs:
- * - Collection (Inventory)
- * - Wishlist
- * - Played (Played Elsewhere)
- * - Stats
+ * Main screen with bottom navigation bar containing 4 tabs.
  *
- * This screen manages:
- * - Tab navigation with state preservation
- * - Dynamic TopAppBar content per tab
- * - Tab-specific FABs
- * - Sort state for each list tab
+ * Architecture:
+ * - ViewModels own all screen state (sort order, filters, etc.)
+ * - MainScreen reads from ViewModels to display TopAppBar
+ * - No state syncing needed - unidirectional data flow
+ * - Each tab's content is a thin wrapper around its ViewModel
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,83 +74,75 @@ fun MainScreen(
     val tabNavController = rememberNavController()
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val currentTab = BottomNavItem.fromRoute(currentRoute) ?: BottomNavItem.Inventory
 
-    // Sort menu visibility states
-    var showInventorySortMenu by rememberSaveable { mutableStateOf(false) }
-    var showWishlistSortMenu by rememberSaveable { mutableStateOf(false) }
-    var showPlayedSortMenu by rememberSaveable { mutableStateOf(false) }
+    // Get ViewModels - they own the state, we just read from them for TopAppBar
+    // These are scoped to the NavBackStackEntry, so they persist across recompositions
+    val inventoryViewModel: InventoryViewModel = hiltViewModel()
+    val wishlistViewModel: WishlistViewModel = hiltViewModel()
+    val playedElsewhereViewModel: PlayedElsewhereViewModel = hiltViewModel()
 
-    // Sort order state - owned by MainScreen, passed to content composables
-    var inventorySortOrder by rememberSaveable { mutableStateOf(SortOrder.ALPHABETICAL) }
-    var wishlistSortOrder by rememberSaveable { mutableStateOf(WishlistSortOrder.ALPHABETICAL) }
-    var playedSortOrder by rememberSaveable { mutableStateOf(PlayedElsewhereSortOrder.ALPHABETICAL) }
+    // Read state from ViewModels for TopAppBar display
+    val inventorySortOrder by inventoryViewModel.sortOrder.collectAsState()
+    val wishlistSortOrder by wishlistViewModel.sortOrder.collectAsState()
+    val playedElsewhereSortOrder by playedElsewhereViewModel.sortOrder.collectAsState()
 
-    // Random game suggestion trigger - incrementing this triggers a new random suggestion
-    var triggerRandomGame by rememberSaveable { mutableIntStateOf(0) }
+    // Local UI state for dropdown menus (transient, doesn't need to survive config changes)
+    var showSortMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
-            // Determine which TopAppBar to show based on current tab
-            // Default to Inventory TopAppBar if route is null (during initial composition)
-            when (currentRoute) {
-                BottomNavItem.Inventory.route -> {
+            when (currentTab) {
+                BottomNavItem.Inventory -> {
                     InventoryTopAppBar(
-                        showSortMenu = showInventorySortMenu,
-                        onShowSortMenuChange = { showInventorySortMenu = it },
                         sortOrder = inventorySortOrder,
-                        onSortOrderChange = { inventorySortOrder = it },
-                        onRandomGame = { triggerRandomGame++ },
+                        showSortMenu = showSortMenu,
+                        onShowSortMenuChange = { showSortMenu = it },
+                        onSortOrderChange = { inventoryViewModel.onSortOrderChange(it) },
+                        onRandomGame = { inventoryViewModel.suggestRandomGame() },
                         onSettings = onNavigateToSettings
                     )
                 }
-                BottomNavItem.Wishlist.route -> {
-                    WishlistTopAppBar(
-                        showSortMenu = showWishlistSortMenu,
-                        onShowSortMenuChange = { showWishlistSortMenu = it },
+                BottomNavItem.Wishlist -> {
+                    SortableTopAppBar(
+                        title = "Wishlist",
                         sortOrder = wishlistSortOrder,
-                        onSortOrderChange = { wishlistSortOrder = it }
+                        sortOptions = WishlistSortOrder.entries,
+                        showSortMenu = showSortMenu,
+                        onShowSortMenuChange = { showSortMenu = it },
+                        onSortOrderChange = { wishlistViewModel.onSortOrderChange(it) }
                     )
                 }
-                BottomNavItem.PlayedElsewhere.route -> {
-                    PlayedElsewhereTopAppBar(
-                        showSortMenu = showPlayedSortMenu,
-                        onShowSortMenuChange = { showPlayedSortMenu = it },
-                        sortOrder = playedSortOrder,
-                        onSortOrderChange = { playedSortOrder = it }
+                BottomNavItem.PlayedElsewhere -> {
+                    SortableTopAppBar(
+                        title = "Played Elsewhere",
+                        sortOrder = playedElsewhereSortOrder,
+                        sortOptions = PlayedElsewhereSortOrder.entries,
+                        showSortMenu = showSortMenu,
+                        onShowSortMenuChange = { showSortMenu = it },
+                        onSortOrderChange = { playedElsewhereViewModel.onSortOrderChange(it) }
                     )
                 }
-                BottomNavItem.Stats.route -> {
+                BottomNavItem.Stats -> {
                     TopAppBar(title = { Text("Collection Stats") })
-                }
-                else -> {
-                    // Default/loading state - show inventory bar
-                    InventoryTopAppBar(
-                        showSortMenu = showInventorySortMenu,
-                        onShowSortMenuChange = { showInventorySortMenu = it },
-                        sortOrder = inventorySortOrder,
-                        onSortOrderChange = { inventorySortOrder = it },
-                        onRandomGame = { triggerRandomGame++ },
-                        onSettings = onNavigateToSettings
-                    )
                 }
             }
         },
         bottomBar = {
             NavigationBar {
-                BottomNavItem.items.forEach { item ->
-                    val isSelected = currentRoute == item.route
+                BottomNavItem.entries.forEach { item ->
+                    val isSelected = currentTab == item
                     NavigationBarItem(
                         selected = isSelected,
                         onClick = {
                             if (!isSelected) {
+                                // Close any open dropdown when switching tabs
+                                showSortMenu = false
                                 tabNavController.navigate(item.route) {
-                                    // Pop up to the start destination to avoid building up a large stack
                                     popUpTo(tabNavController.graph.findStartDestination().id) {
                                         saveState = true
                                     }
-                                    // Avoid multiple copies of the same destination
                                     launchSingleTop = true
-                                    // Restore state when navigating back to a previously selected tab
                                     restoreState = true
                                 }
                             }
@@ -168,8 +159,8 @@ fun MainScreen(
             }
         },
         floatingActionButton = {
-            when (currentRoute) {
-                BottomNavItem.Inventory.route -> {
+            when (currentTab) {
+                BottomNavItem.Inventory -> {
                     Column(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -186,21 +177,23 @@ fun MainScreen(
                         )
                     }
                 }
-                BottomNavItem.Wishlist.route -> {
+                BottomNavItem.Wishlist -> {
                     FloatingActionButton(
                         onClick = { onNavigateToGameDetail("new", true, false) }
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Add to wishlist")
                     }
                 }
-                BottomNavItem.PlayedElsewhere.route -> {
+                BottomNavItem.PlayedElsewhere -> {
                     FloatingActionButton(
                         onClick = { onNavigateToGameDetail("new", false, true) }
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Add played game")
                     }
                 }
-                // No FAB for Stats or other routes
+                BottomNavItem.Stats -> {
+                    // No FAB for Stats
+                }
             }
         }
     ) { innerPadding ->
@@ -214,23 +207,19 @@ fun MainScreen(
             composable(BottomNavItem.Inventory.route) {
                 InventoryContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, false, false) },
-                    sortOrder = inventorySortOrder,
-                    onSortOrderChanged = { inventorySortOrder = it },
-                    triggerRandomGame = triggerRandomGame
+                    viewModel = inventoryViewModel
                 )
             }
             composable(BottomNavItem.Wishlist.route) {
                 WishlistContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, true, false) },
-                    sortOrder = wishlistSortOrder,
-                    onSortOrderChanged = { wishlistSortOrder = it }
+                    viewModel = wishlistViewModel
                 )
             }
             composable(BottomNavItem.PlayedElsewhere.route) {
                 PlayedElsewhereContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, false, true) },
-                    sortOrder = playedSortOrder,
-                    onSortOrderChanged = { playedSortOrder = it }
+                    viewModel = playedElsewhereViewModel
                 )
             }
             composable(BottomNavItem.Stats.route) {
@@ -240,12 +229,15 @@ fun MainScreen(
     }
 }
 
+/**
+ * TopAppBar for the Inventory tab with logo, sort, random game, and settings.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InventoryTopAppBar(
+    sortOrder: SortOrder,
     showSortMenu: Boolean,
     onShowSortMenuChange: (Boolean) -> Unit,
-    sortOrder: SortOrder,
     onSortOrderChange: (SortOrder) -> Unit,
     onRandomGame: () -> Unit,
     onSettings: () -> Unit
@@ -265,40 +257,16 @@ private fun InventoryTopAppBar(
             }
         },
         actions = {
-            // Sort dropdown
-            Box {
-                IconButton(onClick = { onShowSortMenuChange(true) }) {
-                    Icon(Icons.Default.FilterList, contentDescription = "Sort")
-                }
-                DropdownMenu(
-                    expanded = showSortMenu,
-                    onDismissRequest = { onShowSortMenuChange(false) }
-                ) {
-                    SortOrder.entries.forEach { order ->
-                        DropdownMenuItem(
-                            text = { Text(order.label) },
-                            onClick = {
-                                onSortOrderChange(order)
-                                onShowSortMenuChange(false)
-                            },
-                            trailingIcon = {
-                                if (sortOrder == order) {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-            // Random game button
+            SortDropdown(
+                currentSort = sortOrder,
+                sortOptions = SortOrder.entries,
+                expanded = showSortMenu,
+                onExpandedChange = onShowSortMenuChange,
+                onSortSelected = onSortOrderChange
+            )
             IconButton(onClick = onRandomGame) {
                 Icon(Icons.Default.Casino, contentDescription = "Suggest a game")
             }
-            // Settings button
             IconButton(onClick = onSettings) {
                 Icon(Icons.Default.Settings, contentDescription = "Settings")
             }
@@ -306,88 +274,77 @@ private fun InventoryTopAppBar(
     )
 }
 
+/**
+ * Generic TopAppBar with sort dropdown for list screens.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WishlistTopAppBar(
+private fun <T> SortableTopAppBar(
+    title: String,
+    sortOrder: T,
+    sortOptions: List<T>,
     showSortMenu: Boolean,
     onShowSortMenuChange: (Boolean) -> Unit,
-    sortOrder: WishlistSortOrder,
-    onSortOrderChange: (WishlistSortOrder) -> Unit
-) {
+    onSortOrderChange: (T) -> Unit
+) where T : Enum<T>, T : LabeledSortOrder {
     TopAppBar(
-        title = { Text("Wishlist") },
+        title = { Text(title) },
         actions = {
-            Box {
-                IconButton(onClick = { onShowSortMenuChange(true) }) {
-                    Icon(Icons.Default.FilterList, contentDescription = "Sort")
-                }
-                DropdownMenu(
-                    expanded = showSortMenu,
-                    onDismissRequest = { onShowSortMenuChange(false) }
-                ) {
-                    WishlistSortOrder.entries.forEach { order ->
-                        DropdownMenuItem(
-                            text = { Text(order.label) },
-                            onClick = {
-                                onSortOrderChange(order)
-                                onShowSortMenuChange(false)
-                            },
-                            trailingIcon = {
-                                if (sortOrder == order) {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        )
-                    }
-                }
-            }
+            SortDropdown(
+                currentSort = sortOrder,
+                sortOptions = sortOptions,
+                expanded = showSortMenu,
+                onExpandedChange = onShowSortMenuChange,
+                onSortSelected = onSortOrderChange
+            )
         }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Reusable sort dropdown component.
+ */
 @Composable
-private fun PlayedElsewhereTopAppBar(
-    showSortMenu: Boolean,
-    onShowSortMenuChange: (Boolean) -> Unit,
-    sortOrder: PlayedElsewhereSortOrder,
-    onSortOrderChange: (PlayedElsewhereSortOrder) -> Unit
-) {
-    TopAppBar(
-        title = { Text("Played Elsewhere") },
-        actions = {
-            Box {
-                IconButton(onClick = { onShowSortMenuChange(true) }) {
-                    Icon(Icons.Default.FilterList, contentDescription = "Sort")
-                }
-                DropdownMenu(
-                    expanded = showSortMenu,
-                    onDismissRequest = { onShowSortMenuChange(false) }
-                ) {
-                    PlayedElsewhereSortOrder.entries.forEach { order ->
-                        DropdownMenuItem(
-                            text = { Text(order.label) },
-                            onClick = {
-                                onSortOrderChange(order)
-                                onShowSortMenuChange(false)
-                            },
-                            trailingIcon = {
-                                if (sortOrder == order) {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        )
+private fun <T> SortDropdown(
+    currentSort: T,
+    sortOptions: List<T>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSortSelected: (T) -> Unit
+) where T : Enum<T>, T : LabeledSortOrder {
+    Box {
+        IconButton(onClick = { onExpandedChange(true) }) {
+            Icon(Icons.Default.FilterList, contentDescription = "Sort")
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) }
+        ) {
+            sortOptions.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        onSortSelected(option)
+                        onExpandedChange(false)
+                    },
+                    trailingIcon = {
+                        if (currentSort == option) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
-                }
+                )
             }
         }
-    )
+    }
+}
+
+/**
+ * Interface for sort order enums that have a display label.
+ */
+interface LabeledSortOrder {
+    val label: String
 }

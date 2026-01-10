@@ -21,9 +21,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ch.sbebe.boardgames.navigation.LabeledSortOrder
 import javax.inject.Inject
 
-enum class SortOrder(val label: String) {
+enum class SortOrder(override val label: String) : LabeledSortOrder {
     ALPHABETICAL("A-Z"),
     RECENT("Recently Added"),
     RECENTLY_PLAYED("Recently Played"),

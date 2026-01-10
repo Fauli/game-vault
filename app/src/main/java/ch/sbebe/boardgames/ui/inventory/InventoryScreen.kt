@@ -754,15 +754,12 @@ fun InventoryScreen(
 
 /**
  * Content composable for use in bottom navigation (no Scaffold wrapper).
- * MainScreen owns the sort state and passes it down.
+ * ViewModel owns all state - no syncing needed.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun InventoryContent(
     onGameClick: (String) -> Unit,
-    sortOrder: SortOrder,
-    onSortOrderChanged: (SortOrder) -> Unit,
-    triggerRandomGame: Int,
     viewModel: InventoryViewModel = hiltViewModel()
 ) {
     val games by viewModel.games.collectAsState()
@@ -784,18 +781,6 @@ fun InventoryContent(
     var showMechanicMenu by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
-
-    // Apply sort order from MainScreen to ViewModel (MainScreen is source of truth)
-    LaunchedEffect(sortOrder) {
-        viewModel.onSortOrderChange(sortOrder)
-    }
-
-    // Trigger random game suggestion when triggerRandomGame changes
-    LaunchedEffect(triggerRandomGame) {
-        if (triggerRandomGame > 0 && games.isNotEmpty()) {
-            viewModel.suggestRandomGame()
-        }
-    }
 
     Column(
         modifier = Modifier.fillMaxSize()

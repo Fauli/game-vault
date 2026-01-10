@@ -168,22 +168,15 @@ fun PlayedElsewhereScreen(
 
 /**
  * Content composable for use in bottom navigation (no Scaffold wrapper).
- * MainScreen owns the sort state and passes it down.
+ * ViewModel owns all state - no syncing needed.
  */
 @Composable
 fun PlayedElsewhereContent(
     onGameClick: (String) -> Unit,
-    sortOrder: PlayedElsewhereSortOrder,
-    onSortOrderChanged: (PlayedElsewhereSortOrder) -> Unit,
     viewModel: PlayedElsewhereViewModel = hiltViewModel()
 ) {
     val playedElsewhereGames by viewModel.playedElsewhereGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-
-    // Apply sort order from MainScreen to ViewModel (MainScreen is source of truth)
-    LaunchedEffect(sortOrder) {
-        viewModel.onSortOrderChange(sortOrder)
-    }
 
     PlayedElsewhereContentInternal(
         playedElsewhereGames = playedElsewhereGames,

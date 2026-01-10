@@ -11,44 +11,50 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.ui.graphics.vector.ImageVector
 
-sealed class BottomNavItem(
+/**
+ * Enum defining the bottom navigation tabs.
+ *
+ * Using enum instead of sealed class avoids initialization order issues
+ * that can occur with `data object` members in sealed classes.
+ */
+enum class BottomNavItem(
     val route: String,
     val label: String,
     val icon: ImageVector,
     val selectedIcon: ImageVector
 ) {
-    data object Inventory : BottomNavItem(
+    Inventory(
         route = "tab/inventory",
         label = "Collection",
         icon = Icons.Outlined.Home,
         selectedIcon = Icons.Filled.Home
-    )
-
-    data object Wishlist : BottomNavItem(
+    ),
+    Wishlist(
         route = "tab/wishlist",
         label = "Wishlist",
         icon = Icons.Outlined.Bookmark,
         selectedIcon = Icons.Filled.Bookmark
-    )
-
-    data object PlayedElsewhere : BottomNavItem(
+    ),
+    PlayedElsewhere(
         route = "tab/played",
         label = "Played",
         icon = Icons.Outlined.People,
         selectedIcon = Icons.Filled.People
-    )
-
-    data object Stats : BottomNavItem(
+    ),
+    Stats(
         route = "tab/stats",
         label = "Stats",
         icon = Icons.Outlined.BarChart,
         selectedIcon = Icons.Filled.BarChart
-    )
+    );
 
     companion object {
-        // Use lazy initialization to ensure data objects are fully initialized before access
-        val items: List<BottomNavItem> by lazy {
-            listOf(Inventory, Wishlist, PlayedElsewhere, Stats)
+        /**
+         * Find a BottomNavItem by its route string.
+         * Returns null if no match found.
+         */
+        fun fromRoute(route: String?): BottomNavItem? {
+            return entries.find { it.route == route }
         }
     }
 }

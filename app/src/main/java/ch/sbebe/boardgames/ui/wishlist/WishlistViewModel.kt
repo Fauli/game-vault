@@ -12,9 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ch.sbebe.boardgames.navigation.LabeledSortOrder
 import javax.inject.Inject
 
-enum class WishlistSortOrder(val label: String) {
+enum class WishlistSortOrder(override val label: String) : LabeledSortOrder {
     RECENTLY_ADDED("Recently Added"),
     ALPHABETICAL("A-Z"),
     BGG_RATING("BGG Rating"),

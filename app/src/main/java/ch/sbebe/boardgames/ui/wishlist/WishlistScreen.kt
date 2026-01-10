@@ -166,22 +166,15 @@ fun WishlistScreen(
 
 /**
  * Content composable for use in bottom navigation (no Scaffold wrapper).
- * MainScreen owns the sort state and passes it down.
+ * ViewModel owns all state - no syncing needed.
  */
 @Composable
 fun WishlistContent(
     onGameClick: (String) -> Unit,
-    sortOrder: WishlistSortOrder,
-    onSortOrderChanged: (WishlistSortOrder) -> Unit,
     viewModel: WishlistViewModel = hiltViewModel()
 ) {
     val wishlistGames by viewModel.wishlistGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-
-    // Apply sort order from MainScreen to ViewModel (MainScreen is source of truth)
-    LaunchedEffect(sortOrder) {
-        viewModel.onSortOrderChange(sortOrder)
-    }
 
     WishlistContentInternal(
         wishlistGames = wishlistGames,
