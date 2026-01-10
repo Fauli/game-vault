@@ -14,6 +14,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class PlayedElsewhereSortOrder(val label: String) {
+    RECENTLY_ADDED("Recently Added"),
+    ALPHABETICAL("A-Z"),
+    BGG_RATING("BGG Rating"),
+    MY_RATING("My Rating")
+}
+
 @HiltViewModel
 class PlayedElsewhereViewModel @Inject constructor(
     private val repository: GameRepository
@@ -21,6 +28,9 @@ class PlayedElsewhereViewModel @Inject constructor(
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _sortOrder = MutableStateFlow(PlayedElsewhereSortOrder.RECENTLY_ADDED)
+    val sortOrder: StateFlow<PlayedElsewhereSortOrder> = _sortOrder.asStateFlow()
 
     private val allPlayedElsewhereGames = repository.getPlayedElsewhereGames()
         .stateIn(
@@ -31,15 +41,31 @@ class PlayedElsewhereViewModel @Inject constructor(
 
     val playedElsewhereGames: StateFlow<List<Game>> = combine(
         allPlayedElsewhereGames,
-        _searchQuery
-    ) { games, query ->
-        if (query.isBlank()) {
+        _searchQuery,
+        _sortOrder
+    ) { games, query, sortOrder ->
+        val filtered = if (query.isBlank()) {
             games
         } else {
             games.filter { game ->
                 game.title.contains(query, ignoreCase = true) ||
                     game.normalizedTitle.contains(query.lowercase())
             }
+        }
+
+        when (sortOrder) {
+            PlayedElsewhereSortOrder.RECENTLY_ADDED -> filtered.sortedByDescending { it.createdAt }
+            PlayedElsewhereSortOrder.ALPHABETICAL -> filtered.sortedBy { it.title.lowercase() }
+            PlayedElsewhereSortOrder.BGG_RATING -> filtered.sortedWith(
+                compareBy<Game> { it.bggRating == null }
+                    .thenByDescending { it.bggRating }
+                    .thenBy { it.title.lowercase() }
+            )
+            PlayedElsewhereSortOrder.MY_RATING -> filtered.sortedWith(
+                compareBy<Game> { it.myRating == null }
+                    .thenByDescending { it.myRating }
+                    .thenBy { it.title.lowercase() }
+            )
         }
     }.stateIn(
         scope = viewModelScope,
@@ -49,6 +75,10 @@ class PlayedElsewhereViewModel @Inject constructor(
 
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query
+    }
+
+    fun onSortOrderChange(order: PlayedElsewhereSortOrder) {
+        _sortOrder.value = order
     }
 
     fun moveToInventory(gameId: String) {
