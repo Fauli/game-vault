@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -258,13 +260,30 @@ fun GameDetailScreen(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
-                        state.parentGame?.let { parent ->
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "for ${parent.title}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        val parentGame = state.parentGame
+                        val parentGameName = state.parentGameName
+                        when {
+                            parentGame != null -> {
+                                Text(
+                                    text = "for ${parentGame.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            parentGameName != null -> {
+                                Text(
+                                    text = "for $parentGameName",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "(not in collection)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
                         }
                     }
                 }
@@ -1256,40 +1275,104 @@ fun GameDetailScreen(
                     }
                 }
 
-                // Owned Expansions section (only for base games with expansions)
-                if (!state.isExpansion && state.expansions.isNotEmpty()) {
+                // Expansions section (for base games with BGG data)
+                if (!state.isExpansion && (state.bggExpansions.isNotEmpty() || state.isLoadingBggExpansions)) {
+                    var isExpansionsExpanded by remember { mutableStateOf(false) }
+                    val ownedCount = state.bggExpansions.count { it.isOwned }
+                    val totalCount = state.bggExpansions.size
+
                     Card(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp)
                         ) {
-                            Text(
-                                text = "Owned Expansions",
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { isExpansionsExpanded = !isExpansionsExpanded },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                state.expansions.forEach { expansion ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .background(
-                                                    MaterialTheme.colorScheme.primary,
-                                                    CircleShape
-                                                )
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Expansions",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    if (!state.isLoadingBggExpansions && totalCount > 0) {
                                         Text(
-                                            text = expansion.title,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            text = "$ownedCount of $totalCount owned",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    }
+                                }
+                                if (state.isLoadingBggExpansions) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (isExpansionsExpanded)
+                                            Icons.Default.KeyboardArrowUp
+                                        else
+                                            Icons.Default.KeyboardArrowDown,
+                                        contentDescription = if (isExpansionsExpanded) "Collapse" else "Expand",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            if (isExpansionsExpanded && state.bggExpansions.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    state.bggExpansions.forEach { expansion ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .background(
+                                                        if (expansion.isOwned)
+                                                            MaterialTheme.colorScheme.primary
+                                                        else
+                                                            MaterialTheme.colorScheme.outlineVariant,
+                                                        CircleShape
+                                                    )
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = expansion.name,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = if (expansion.isOwned)
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    else
+                                                        MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                expansion.yearPublished?.let { year ->
+                                                    Text(
+                                                        text = year.toString(),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.outline
+                                                    )
+                                                }
+                                            }
+                                            if (expansion.isOwned) {
+                                                Text(
+                                                    text = "Owned",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

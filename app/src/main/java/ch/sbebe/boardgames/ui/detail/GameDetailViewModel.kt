@@ -28,6 +28,14 @@ import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 
+data class BggExpansionInfo(
+    val bggId: Int,
+    val name: String,
+    val yearPublished: Int? = null,
+    val isOwned: Boolean = false,
+    val ownedGameId: String? = null
+)
+
 data class GameDetailState(
     val isLoading: Boolean = true,
     val isNewGame: Boolean = false,
@@ -77,7 +85,10 @@ data class GameDetailState(
     val parentBggId: Int? = null,
     val parentGameId: String? = null,
     val parentGame: Game? = null,
-    val expansions: List<Game> = emptyList()
+    val parentGameName: String? = null,  // From BGG, shown when parent not in collection
+    val expansions: List<Game> = emptyList(),  // Owned expansions
+    val bggExpansions: List<BggExpansionInfo> = emptyList(),  // All expansions from BGG
+    val isLoadingBggExpansions: Boolean = false
 ) {
     val lastPlayedDisplay: String
         get() {
@@ -186,6 +197,55 @@ class GameDetailViewModel @Inject constructor(
         }
     }
 
+    private fun loadParentGameName(parentBggId: Int) {
+        viewModelScope.launch {
+            val result = bggRepository.getGameDetails(parentBggId)
+            result.onSuccess { details ->
+                _state.update { it.copy(parentGameName = details.name) }
+            }
+        }
+    }
+
+    private fun loadBggExpansions(bggId: Int) {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingBggExpansions = true) }
+
+            val result = bggRepository.getGameDetails(bggId)
+            result.onSuccess { details ->
+                if (details.expansionBggIds.isNotEmpty()) {
+                    // Fetch details for each expansion
+                    val expansionInfos = mutableListOf<BggExpansionInfo>()
+                    for (expBggId in details.expansionBggIds.take(50)) { // Limit to 50 expansions
+                        val expResult = bggRepository.getGameDetails(expBggId)
+                        expResult.onSuccess { expDetails ->
+                            // Check if we own this expansion
+                            val ownedGame = repository.findByBggId(expBggId)
+                            expansionInfos.add(
+                                BggExpansionInfo(
+                                    bggId = expBggId,
+                                    name = expDetails.name,
+                                    yearPublished = expDetails.yearPublished,
+                                    isOwned = ownedGame != null,
+                                    ownedGameId = ownedGame?.id
+                                )
+                            )
+                        }
+                    }
+                    // Sort: owned first, then alphabetically
+                    val sorted = expansionInfos.sortedWith(
+                        compareByDescending<BggExpansionInfo> { it.isOwned }
+                            .thenBy { it.name }
+                    )
+                    _state.update { it.copy(bggExpansions = sorted, isLoadingBggExpansions = false) }
+                } else {
+                    _state.update { it.copy(isLoadingBggExpansions = false) }
+                }
+            }.onFailure {
+                _state.update { it.copy(isLoadingBggExpansions = false) }
+            }
+        }
+    }
+
     private fun loadPlaySessions(id: String) {
         viewModelScope.launch {
             playSessionRepository.getPlaySessionsForGame(id).collect { sessions ->
@@ -232,13 +292,25 @@ class GameDetailViewModel @Inject constructor(
                             parentGameId = game.parentGameId
                         )
                     }
-                    // Load parent game if this is an expansion
-                    if (game.parentGameId != null) {
-                        val parent = repository.getParentGame(game)
-                        _state.update { it.copy(parentGame = parent) }
+                    // Load parent game info if this is an expansion
+                    if (game.isExpansion) {
+                        if (game.parentGameId != null) {
+                            // Parent is in collection
+                            val parent = repository.getParentGame(game)
+                            _state.update { it.copy(parentGame = parent) }
+                        } else if (game.parentBggId != null) {
+                            // Parent not in collection, fetch name from BGG
+                            loadParentGameName(game.parentBggId)
+                        }
                     }
-                    // Load expansions if this is a base game
+
+                    // Load owned expansions
                     loadExpansions(id)
+
+                    // Load all BGG expansions if this is a base game with BGG ID
+                    if (!game.isExpansion && game.bggId != null) {
+                        loadBggExpansions(game.bggId)
+                    }
                 } else {
                     _state.update {
                         it.copy(isLoading = false, error = "Game not found")
