@@ -282,8 +282,8 @@ private fun PlayedElsewhereContentInternal(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(playedElsewhereGames, key = { it.id }) { game ->
                     val dismissState = rememberSwipeToDismissBoxState(
