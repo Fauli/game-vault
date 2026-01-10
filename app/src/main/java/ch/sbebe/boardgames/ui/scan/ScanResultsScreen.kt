@@ -145,7 +145,7 @@ fun ScanResultsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         Icons.Default.Warning,
-                                        contentDescription = null,
+                                        contentDescription = "Warning",
                                         tint = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -192,7 +192,7 @@ fun ScanResultsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         Icons.Default.Warning,
-                                        contentDescription = null,
+                                        contentDescription = "Error",
                                         tint = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))

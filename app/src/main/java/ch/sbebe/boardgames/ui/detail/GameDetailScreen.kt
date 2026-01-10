@@ -696,7 +696,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.AddAPhoto,
-                                        contentDescription = null,
+                                        contentDescription = "Add photo",
                                         modifier = Modifier.size(48.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -975,7 +975,7 @@ fun GameDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.Star,
-                                            contentDescription = null,
+                                            contentDescription = "BGG rating",
                                             modifier = Modifier.size(16.dp),
                                             tint = MaterialTheme.colorScheme.primary
                                         )
@@ -994,7 +994,7 @@ fun GameDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.Schedule,
-                                            contentDescription = null,
+                                            contentDescription = "Play time",
                                             modifier = Modifier.size(16.dp),
                                             tint = MaterialTheme.colorScheme.secondary
                                         )
@@ -1013,7 +1013,7 @@ fun GameDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.Scale,
-                                            contentDescription = null,
+                                            contentDescription = "Complexity",
                                             modifier = Modifier.size(16.dp),
                                             tint = MaterialTheme.colorScheme.tertiary
                                         )

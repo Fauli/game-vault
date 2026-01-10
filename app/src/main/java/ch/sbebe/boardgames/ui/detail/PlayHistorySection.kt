@@ -142,7 +142,7 @@ private fun PlaySessionItem(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Default.Group,
-                                contentDescription = null,
+                                contentDescription = "Players",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -159,7 +159,7 @@ private fun PlaySessionItem(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Default.Schedule,
-                                contentDescription = null,
+                                contentDescription = "Duration",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -179,7 +179,7 @@ private fun PlaySessionItem(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Default.EmojiEvents,
-                            contentDescription = null,
+                            contentDescription = "Winner",
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.tertiary
                         )

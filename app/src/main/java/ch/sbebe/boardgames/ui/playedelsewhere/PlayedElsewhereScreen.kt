@@ -262,7 +262,7 @@ private fun PlayedElsewhereContentInternal(
                 ) {
                     Icon(
                         Icons.Default.PlayCircle,
-                        contentDescription = null,
+                        contentDescription = "No games played elsewhere",
                         modifier = Modifier.size(80.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -331,7 +331,11 @@ private fun PlayedElsewhereContentInternal(
                             ) {
                                 Icon(
                                     icon,
-                                    contentDescription = null,
+                                    contentDescription = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> "Move to wishlist"
+                                        SwipeToDismissBoxValue.EndToStart -> "Delete"
+                                        else -> null
+                                    },
                                     tint = MaterialTheme.colorScheme.onPrimary
                                 )
                             }
@@ -379,7 +383,7 @@ private fun PlayedElsewhereGameItem(
                     game.nicePhotoUri != null -> {
                         AsyncImage(
                             model = game.nicePhotoUri,
-                            contentDescription = null,
+                            contentDescription = "Box art for ${game.title}",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
@@ -387,7 +391,7 @@ private fun PlayedElsewhereGameItem(
                     game.localBggImagePath != null || game.bggImageUrl != null -> {
                         AsyncImage(
                             model = game.localBggImagePath ?: game.bggImageUrl,
-                            contentDescription = null,
+                            contentDescription = "Box art for ${game.title}",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
@@ -395,7 +399,7 @@ private fun PlayedElsewhereGameItem(
                     else -> {
                         Icon(
                             Icons.Default.SportsEsports,
-                            contentDescription = null,
+                            contentDescription = "No image for ${game.title}",
                             modifier = Modifier.size(32.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -434,7 +438,7 @@ private fun PlayedElsewhereGameItem(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Default.Group,
-                                contentDescription = null,
+                                contentDescription = "Players",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -451,7 +455,7 @@ private fun PlayedElsewhereGameItem(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Default.Schedule,
-                                contentDescription = null,
+                                contentDescription = "Play time",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )

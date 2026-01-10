@@ -709,7 +709,7 @@ fun SettingsScreen(
                         ) {
                             Icon(
                                 Icons.Default.Folder,
-                                contentDescription = null,
+                                contentDescription = "Backup folder",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -952,7 +952,7 @@ fun SettingsScreen(
                     ) {
                         Icon(
                             Icons.Default.Info,
-                            contentDescription = null,
+                            contentDescription = "About",
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(12.dp))

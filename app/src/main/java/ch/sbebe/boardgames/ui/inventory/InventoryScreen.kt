@@ -242,7 +242,7 @@ fun InventoryScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
@@ -787,8 +787,6 @@ fun InventoryContent(
     ) {
         OfflineBanner(isOffline = isOffline)
 
-        Spacer(modifier = Modifier.height(8.dp))
-
         OutlinedTextField(
             value = searchQuery,
             onValueChange = viewModel::onSearchQueryChange,
@@ -803,7 +801,7 @@ fun InventoryContent(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             singleLine = true,
             shape = RoundedCornerShape(12.dp)
         )
@@ -1462,7 +1460,7 @@ private fun GameListItem(
                     game.nicePhotoUri != null -> {
                         AsyncImage(
                             model = game.nicePhotoUri,
-                            contentDescription = null,
+                            contentDescription = "Box art for ${game.title}",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
@@ -1470,7 +1468,7 @@ private fun GameListItem(
                     game.localBggImagePath != null || game.bggImageUrl != null -> {
                         AsyncImage(
                             model = game.localBggImagePath ?: game.bggImageUrl,
-                            contentDescription = null,
+                            contentDescription = "Box art for ${game.title}",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
@@ -1478,7 +1476,7 @@ private fun GameListItem(
                     else -> {
                         Icon(
                             Icons.Default.SportsEsports,
-                            contentDescription = null,
+                            contentDescription = "No image for ${game.title}",
                             modifier = Modifier.size(36.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1548,7 +1546,7 @@ private fun GameListItem(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Default.Group,
-                                contentDescription = null,
+                                contentDescription = "Players",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -1564,7 +1562,7 @@ private fun GameListItem(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Default.Schedule,
-                                contentDescription = null,
+                                contentDescription = "Play time",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.secondary
                             )

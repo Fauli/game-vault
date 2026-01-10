@@ -92,14 +92,14 @@ fun GameSuggestionDialog(
                     if (imageModel != null) {
                         AsyncImage(
                             model = imageModel,
-                            contentDescription = null,
+                            contentDescription = "Box art for ${game.title}",
                             modifier = Modifier.size(140.dp),
                             contentScale = ContentScale.Crop
                         )
                     } else {
                         Icon(
                             Icons.Default.SportsEsports,
-                            contentDescription = null,
+                            contentDescription = "No image for ${game.title}",
                             modifier = Modifier.size(56.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
