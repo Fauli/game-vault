@@ -210,12 +210,12 @@ interface GameDao {
     @Query("SELECT categoriesJson, mechanicsJson FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND (categoriesJson IS NOT NULL OR mechanicsJson IS NOT NULL)")
     fun getAllCategoriesAndMechanics(): Flow<List<CategoryMechanicPair>>
 
-    // Hidden gems (my rating > BGG rating by at least 1 point)
-    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL AND (myRating - (bggRating / 2.0)) >= 0.5 ORDER BY (myRating - (bggRating / 2.0)) DESC LIMIT :limit")
+    // Hidden gems (my rating > BGG rating by at least 0.5 points)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL AND (myRating - bggRating) >= 0.5 ORDER BY (myRating - bggRating) DESC LIMIT :limit")
     fun getHiddenGems(limit: Int): Flow<List<GameEntity>>
 
-    // Overrated games (BGG rating > my rating by at least 1 point)
-    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL AND ((bggRating / 2.0) - myRating) >= 0.5 ORDER BY ((bggRating / 2.0) - myRating) DESC LIMIT :limit")
+    // Overrated games (BGG rating > my rating by at least 0.5 points)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL AND (bggRating - myRating) >= 0.5 ORDER BY (bggRating - myRating) DESC LIMIT :limit")
     fun getOverratedGames(limit: Int): Flow<List<GameEntity>>
 
     // Games with creation dates for growth chart
