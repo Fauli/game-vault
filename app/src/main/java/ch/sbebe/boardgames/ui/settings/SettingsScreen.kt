@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudSync
@@ -112,6 +113,7 @@ fun SettingsScreen(
     var showBggToken by remember { mutableStateOf(false) }
     var showAddTagDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showHowToUseDialog by remember { mutableStateOf(false) }
     var newTagName by remember { mutableStateOf("") }
     var newTagColor by remember { mutableStateOf(TagEntity.COLOR_BLUE) }
 
@@ -936,6 +938,36 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // How to Use section
+            Card(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showHowToUseDialog = true }
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.HelpOutline,
+                            contentDescription = "How to Use",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "How to Use",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // About section
             Card(
                 modifier = Modifier.fillMaxWidth()
@@ -991,6 +1023,50 @@ fun SettingsScreen(
                     Text(
                         text = "Made with love by Fauli",
                         style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+            }
+        )
+    }
+
+    // How to Use Dialog
+    if (showHowToUseDialog) {
+        AlertDialog(
+            onDismissRequest = { showHowToUseDialog = false },
+            confirmButton = {
+                TextButton(onClick = { showHowToUseDialog = false }) {
+                    Text("Got it")
+                }
+            },
+            title = { Text("How to Use Game Vault") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    HowToUseSection(
+                        title = "Inventory",
+                        description = "Your personal game collection. Add games manually with the + button, or use the camera to scan your shelf."
+                    )
+                    HowToUseSection(
+                        title = "Scanning Games",
+                        description = "Tap \"Scan\" to photograph your game shelf. AI will detect games and match them with BoardGameGeek. Requires an API key (Claude or OpenAI) configured in Settings."
+                    )
+                    HowToUseSection(
+                        title = "Wishlist",
+                        description = "Track games you want to buy. They won't appear in your inventory until you move them."
+                    )
+                    HowToUseSection(
+                        title = "Played Elsewhere",
+                        description = "Log games you've played at friends' houses or game cafes - great for tracking what you enjoyed without owning it."
+                    )
+                    HowToUseSection(
+                        title = "Stats",
+                        description = "View statistics about your collection: total games, play counts, categories, and more."
+                    )
+                    HowToUseSection(
+                        title = "Tips",
+                        description = "Configure at least one AI API key to enable scanning. Games are automatically enriched with BGG data. Use tags to organize your collection. Enable auto-backup to keep your data safe."
                     )
                 }
             }
@@ -1078,6 +1154,26 @@ fun SettingsScreen(
                     Text("Cancel")
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun HowToUseSection(
+    title: String,
+    description: String
+) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

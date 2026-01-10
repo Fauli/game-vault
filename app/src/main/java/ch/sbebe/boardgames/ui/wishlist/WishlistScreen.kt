@@ -339,8 +339,7 @@ private fun WishlistContentInternal(
                     ) {
                         WishlistGameItem(
                             game = game,
-                            onClick = { onGameClick(game.id) },
-                            onMoveToInventory = { onMoveToInventory(game.id) }
+                            onClick = { onGameClick(game.id) }
                         )
                     }
                 }
@@ -352,8 +351,7 @@ private fun WishlistContentInternal(
 @Composable
 private fun WishlistGameItem(
     game: Game,
-    onClick: () -> Unit,
-    onMoveToInventory: () -> Unit
+    onClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -462,15 +460,6 @@ private fun WishlistGameItem(
                     Spacer(modifier = Modifier.height(4.dp))
                     BggRatingStars(rating = rating, starSize = 12.dp)
                 }
-            }
-
-            // Move to inventory button
-            IconButton(onClick = onMoveToInventory) {
-                Icon(
-                    Icons.Default.MoveToInbox,
-                    contentDescription = "Move to inventory",
-                    tint = MaterialTheme.colorScheme.primary
-                )
             }
         }
     }
