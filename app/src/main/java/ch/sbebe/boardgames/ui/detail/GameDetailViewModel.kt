@@ -42,6 +42,10 @@ data class GameDetailState(
     val isWishlistMode: Boolean = false,
     val isPlayedElsewhereMode: Boolean = false,
     val title: String = "",
+    // Validation errors
+    val titleError: String? = null,
+    val playerCountError: String? = null,
+    val playingTimeError: String? = null,
     val myRating: Int? = null,
     val played: Boolean = false,
     val lastPlayedAt: java.time.Instant? = null,
@@ -142,6 +146,9 @@ data class GameDetailState(
                 else -> "Very Heavy"
             }
         }
+
+    val isValid: Boolean
+        get() = titleError == null && playerCountError == null && playingTimeError == null
 }
 
 @HiltViewModel
@@ -328,7 +335,16 @@ class GameDetailViewModel @Inject constructor(
     }
 
     fun onTitleChange(title: String) {
-        _state.update { it.copy(title = title) }
+        val error = validateTitle(title)
+        _state.update { it.copy(title = title, titleError = error) }
+    }
+
+    private fun validateTitle(title: String): String? {
+        return when {
+            title.isBlank() -> "Title is required"
+            title.length > 200 -> "Title is too long (max 200 characters)"
+            else -> null
+        }
     }
 
     fun onRatingChange(rating: Int?) {
@@ -350,15 +366,39 @@ class GameDetailViewModel @Inject constructor(
     }
 
     fun onMinPlayersChange(minPlayers: Int?) {
-        _state.update { it.copy(minPlayers = minPlayers) }
+        val currentMax = _state.value.maxPlayers
+        val error = validatePlayerCount(minPlayers, currentMax)
+        _state.update { it.copy(minPlayers = minPlayers, playerCountError = error) }
     }
 
     fun onMaxPlayersChange(maxPlayers: Int?) {
-        _state.update { it.copy(maxPlayers = maxPlayers) }
+        val currentMin = _state.value.minPlayers
+        val error = validatePlayerCount(currentMin, maxPlayers)
+        _state.update { it.copy(maxPlayers = maxPlayers, playerCountError = error) }
+    }
+
+    private fun validatePlayerCount(min: Int?, max: Int?): String? {
+        return when {
+            min != null && min < 1 -> "Min players must be at least 1"
+            max != null && max < 1 -> "Max players must be at least 1"
+            min != null && max != null && min > max -> "Min players cannot exceed max"
+            min != null && min > 100 -> "Player count seems too high"
+            max != null && max > 100 -> "Player count seems too high"
+            else -> null
+        }
     }
 
     fun onPlayingTimeChange(playingTime: Int?) {
-        _state.update { it.copy(playingTime = playingTime) }
+        val error = validatePlayingTime(playingTime)
+        _state.update { it.copy(playingTime = playingTime, playingTimeError = error) }
+    }
+
+    private fun validatePlayingTime(time: Int?): String? {
+        return when {
+            time != null && time < 0 -> "Playing time cannot be negative"
+            time != null && time > 10000 -> "Playing time seems too high"
+            else -> null
+        }
     }
 
     // BGG Search functions
@@ -557,8 +597,24 @@ class GameDetailViewModel @Inject constructor(
 
     fun save() {
         val currentState = _state.value
-        if (currentState.title.isBlank()) {
-            _state.update { it.copy(error = "Title cannot be empty") }
+
+        // Run all validations
+        val titleError = validateTitle(currentState.title)
+        val playerCountError = validatePlayerCount(currentState.minPlayers, currentState.maxPlayers)
+        val playingTimeError = validatePlayingTime(currentState.playingTime)
+
+        // Update state with any errors
+        _state.update {
+            it.copy(
+                titleError = titleError,
+                playerCountError = playerCountError,
+                playingTimeError = playingTimeError
+            )
+        }
+
+        // Check if there are any validation errors
+        if (titleError != null || playerCountError != null || playingTimeError != null) {
+            _state.update { it.copy(error = "Please fix the validation errors") }
             return
         }
 

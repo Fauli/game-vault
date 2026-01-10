@@ -245,7 +245,11 @@ fun GameDetailScreen(
                     label = { Text("Game Title") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    isError = state.titleError != null,
+                    supportingText = state.titleError?.let { error ->
+                        { Text(error, color = MaterialTheme.colorScheme.error) }
+                    }
                 )
 
                 // Expansion badge
@@ -348,7 +352,8 @@ fun GameDetailScreen(
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Number,
                                     imeAction = ImeAction.Next
-                                )
+                                ),
+                                isError = state.playerCountError != null
                             )
                             OutlinedTextField(
                                 value = state.maxPlayers?.toString() ?: "",
@@ -361,7 +366,16 @@ fun GameDetailScreen(
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Number,
                                     imeAction = ImeAction.Next
-                                )
+                                ),
+                                isError = state.playerCountError != null
+                            )
+                        }
+                        state.playerCountError?.let { error ->
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                             )
                         }
                         state.playerCountDisplay?.let { display ->
@@ -417,7 +431,11 @@ fun GameDetailScreen(
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next
-                            )
+                            ),
+                            isError = state.playingTimeError != null,
+                            supportingText = state.playingTimeError?.let { error ->
+                                { Text(error, color = MaterialTheme.colorScheme.error) }
+                            }
                         )
                         state.playingTimeDisplay?.let { display ->
                             Spacer(modifier = Modifier.height(8.dp))
@@ -1423,144 +1441,5 @@ fun GameDetailScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun BggSearchDialog(
-    searchResults: List<BggMatch>,
-    isSearching: Boolean,
-    initialQuery: String,
-    onSearch: (String) -> Unit,
-    onSelect: (BggMatch) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var searchQuery by remember { mutableStateOf(initialQuery) }
-
-    // Auto-search when dialog opens with existing text
-    LaunchedEffect(Unit) {
-        if (initialQuery.isNotBlank()) {
-            onSearch(initialQuery)
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Search BoardGameGeek") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    label = { Text("Game name") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { onSearch(searchQuery) },
-                            enabled = searchQuery.isNotBlank() && !isSearching
-                        ) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = { onSearch(searchQuery) }
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (isSearching) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                } else if (searchResults.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Search for a game to see results",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(300.dp)
-                    ) {
-                        items(searchResults) { match ->
-                            BggSearchResultItem(
-                                match = match,
-                                onClick = { onSelect(match) }
-                            )
-                            HorizontalDivider()
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSearch(searchQuery) }, enabled = !isSearching) {
-                Text("Search")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-private fun BggSearchResultItem(
-    match: BggMatch,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = match.searchResult.name,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            match.searchResult.yearPublished?.let { year ->
-                Text(
-                    text = "($year)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "${(match.matchScore * 100).toInt()}%",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (match.matchScore >= 0.7) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-        )
     }
 }

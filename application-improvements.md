@@ -438,6 +438,8 @@ Track completed items here by moving them from above.
 
 - [x] **#4 Add Save Confirmation Feedback** - Shows "Game saved" snackbar before navigating back (2026-01-10)
 - [x] **#5 Add Search Debouncing** - 300ms debounce on inventory search for better performance (2026-01-10)
+- [x] **#2 Extract Large Screen Files** - Extracted BggSearchDialog to separate file (partial - dialogs extracted) (2026-01-10)
+- [x] **#3 Add Form Validation with Visual Feedback** - Title required/max length, player count min<=max, playing time positive (2026-01-10)
 
 ---
 
