@@ -80,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -127,14 +128,16 @@ fun SettingsScreen(
     }
 
     // Auto-backup folder picker
+    val context = LocalContext.current
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         uri?.let { folderUri ->
-            // Take persistent permission
+            // Take persistent permission so we can access the folder later
             val takeFlags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             try {
+                context.contentResolver.takePersistableUriPermission(folderUri, takeFlags)
                 viewModel.setBackupFolderUri(folderUri)
             } catch (e: Exception) {
                 // Handle permission error

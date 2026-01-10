@@ -115,7 +115,12 @@ class GameRepository @Inject constructor(
         playingTime: Int? = null,
         weight: Double? = null,
         description: String? = null,
-        notes: String? = null
+        notes: String? = null,
+        bggImageUrl: String? = null,
+        categories: List<String> = emptyList(),
+        mechanics: List<String> = emptyList(),
+        isExpansion: Boolean = false,
+        parentBggId: Int? = null
     ): Game {
         // Check for existing game with this BGG ID
         val existing = gameDao.getGameByBggId(bggId)
@@ -124,12 +129,16 @@ class GameRepository @Inject constructor(
         }
 
         val now = System.currentTimeMillis()
+        val categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null
+        val mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null
+
         val entity = GameEntity(
             id = UUID.randomUUID().toString(),
             title = title,
             normalizedTitle = Game.normalizeTitle(title),
             bggId = bggId,
             bggRating = bggRating,
+            bggImageUrl = bggImageUrl,
             minPlayers = minPlayers,
             maxPlayers = maxPlayers,
             bestPlayerCount = bestPlayerCount,
@@ -138,6 +147,10 @@ class GameRepository @Inject constructor(
             weight = weight,
             description = description,
             notes = notes,
+            categoriesJson = categoriesJson,
+            mechanicsJson = mechanicsJson,
+            isExpansion = isExpansion,
+            parentBggId = parentBggId,
             createdAt = now,
             updatedAt = now
         )

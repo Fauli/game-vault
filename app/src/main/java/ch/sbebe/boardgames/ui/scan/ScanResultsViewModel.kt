@@ -232,10 +232,14 @@ class ScanResultsViewModel @Inject constructor(
                 val bggMatch = detectionWithBgg.bggMatch
 
                 // Create game with BGG data if available
-                val game = if (bggMatch != null) {
+                val game: ch.sbebe.boardgames.domain.model.Game
+                var imageUrl: String? = null
+
+                if (bggMatch != null) {
                     // Fetch full details from BGG
                     val details = bggRepository.getGameDetails(bggMatch.searchResult.id).getOrNull()
-                    gameRepository.createGameWithBgg(
+                    imageUrl = details?.imageUrl
+                    game = gameRepository.createGameWithBgg(
                         title = bggMatch.searchResult.name,
                         bggId = bggMatch.searchResult.id,
                         bggRating = details?.rating,
@@ -245,13 +249,23 @@ class ScanResultsViewModel @Inject constructor(
                         yearPublished = details?.yearPublished,
                         playingTime = details?.playingTime,
                         weight = details?.weight,
-                        description = details?.description
+                        description = details?.description,
+                        bggImageUrl = imageUrl,
+                        categories = details?.categories ?: emptyList(),
+                        mechanics = details?.mechanics ?: emptyList(),
+                        isExpansion = details?.isExpansion ?: false,
+                        parentBggId = details?.parentBggId
                     )
                 } else {
-                    gameRepository.createGame(detection.rawTitle)
+                    game = gameRepository.createGame(detection.rawTitle)
                 }
 
                 scanRepository.confirmDetection(detection.id, game.id)
+
+                // Download BGG image if available
+                imageUrl?.let { url ->
+                    gameRepository.downloadBggImage(game.id, url)
+                }
 
                 // Remove from list
                 _state.update { state ->
@@ -290,9 +304,13 @@ class ScanResultsViewModel @Inject constructor(
                     val detection = detectionWithBgg.detection
                     val bggMatch = detectionWithBgg.bggMatch
 
-                    val game = if (bggMatch != null) {
+                    val game: ch.sbebe.boardgames.domain.model.Game
+                    var imageUrl: String? = null
+
+                    if (bggMatch != null) {
                         val details = bggRepository.getGameDetails(bggMatch.searchResult.id).getOrNull()
-                        gameRepository.createGameWithBgg(
+                        imageUrl = details?.imageUrl
+                        game = gameRepository.createGameWithBgg(
                             title = bggMatch.searchResult.name,
                             bggId = bggMatch.searchResult.id,
                             bggRating = details?.rating,
@@ -302,13 +320,23 @@ class ScanResultsViewModel @Inject constructor(
                             yearPublished = details?.yearPublished,
                             playingTime = details?.playingTime,
                             weight = details?.weight,
-                            description = details?.description
+                            description = details?.description,
+                            bggImageUrl = imageUrl,
+                            categories = details?.categories ?: emptyList(),
+                            mechanics = details?.mechanics ?: emptyList(),
+                            isExpansion = details?.isExpansion ?: false,
+                            parentBggId = details?.parentBggId
                         )
                     } else {
-                        gameRepository.createGame(detection.rawTitle)
+                        game = gameRepository.createGame(detection.rawTitle)
                     }
 
                     scanRepository.confirmDetection(detection.id, game.id)
+
+                    // Download BGG image if available
+                    imageUrl?.let { url ->
+                        gameRepository.downloadBggImage(game.id, url)
+                    }
                 } catch (e: Exception) {
                     // Continue with others
                 }
