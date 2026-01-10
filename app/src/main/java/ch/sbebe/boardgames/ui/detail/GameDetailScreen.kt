@@ -59,6 +59,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -87,6 +88,7 @@ import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.ui.components.SelectableTagChip
 import ch.sbebe.boardgames.ui.components.TagChip
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -126,7 +128,8 @@ fun GameDetailScreen(
 
     LaunchedEffect(state.isSaved, state.isDeleted) {
         if (state.isSaved) {
-            snackbarHostState.showSnackbar("Game saved")
+            // Fire-and-forget snackbar, navigate immediately
+            launch { snackbarHostState.showSnackbar("Game saved", duration = SnackbarDuration.Short) }
             onNavigateBack()
         } else if (state.isDeleted) {
             onNavigateBack()
