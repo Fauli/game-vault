@@ -341,12 +341,18 @@ class GameDetailViewModel @Inject constructor(
                         description = details.description,
                         categories = details.categories,
                         mechanics = details.mechanics,
+                        bggImageUrl = details.imageUrl,
                         isExpansion = details.isExpansion,
                         parentBggId = details.parentBggId,
                         showBggSearchDialog = false,
                         bggSearchResults = emptyList(),
                         isSearchingBgg = false
                     )
+                }
+
+                // Auto-generate description if AI provider is available and no description from BGG
+                if (details.description.isNullOrBlank() && descriptionGenerator.hasAiProvider()) {
+                    generateDescription()
                 }
             }.onFailure { error ->
                 // Still apply basic info even if details fetch fails
