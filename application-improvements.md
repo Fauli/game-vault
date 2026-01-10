@@ -440,6 +440,9 @@ Track completed items here by moving them from above.
 - [x] **#5 Add Search Debouncing** - 300ms debounce on inventory search for better performance (2026-01-10)
 - [x] **#2 Extract Large Screen Files** - Extracted BggSearchDialog to separate file (partial - dialogs extracted) (2026-01-10)
 - [x] **#3 Add Form Validation with Visual Feedback** - Title required/max length, player count min<=max, playing time positive (2026-01-10)
+- [x] **#14 Add Unified Error Handling** - Created UiError sealed class with Network/Validation/Api/Generic types plus toUserMessage() extension (2026-01-10)
+- [x] **#15 Optimize LazyColumn for Large Collections** - Added contentType parameter for better item recycling (2026-01-10)
+- [x] **#11 Support Predictive Back Gesture** - Added enableOnBackInvokedCallback for Android 14+ predictive back animation (2026-01-10)
 
 ---
 

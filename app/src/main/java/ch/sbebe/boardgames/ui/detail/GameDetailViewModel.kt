@@ -12,6 +12,7 @@ import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.data.repository.TagRepository
+import ch.sbebe.boardgames.domain.error.toUserMessage
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.PlaySession
 import ch.sbebe.boardgames.domain.model.Tag
@@ -699,7 +700,7 @@ class GameDetailViewModel @Inject constructor(
                 saveTags(savedGameId)
                 _state.update { it.copy(isSaved = true) }
             } catch (e: Exception) {
-                _state.update { it.copy(error = e.message ?: "Failed to save") }
+                _state.update { it.copy(error = e.toUserMessage()) }
             }
         }
     }
@@ -712,7 +713,7 @@ class GameDetailViewModel @Inject constructor(
                 repository.deleteGame(gameId)
                 _state.update { it.copy(isDeleted = true) }
             } catch (e: Exception) {
-                _state.update { it.copy(error = e.message ?: "Failed to delete") }
+                _state.update { it.copy(error = e.toUserMessage()) }
             }
         }
     }
