@@ -59,9 +59,12 @@ fun GameBadge(
 }
 
 @Composable
-fun PlayedBadge(modifier: Modifier = Modifier) {
+fun PlayedBadge(
+    lastPlayedDisplay: String? = null,
+    modifier: Modifier = Modifier
+) {
     GameBadge(
-        text = "Played",
+        text = lastPlayedDisplay ?: "Played",
         backgroundColor = Mint400,
         contentColor = Color.White,
         icon = Icons.Default.Check,

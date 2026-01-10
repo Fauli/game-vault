@@ -1016,15 +1016,9 @@ private fun GameListItem(
                         }
                     }
                     if (game.played) {
-                        if (game.lastPlayedAt != null) {
-                            Text(
-                                text = game.lastPlayedDisplay,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        } else {
-                            PlayedBadge()
-                        }
+                        PlayedBadge(
+                            lastPlayedDisplay = if (game.lastPlayedAt != null) game.lastPlayedDisplay else null
+                        )
                     }
                     game.bggRating?.let { rating ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
