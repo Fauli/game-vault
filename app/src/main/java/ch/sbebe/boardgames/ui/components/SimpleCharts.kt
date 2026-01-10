@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LocalContentColor
 
 data class PieChartSegment(
     val value: Float,
@@ -168,6 +169,7 @@ fun StatCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null
 ) {
+    val contentColor = LocalContentColor.current
     Column(
         modifier = modifier.padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -176,19 +178,19 @@ fun StatCard(
             text = value,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = contentColor
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = contentColor.copy(alpha = 0.8f)
         )
         subtitle?.let {
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = contentColor.copy(alpha = 0.7f)
             )
         }
     }
@@ -306,6 +308,7 @@ fun CompactStatCard(
     value: String,
     modifier: Modifier = Modifier
 ) {
+    val contentColor = LocalContentColor.current
     Column(
         modifier = modifier.padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -314,12 +317,13 @@ fun CompactStatCard(
             text = value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = contentColor
         )
         Text(
             text = title,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = contentColor.copy(alpha = 0.8f),
+            maxLines = 1
         )
     }
 }

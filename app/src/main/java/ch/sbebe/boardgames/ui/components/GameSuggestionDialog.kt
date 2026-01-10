@@ -85,9 +85,13 @@ fun GameSuggestionDialog(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (game.nicePhotoUri != null) {
+                    val imageModel = game.nicePhotoUri
+                        ?: game.localBggImagePath
+                        ?: game.bggImageUrl
+
+                    if (imageModel != null) {
                         AsyncImage(
-                            model = game.nicePhotoUri,
+                            model = imageModel,
                             contentDescription = null,
                             modifier = Modifier.size(140.dp),
                             contentScale = ContentScale.Crop

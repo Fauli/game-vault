@@ -133,7 +133,7 @@ fun StatsScreen(
                         )
                     ) {
                         StatCard(
-                            title = "Played Elsewhere",
+                            title = "Elsewhere",
                             value = state.playedElsewhereCount.toString()
                         )
                     }
