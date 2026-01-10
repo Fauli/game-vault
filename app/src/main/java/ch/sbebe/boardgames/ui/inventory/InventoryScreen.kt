@@ -56,9 +56,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -79,10 +79,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.Image
+import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.Tag
 import ch.sbebe.boardgames.ui.components.BggRatingStars
@@ -126,7 +129,6 @@ fun InventoryScreen(
     var showTagMenu by remember { mutableStateOf(false) }
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showMechanicMenu by remember { mutableStateOf(false) }
-    var searchActive by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
@@ -134,7 +136,19 @@ fun InventoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("GameVault") },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.top_left_logo),
+                            contentDescription = "GameVault logo",
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Text("Game Vault")
+                    }
+                },
                 actions = {
                     Box {
                         IconButton(onClick = { showSortMenu = true }) {
@@ -190,7 +204,7 @@ fun InventoryScreen(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                SmallFloatingActionButton(
+                FloatingActionButton(
                     onClick = onAddClick,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
                 ) {
@@ -211,20 +225,26 @@ fun InventoryScreen(
         ) {
             OfflineBanner(isOffline = isOffline)
 
-            SearchBar(
-                query = searchQuery,
-                onQueryChange = viewModel::onSearchQueryChange,
-                onSearch = { searchActive = false },
-                active = searchActive,
-                onActiveChange = { searchActive = it },
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = viewModel::onSearchQueryChange,
                 placeholder = { Text("Search games...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear")
+                        }
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (searchActive) 0.dp else 16.dp)
-            ) {
-                // Search suggestions could go here
-            }
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp)
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
