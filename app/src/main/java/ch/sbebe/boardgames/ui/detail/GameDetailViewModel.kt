@@ -40,6 +40,7 @@ data class GameDetailState(
     val isLoading: Boolean = true,
     val isNewGame: Boolean = false,
     val isWishlistMode: Boolean = false,
+    val isPlayedElsewhereMode: Boolean = false,
     val title: String = "",
     val myRating: Int? = null,
     val played: Boolean = false,
@@ -590,6 +591,7 @@ class GameDetailViewModel @Inject constructor(
                         bggImageUrl = currentState.bggImageUrl,
                         localBggImagePath = currentState.localBggImagePath,
                         isWishlist = currentState.isWishlistMode,
+                        isPlayedElsewhere = currentState.isPlayedElsewhereMode,
                         isExpansion = currentState.isExpansion,
                         parentBggId = currentState.parentBggId
                     )
@@ -665,6 +667,10 @@ class GameDetailViewModel @Inject constructor(
 
     fun setWishlistMode(isWishlist: Boolean) {
         _state.update { it.copy(isWishlistMode = isWishlist) }
+    }
+
+    fun setPlayedElsewhereMode(isPlayedElsewhere: Boolean) {
+        _state.update { it.copy(isPlayedElsewhereMode = isPlayedElsewhere) }
     }
 
     // Play session functions

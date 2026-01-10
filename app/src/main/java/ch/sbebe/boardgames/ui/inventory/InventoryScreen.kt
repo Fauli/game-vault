@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -103,6 +104,7 @@ fun InventoryScreen(
     onSettingsClick: () -> Unit,
     onStatsClick: () -> Unit,
     onWishlistClick: () -> Unit,
+    onPlayedElsewhereClick: () -> Unit,
     viewModel: InventoryViewModel = hiltViewModel()
 ) {
     val games by viewModel.games.collectAsState()
@@ -170,6 +172,9 @@ fun InventoryScreen(
                     }
                     IconButton(onClick = onWishlistClick) {
                         Icon(Icons.Default.ShoppingCart, contentDescription = "Wishlist")
+                    }
+                    IconButton(onClick = onPlayedElsewhereClick) {
+                        Icon(Icons.Default.PlayCircle, contentDescription = "Played Elsewhere")
                     }
                     IconButton(onClick = onStatsClick) {
                         Icon(Icons.Default.BarChart, contentDescription = "Stats")

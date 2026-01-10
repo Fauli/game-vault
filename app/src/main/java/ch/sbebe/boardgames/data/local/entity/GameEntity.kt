@@ -30,6 +30,7 @@ data class GameEntity(
     val played: Boolean = false,
     val lastPlayedAt: Long? = null,
     val isWishlist: Boolean = false,
+    val isPlayedElsewhere: Boolean = false,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
     val categoriesJson: String? = null,

@@ -93,11 +93,13 @@ import coil.compose.AsyncImage
 fun GameDetailScreen(
     onNavigateBack: () -> Unit,
     isWishlistMode: Boolean = false,
+    isPlayedElsewhereMode: Boolean = false,
     viewModel: GameDetailViewModel = hiltViewModel()
 ) {
-    // Set wishlist mode in viewmodel
-    LaunchedEffect(isWishlistMode) {
+    // Set mode in viewmodel
+    LaunchedEffect(isWishlistMode, isPlayedElsewhereMode) {
         viewModel.setWishlistMode(isWishlistMode)
+        viewModel.setPlayedElsewhereMode(isPlayedElsewhereMode)
     }
 
     val state by viewModel.state.collectAsState()

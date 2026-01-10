@@ -78,6 +78,12 @@ class GameRepository @Inject constructor(
         }
     }
 
+    fun searchInventoryGames(query: String): Flow<List<Game>> {
+        return gameDao.searchInventoryGames(query).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
     suspend fun getGameById(id: String): Game? {
         return gameDao.getGameById(id)?.toDomain()
     }
@@ -219,6 +225,7 @@ class GameRepository @Inject constructor(
             played = played,
             lastPlayedAt = lastPlayedAt?.let { Instant.ofEpochMilli(it) },
             isWishlist = isWishlist,
+            isPlayedElsewhere = isPlayedElsewhere,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             categories = categoriesJson?.let {
@@ -257,6 +264,7 @@ class GameRepository @Inject constructor(
             played = played,
             lastPlayedAt = lastPlayedAt?.toEpochMilli(),
             isWishlist = isWishlist,
+            isPlayedElsewhere = isPlayedElsewhere,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
@@ -289,7 +297,11 @@ class GameRepository @Inject constructor(
     suspend fun moveToInventory(gameId: String) {
         val game = gameDao.getGameById(gameId)
         game?.let {
-            gameDao.updateGame(it.copy(isWishlist = false, updatedAt = System.currentTimeMillis()))
+            gameDao.updateGame(it.copy(
+                isWishlist = false,
+                isPlayedElsewhere = false,
+                updatedAt = System.currentTimeMillis()
+            ))
             triggerAutoBackupIfEnabled()
         }
     }
@@ -297,7 +309,32 @@ class GameRepository @Inject constructor(
     suspend fun moveToWishlist(gameId: String) {
         val game = gameDao.getGameById(gameId)
         game?.let {
-            gameDao.updateGame(it.copy(isWishlist = true, updatedAt = System.currentTimeMillis()))
+            gameDao.updateGame(it.copy(
+                isWishlist = true,
+                isPlayedElsewhere = false,
+                updatedAt = System.currentTimeMillis()
+            ))
+            triggerAutoBackupIfEnabled()
+        }
+    }
+
+    // Played elsewhere methods
+    fun getPlayedElsewhereGames(): Flow<List<Game>> {
+        return gameDao.getPlayedElsewhereGames().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getPlayedElsewhereCount(): Flow<Int> = gameDao.getPlayedElsewhereCount()
+
+    suspend fun moveToPlayedElsewhere(gameId: String) {
+        val game = gameDao.getGameById(gameId)
+        game?.let {
+            gameDao.updateGame(it.copy(
+                isWishlist = false,
+                isPlayedElsewhere = true,
+                updatedAt = System.currentTimeMillis()
+            ))
             triggerAutoBackupIfEnabled()
         }
     }

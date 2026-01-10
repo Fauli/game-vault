@@ -37,4 +37,10 @@ class WishlistViewModel @Inject constructor(
             repository.moveToInventory(gameId)
         }
     }
+
+    fun deleteGame(gameId: String) {
+        viewModelScope.launch {
+            repository.deleteGame(gameId)
+        }
+    }
 }

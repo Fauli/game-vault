@@ -13,12 +13,14 @@ import ch.sbebe.boardgames.ui.scan.CameraScreen
 import ch.sbebe.boardgames.ui.scan.ScanResultsScreen
 import ch.sbebe.boardgames.ui.settings.SettingsScreen
 import ch.sbebe.boardgames.ui.stats.StatsScreen
+import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereScreen
 import ch.sbebe.boardgames.ui.wishlist.WishlistScreen
 
 sealed class Screen(val route: String) {
     data object Inventory : Screen("inventory")
-    data object GameDetail : Screen("game/{gameId}?isWishlist={isWishlist}") {
-        fun createRoute(gameId: String, isWishlist: Boolean = false) = "game/$gameId?isWishlist=$isWishlist"
+    data object GameDetail : Screen("game/{gameId}?isWishlist={isWishlist}&isPlayedElsewhere={isPlayedElsewhere}") {
+        fun createRoute(gameId: String, isWishlist: Boolean = false, isPlayedElsewhere: Boolean = false) =
+            "game/$gameId?isWishlist=$isWishlist&isPlayedElsewhere=$isPlayedElsewhere"
     }
     data object Camera : Screen("camera")
     data object ScanResults : Screen("scan-results/{sessionId}") {
@@ -27,6 +29,7 @@ sealed class Screen(val route: String) {
     data object Settings : Screen("settings")
     data object Stats : Screen("stats")
     data object Wishlist : Screen("wishlist")
+    data object PlayedElsewhere : Screen("played-elsewhere")
 }
 
 @Composable
@@ -56,6 +59,9 @@ fun NavGraph(
                 },
                 onWishlistClick = {
                     navController.navigate(Screen.Wishlist.route)
+                },
+                onPlayedElsewhereClick = {
+                    navController.navigate(Screen.PlayedElsewhere.route)
                 }
             )
         }
@@ -69,15 +75,21 @@ fun NavGraph(
                 navArgument("isWishlist") {
                     type = NavType.BoolType
                     defaultValue = false
+                },
+                navArgument("isPlayedElsewhere") {
+                    type = NavType.BoolType
+                    defaultValue = false
                 }
             )
         ) { backStackEntry ->
             val isWishlist = backStackEntry.arguments?.getBoolean("isWishlist") ?: false
+            val isPlayedElsewhere = backStackEntry.arguments?.getBoolean("isPlayedElsewhere") ?: false
             GameDetailScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                isWishlistMode = isWishlist
+                isWishlistMode = isWishlist,
+                isPlayedElsewhereMode = isPlayedElsewhere
             )
         }
 
@@ -145,6 +157,20 @@ fun NavGraph(
                 },
                 onAddClick = {
                     navController.navigate(Screen.GameDetail.createRoute("new", isWishlist = true))
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(Screen.PlayedElsewhere.route) {
+            PlayedElsewhereScreen(
+                onGameClick = { gameId ->
+                    navController.navigate(Screen.GameDetail.createRoute(gameId, isPlayedElsewhere = true))
+                },
+                onAddClick = {
+                    navController.navigate(Screen.GameDetail.createRoute("new", isPlayedElsewhere = true))
                 },
                 onNavigateBack = {
                     navController.popBackStack()

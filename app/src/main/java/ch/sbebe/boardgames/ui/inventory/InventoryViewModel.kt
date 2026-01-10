@@ -223,11 +223,11 @@ class InventoryViewModel @Inject constructor(
     val games: StateFlow<List<Game>> = combine(
         combine(_searchQuery, _sortOrder) { query, sortOrder -> query to sortOrder }
             .flatMapLatest { (query, _) ->
-                // Always fetch all games, we'll sort in memory to support all sort options
+                // Fetch inventory games only (excludes wishlist and played elsewhere)
                 if (query.isBlank()) {
-                    repository.getAllGames()
+                    repository.getInventoryGames()
                 } else {
-                    repository.searchGames(query)
+                    repository.searchInventoryGames(query)
                 }
             },
         _sortOrder,

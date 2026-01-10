@@ -26,6 +26,9 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE isWishlist = 0 AND (title LIKE '%' || :query || '%' OR normalizedTitle LIKE '%' || :query || '%') ORDER BY title ASC")
     fun searchGames(query: String): Flow<List<GameEntity>>
 
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND (title LIKE '%' || :query || '%' OR normalizedTitle LIKE '%' || :query || '%') ORDER BY title ASC")
+    fun searchInventoryGames(query: String): Flow<List<GameEntity>>
+
     @Query("SELECT * FROM games WHERE id = :id")
     suspend fun getGameById(id: String): GameEntity?
 
@@ -51,14 +54,21 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE isWishlist = 1 ORDER BY title ASC")
     fun getWishlistGames(): Flow<List<GameEntity>>
 
-    @Query("SELECT * FROM games WHERE isWishlist = 0 ORDER BY title ASC")
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY title ASC")
     fun getInventoryGames(): Flow<List<GameEntity>>
 
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 1")
     fun getWishlistCount(): Flow<Int>
 
-    // Stats queries (inventory only)
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0")
+    // Played elsewhere queries
+    @Query("SELECT * FROM games WHERE isPlayedElsewhere = 1 ORDER BY CASE WHEN lastPlayedAt IS NULL THEN 1 ELSE 0 END, lastPlayedAt DESC, title ASC")
+    fun getPlayedElsewhereGames(): Flow<List<GameEntity>>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isPlayedElsewhere = 1")
+    fun getPlayedElsewhereCount(): Flow<Int>
+
+    // Stats queries (inventory only - excludes wishlist and played elsewhere)
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0")
     fun getTotalGameCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM games WHERE played = 1")
@@ -76,43 +86,43 @@ interface GameDao {
     @Query("SELECT * FROM games ORDER BY createdAt DESC LIMIT :limit")
     fun getRecentlyAddedGames(limit: Int): Flow<List<GameEntity>>
 
-    // Filter count queries (inventory only, excluding wishlist)
+    // Filter count queries (inventory only, excluding wishlist and played elsewhere)
     @Query("""
         SELECT COUNT(*) FROM games
-        WHERE isWishlist = 0
+        WHERE isWishlist = 0 AND isPlayedElsewhere = 0
         AND (minPlayers IS NULL OR minPlayers <= :playerCount)
         AND (maxPlayers IS NULL OR maxPlayers >= :playerCount)
     """)
     fun getCountForPlayerCount(playerCount: Int): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime < 30")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND playingTime IS NOT NULL AND playingTime < 30")
     fun getCountForQuickGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime >= 30 AND playingTime <= 60")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND playingTime IS NOT NULL AND playingTime >= 30 AND playingTime <= 60")
     fun getCountForMediumGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime > 60 AND playingTime <= 120")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND playingTime IS NOT NULL AND playingTime > 60 AND playingTime <= 120")
     fun getCountForLongGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND playingTime IS NOT NULL AND playingTime > 120")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND playingTime IS NOT NULL AND playingTime > 120")
     fun getCountForEpicGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight < 1.5")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND weight IS NOT NULL AND weight < 1.5")
     fun getCountForLightGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight >= 1.5 AND weight < 2.5")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND weight IS NOT NULL AND weight >= 1.5 AND weight < 2.5")
     fun getCountForMediumLightGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight >= 2.5 AND weight < 3.5")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND weight IS NOT NULL AND weight >= 2.5 AND weight < 3.5")
     fun getCountForMediumWeightGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND weight IS NOT NULL AND weight >= 3.5")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND weight IS NOT NULL AND weight >= 3.5")
     fun getCountForHeavyGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND played = 1")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 1")
     fun getCountForPlayedGames(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND played = 0")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 0")
     fun getCountForUnplayedGames(): Flow<Int>
 
     @Query("UPDATE games SET description = :description, updatedAt = :updatedAt WHERE id = :gameId")
