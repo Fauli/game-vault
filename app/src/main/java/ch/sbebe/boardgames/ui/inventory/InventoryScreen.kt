@@ -700,7 +700,8 @@ fun InventoryScreen(
                             onDeleteRequest = {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                 gameToDelete = game
-                            }
+                            },
+                            activePlayerCountFilter = filters.playerCount
                         )
                     }
                 }
@@ -753,7 +754,8 @@ private fun SwipeableGameListItem(
     tags: List<Tag>,
     onClick: () -> Unit,
     onTogglePlayed: () -> Unit,
-    onDeleteRequest: () -> Unit
+    onDeleteRequest: () -> Unit,
+    activePlayerCountFilter: Int? = null
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
@@ -841,7 +843,8 @@ private fun SwipeableGameListItem(
             GameListItem(
                 game = game,
                 tags = tags,
-                onClick = onClick
+                onClick = onClick,
+                activePlayerCountFilter = activePlayerCountFilter
             )
         }
     )
@@ -852,13 +855,29 @@ private fun SwipeableGameListItem(
 private fun GameListItem(
     game: Game,
     tags: List<Tag>,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    activePlayerCountFilter: Int? = null
 ) {
+    // Highlight if this game is "best" for the filtered player count:
+    // - bestPlayerCount matches the filter, OR
+    // - game only supports exactly that player count (e.g., a 2-player-only game when filtering for 2)
+    val isBestForFilter = activePlayerCountFilter != null && (
+        game.bestPlayerCount == activePlayerCountFilter ||
+        (game.minPlayers == activePlayerCountFilter && game.maxPlayers == activePlayerCountFilter)
+    )
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = if (isBestForFilter) {
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+            )
+        } else {
+            CardDefaults.cardColors()
+        }
     ) {
         Row(
             modifier = Modifier
