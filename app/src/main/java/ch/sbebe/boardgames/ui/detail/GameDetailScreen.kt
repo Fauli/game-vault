@@ -1428,6 +1428,13 @@ private fun BggSearchDialog(
 ) {
     var searchQuery by remember { mutableStateOf(initialQuery) }
 
+    // Auto-search when dialog opens with existing text
+    LaunchedEffect(Unit) {
+        if (initialQuery.isNotBlank()) {
+            onSearch(initialQuery)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Search BoardGameGeek") },
