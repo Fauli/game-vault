@@ -107,6 +107,9 @@ fun NavGraph(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
+                onNavigateToGame = { gameId ->
+                    navController.navigate(Screen.GameDetail.createRoute(gameId))
+                },
                 isWishlistMode = isWishlist,
                 isPlayedElsewhereMode = isPlayedElsewhere
             )

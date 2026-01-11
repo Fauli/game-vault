@@ -100,7 +100,8 @@ data class InventoryFilters(
     val played: PlayedFilter = PlayedFilter.ALL,
     val selectedTagIds: Set<String> = emptySet(),
     val selectedCategories: Set<String> = emptySet(),
-    val selectedMechanics: Set<String> = emptySet()
+    val selectedMechanics: Set<String> = emptySet(),
+    val showExpansions: Boolean = false  // Hidden by default
 ) {
     val activeCount: Int get() = listOf(
         playerCount != null,
@@ -109,7 +110,8 @@ data class InventoryFilters(
         played != PlayedFilter.ALL,
         selectedTagIds.isNotEmpty(),
         selectedCategories.isNotEmpty(),
-        selectedMechanics.isNotEmpty()
+        selectedMechanics.isNotEmpty(),
+        showExpansions  // Only counts when actively showing expansions
     ).count { it }
 }
 
@@ -118,7 +120,8 @@ data class FilterCounts(
     val playingTimeCounts: Map<PlayingTimeFilter, Int> = emptyMap(),
     val complexityCounts: Map<ComplexityFilter, Int> = emptyMap(),
     val playedCount: Int = 0,
-    val unplayedCount: Int = 0
+    val unplayedCount: Int = 0,
+    val expansionCount: Int = 0
 )
 
 @HiltViewModel
@@ -209,14 +212,16 @@ class InventoryViewModel @Inject constructor(
         playingTimeCountsFlow,
         complexityCountsFlow,
         repository.getCountForPlayedGames(),
-        repository.getCountForUnplayedGames()
-    ) { playerCounts, playingTimeCounts, complexityCounts, playedCount, unplayedCount ->
+        repository.getCountForUnplayedGames(),
+        repository.getExpansionCount()
+    ) { flows ->
         FilterCounts(
-            playerCounts = playerCounts,
-            playingTimeCounts = playingTimeCounts,
-            complexityCounts = complexityCounts,
-            playedCount = playedCount,
-            unplayedCount = unplayedCount
+            playerCounts = flows[0] as Map<Int, Int>,
+            playingTimeCounts = flows[1] as Map<PlayingTimeFilter, Int>,
+            complexityCounts = flows[2] as Map<ComplexityFilter, Int>,
+            playedCount = flows[3] as Int,
+            unplayedCount = flows[4] as Int,
+            expansionCount = flows[5] as Int
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterCounts())
 
@@ -264,9 +269,10 @@ class InventoryViewModel @Inject constructor(
                 game.categories.any { it in filters.selectedCategories }
             val matchesMechanics = filters.selectedMechanics.isEmpty() ||
                 game.mechanics.any { it in filters.selectedMechanics }
+            val matchesExpansion = filters.showExpansions || !game.isExpansion
 
             matchesPlayerCount && matchesPlayingTime && matchesComplexity &&
-                matchesPlayed && matchesTags && matchesCategories && matchesMechanics
+                matchesPlayed && matchesTags && matchesCategories && matchesMechanics && matchesExpansion
         }
 
         // Then sort
@@ -326,6 +332,10 @@ class InventoryViewModel @Inject constructor(
 
     fun onPlayedFilterChange(filter: PlayedFilter) {
         _filters.value = _filters.value.copy(played = filter)
+    }
+
+    fun onShowExpansionsChange(show: Boolean) {
+        _filters.value = _filters.value.copy(showExpansions = show)
     }
 
     fun onTagFilterToggle(tagId: String) {

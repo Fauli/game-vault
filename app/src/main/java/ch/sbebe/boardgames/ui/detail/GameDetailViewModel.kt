@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,7 +102,12 @@ data class GameDetailState(
     val parentGameName: String? = null,  // From BGG, shown when parent not in collection
     val expansions: List<Game> = emptyList(),  // Owned expansions
     val bggExpansions: List<BggExpansionInfo> = emptyList(),  // All expansions from BGG
-    val isLoadingBggExpansions: Boolean = false
+    val isLoadingBggExpansions: Boolean = false,
+    // Parent picker dialog state
+    val showParentPickerDialog: Boolean = false,
+    val parentPickerResults: List<Game> = emptyList(),
+    val isSearchingParent: Boolean = false,
+    val isAddingExpansion: Boolean = false
 ) {
     val lastPlayedDisplay: String
         get() {
@@ -370,6 +376,123 @@ class GameDetailViewModel @Inject constructor(
 
     fun onNotesChange(notes: String) {
         _state.update { it.copy(notes = notes) }
+    }
+
+    fun onIsExpansionChange(isExpansion: Boolean) {
+        _state.update { it.copy(isExpansion = isExpansion) }
+    }
+
+    // Parent picker functions
+    fun showParentPicker() {
+        _state.update { it.copy(showParentPickerDialog = true) }
+        loadBaseGamesForPicker("")
+    }
+
+    fun hideParentPicker() {
+        _state.update {
+            it.copy(
+                showParentPickerDialog = false,
+                parentPickerResults = emptyList(),
+                isSearchingParent = false
+            )
+        }
+    }
+
+    fun searchBaseGames(query: String) {
+        _state.update { it.copy(isSearchingParent = true) }
+        loadBaseGamesForPicker(query)
+    }
+
+    private fun loadBaseGamesForPicker(query: String) {
+        viewModelScope.launch {
+            val flow = if (query.isBlank()) {
+                repository.getInventoryGames()
+            } else {
+                repository.searchInventoryGames(query)
+            }
+            val games = flow.first()
+            // Filter to only non-expansions (potential parents)
+            val baseGames = games.filter { !it.isExpansion }
+            _state.update {
+                it.copy(
+                    parentPickerResults = baseGames,
+                    isSearchingParent = false
+                )
+            }
+        }
+    }
+
+    fun selectParentGame(parent: Game) {
+        viewModelScope.launch {
+            if (gameId != null && gameId != "new") {
+                repository.setParentGame(gameId, parent.id)
+            }
+            _state.update {
+                it.copy(
+                    parentGameId = parent.id,
+                    parentGame = parent,
+                    parentBggId = parent.bggId,
+                    showParentPickerDialog = false,
+                    parentPickerResults = emptyList()
+                )
+            }
+        }
+    }
+
+    fun clearParentGame() {
+        viewModelScope.launch {
+            if (gameId != null && gameId != "new") {
+                repository.setParentGame(gameId, null)
+            }
+            _state.update {
+                it.copy(
+                    parentGameId = null,
+                    parentGame = null,
+                    showParentPickerDialog = false,
+                    parentPickerResults = emptyList()
+                )
+            }
+        }
+    }
+
+    fun addExpansionToCollection(bggExpansion: BggExpansionInfo) {
+        viewModelScope.launch {
+            _state.update { it.copy(isAddingExpansion = true) }
+            try {
+                val detailsResult = bggRepository.getGameDetails(bggExpansion.bggId)
+                detailsResult.onSuccess { details ->
+                    // Create the game in collection
+                    val newGame = repository.createGameWithBgg(
+                        title = details.name,
+                        bggId = bggExpansion.bggId,
+                        bggRating = details.rating,
+                        minPlayers = details.minPlayers,
+                        maxPlayers = details.maxPlayers,
+                        yearPublished = details.yearPublished,
+                        playingTime = details.playingTime,
+                        weight = details.weight,
+                        description = details.description,
+                        bggImageUrl = details.imageUrl,
+                        categories = details.categories,
+                        mechanics = details.mechanics,
+                        isExpansion = true,
+                        parentBggId = _state.value.bggId
+                    )
+                    // Link to this game as parent
+                    if (gameId != null && gameId != "new") {
+                        repository.setParentGame(newGame.id, gameId)
+                    }
+                    // Refresh BGG expansions list to show updated ownership
+                    _state.value.bggId?.let { loadBggExpansions(it) }
+                }.onFailure { error ->
+                    _state.update { it.copy(error = "Failed to add expansion: ${error.message}") }
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(error = "Failed to add expansion: ${e.message}") }
+            } finally {
+                _state.update { it.copy(isAddingExpansion = false) }
+            }
+        }
     }
 
     fun onMinPlayersChange(minPlayers: Int?) {

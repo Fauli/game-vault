@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -694,6 +695,42 @@ fun InventoryScreen(
                         }
                     }
                 }
+
+                // Expansions filter (show/hide expansions)
+                if (filterCounts.expansionCount > 0) {
+                    item {
+                        FilterChip(
+                            selected = filters.showExpansions,
+                            onClick = { viewModel.onShowExpansionsChange(!filters.showExpansions) },
+                            label = {
+                                Text(
+                                    if (filters.showExpansions)
+                                        "Expansions (${filterCounts.expansionCount})"
+                                    else
+                                        "Expansions"
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Extension,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.showExpansions) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Hide expansions",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.onShowExpansionsChange(false) }
+                                    )
+                                }
+                            } else null
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -1275,6 +1312,42 @@ fun InventoryContent(
                             }
                         }
                     }
+                }
+            }
+
+            // Expansions filter (show/hide expansions)
+            if (filterCounts.expansionCount > 0) {
+                item {
+                    FilterChip(
+                        selected = filters.showExpansions,
+                        onClick = { viewModel.onShowExpansionsChange(!filters.showExpansions) },
+                        label = {
+                            Text(
+                                if (filters.showExpansions)
+                                    "Expansions (${filterCounts.expansionCount})"
+                                else
+                                    "Expansions"
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Extension,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (filters.showExpansions) {
+                            {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Hide expansions",
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clickable { viewModel.onShowExpansionsChange(false) }
+                                )
+                            }
+                        } else null
+                    )
                 }
             }
         }

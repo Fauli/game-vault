@@ -30,11 +30,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -86,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.bgg.BggMatch
+import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.SelectableTagChip
 import ch.sbebe.boardgames.ui.components.TagChip
 import coil.compose.AsyncImage
@@ -95,6 +99,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun GameDetailScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToGame: (String) -> Unit = {},
     isWishlistMode: Boolean = false,
     isPlayedElsewhereMode: Boolean = false,
     viewModel: GameDetailViewModel = hiltViewModel()
@@ -1359,7 +1364,15 @@ fun GameDetailScreen(
                                 ) {
                                     state.bggExpansions.forEach { expansion ->
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .let { mod ->
+                                                    if (expansion.isOwned && expansion.ownedGameId != null) {
+                                                        mod.clickable { onNavigateToGame(expansion.ownedGameId!!) }
+                                                    } else {
+                                                        mod
+                                                    }
+                                                },
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Box(
@@ -1393,12 +1406,36 @@ fun GameDetailScreen(
                                                     )
                                                 }
                                             }
-                                            if (expansion.isOwned) {
-                                                Text(
-                                                    text = "Owned",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
+                                            when {
+                                                expansion.isOwned && expansion.ownedGameId != null -> {
+                                                    Icon(
+                                                        Icons.AutoMirrored.Filled.ArrowForward,
+                                                        contentDescription = "Go to expansion",
+                                                        modifier = Modifier.size(18.dp),
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                                !expansion.isOwned -> {
+                                                    TextButton(
+                                                        onClick = { viewModel.addExpansionToCollection(expansion) },
+                                                        enabled = !state.isAddingExpansion
+                                                    ) {
+                                                        if (state.isAddingExpansion) {
+                                                            CircularProgressIndicator(
+                                                                modifier = Modifier.size(14.dp),
+                                                                strokeWidth = 2.dp
+                                                            )
+                                                        } else {
+                                                            Icon(
+                                                                Icons.Default.Add,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text("Add", style = MaterialTheme.typography.labelSmall)
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1418,6 +1455,130 @@ fun GameDetailScreen(
                         .height(120.dp),
                     maxLines = 5
                 )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Expansion & Base Game Card
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        // Header
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Extension,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Expansion & Base Game",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Expansion toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "This is an expansion",
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    text = "Mark this game as an expansion/add-on",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = state.isExpansion,
+                                onCheckedChange = viewModel::onIsExpansionChange
+                            )
+                        }
+
+                        // If expansion: show parent game info
+                        if (state.isExpansion) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider()
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            when {
+                                state.parentGame != null -> {
+                                    ParentGameRow(
+                                        game = state.parentGame!!,
+                                        onClick = { onNavigateToGame(state.parentGame!!.id) }
+                                    )
+                                }
+                                state.parentGameName != null -> {
+                                    ParentGameNotOwnedRow(name = state.parentGameName!!)
+                                }
+                                else -> {
+                                    Text(
+                                        text = "No base game linked",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            TextButton(
+                                onClick = viewModel::showParentPicker,
+                                modifier = Modifier.align(Alignment.Start)
+                            ) {
+                                Icon(
+                                    if (state.parentGame != null || state.parentGameName != null)
+                                        Icons.Default.Search
+                                    else
+                                        Icons.Default.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    if (state.parentGame != null || state.parentGameName != null)
+                                        "Change Base Game"
+                                    else
+                                        "Link to Base Game"
+                                )
+                            }
+                        }
+
+                        // If base game: show owned expansions
+                        if (!state.isExpansion && state.expansions.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider()
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                text = "Owned Expansions (${state.expansions.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            state.expansions.forEach { expansion ->
+                                OwnedExpansionRow(
+                                    expansion = expansion,
+                                    onClick = { onNavigateToGame(expansion.id) }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -1442,5 +1603,299 @@ fun GameDetailScreen(
                 }
             }
         }
+    }
+
+    // Parent Picker Dialog
+    if (state.showParentPickerDialog) {
+        ParentGamePickerDialog(
+            currentParentId = state.parentGameId,
+            games = state.parentPickerResults,
+            isSearching = state.isSearchingParent,
+            onSearch = viewModel::searchBaseGames,
+            onSelect = viewModel::selectParentGame,
+            onClear = viewModel::clearParentGame,
+            onDismiss = viewModel::hideParentPicker
+        )
+    }
+}
+
+@Composable
+private fun ParentGamePickerDialog(
+    currentParentId: String?,
+    games: List<Game>,
+    isSearching: Boolean,
+    onSearch: (String) -> Unit,
+    onSelect: (Game) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Select Base Game") },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = {
+                        searchQuery = it
+                        onSearch(it)
+                    },
+                    label = { Text("Search your collection") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, null) }
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (isSearching) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    }
+                } else if (games.isEmpty()) {
+                    Text(
+                        text = if (searchQuery.isBlank()) "No base games in collection" else "No matching games found",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.height(300.dp)) {
+                        items(games) { game ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(game) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val imageModel = game.localBggImagePath ?: game.bggImageUrl ?: game.nicePhotoUri
+                                    if (imageModel != null) {
+                                        AsyncImage(
+                                            model = imageModel,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Default.Extension,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = game.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    game.yearPublished?.let {
+                                        Text(
+                                            text = "($it)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                if (game.id == currentParentId) {
+                                    Icon(
+                                        Icons.Default.Star,
+                                        contentDescription = "Currently selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (currentParentId != null) {
+                TextButton(onClick = onClear) {
+                    Text("Remove Link", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun ParentGameRow(
+    game: Game,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            val imageModel = game.localBggImagePath ?: game.bggImageUrl ?: game.nicePhotoUri
+            if (imageModel != null) {
+                AsyncImage(
+                    model = imageModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    Icons.Default.Extension,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Base Game",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = game.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = "Go to base game",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ParentGameNotOwnedRow(
+    name: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Extension,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Base Game",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "Not in collection",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
+    }
+}
+
+@Composable
+private fun OwnedExpansionRow(
+    expansion: Game,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            val imageModel = expansion.localBggImagePath ?: expansion.bggImageUrl ?: expansion.nicePhotoUri
+            if (imageModel != null) {
+                AsyncImage(
+                    model = imageModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    Icons.Default.Extension,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = expansion.title,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = "Go to expansion",
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
