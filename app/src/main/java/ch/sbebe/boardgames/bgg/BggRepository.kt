@@ -36,6 +36,11 @@ class BggRepository @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    // In-memory cache for hot games (1 hour TTL)
+    private var cachedHotGames: List<BggHotGame>? = null
+    private var hotGamesCacheTime: Long = 0
+    private val hotGamesCacheTtl = 60 * 60 * 1000L // 1 hour
+
     private fun shouldUseScraper(): Boolean {
         val source = settingsRepository.getBggDataSource()
         Log.d(TAG, "BGG data source: $source, shouldUseScraper: ${source == BggDataSource.SCRAPER}")
@@ -137,6 +142,43 @@ class BggRepository @Inject constructor(
         // Cache the result
         result.onSuccess { details ->
             bggCacheDao.insertGameCache(details.toCacheEntity())
+        }
+
+        return result
+    }
+
+    suspend fun getHotGames(forceRefresh: Boolean = false): Result<List<BggHotGame>> {
+        // Check in-memory cache first
+        if (!forceRefresh && cachedHotGames != null) {
+            val cacheAge = System.currentTimeMillis() - hotGamesCacheTime
+            if (cacheAge < hotGamesCacheTtl) {
+                Log.d(TAG, "Returning ${cachedHotGames!!.size} cached hot games")
+                return Result.success(cachedHotGames!!)
+            }
+        }
+
+        // If offline and we have any cached data, return it
+        if (!networkMonitor.isCurrentlyOnline()) {
+            if (cachedHotGames != null) {
+                Log.d(TAG, "Offline, returning stale cached hot games")
+                return Result.success(cachedHotGames!!)
+            }
+            return Result.failure(BggError.NetworkError(Exception("No internet connection")))
+        }
+
+        // Fetch from network using configured data source
+        Log.d(TAG, "Fetching hot games from network, using scraper: ${shouldUseScraper()}")
+        val result = if (shouldUseScraper()) {
+            bggScraper.getHotGames()
+        } else {
+            bggApi.getHotGames()
+        }
+
+        // Cache the result
+        result.onSuccess { games ->
+            cachedHotGames = games
+            hotGamesCacheTime = System.currentTimeMillis()
+            Log.d(TAG, "Cached ${games.size} hot games")
         }
 
         return result

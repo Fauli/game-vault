@@ -419,4 +419,104 @@ class BggScraper @Inject constructor(
                 match.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: match.value
             }
     }
+
+    /**
+     * Get hot/trending games by scraping BGG's top ranked games page.
+     * The /browse/boardgame page is server-rendered and contains the top games in HTML tables.
+     * Note: This returns top-ranked games, not the "hotness" list (which requires the XML API).
+     */
+    suspend fun getHotGames(): Result<List<BggHotGame>> {
+        return try {
+            Log.d(TAG, "Fetching BGG top games via scraper")
+            // Use the browse page which is server-rendered (unlike /hotness which is JS-rendered)
+            val url = "$BASE_URL/browse/boardgame"
+
+            val response = httpClient.get(url) {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                header(HttpHeaders.Accept, "text/html")
+            }
+
+            if (!response.status.isSuccess()) {
+                Log.e(TAG, "Top games request failed with status: ${response.status}")
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+            }
+
+            val html = response.bodyAsText()
+            Log.d(TAG, "Received HTML response, length: ${html.length}")
+
+            val hotGames = parseTopGamesFromHtml(html)
+            Log.d(TAG, "Parsed ${hotGames.size} top games")
+            Result.success(hotGames)
+        } catch (e: Exception) {
+            Log.e(TAG, "Top games fetch error: ${e.message}", e)
+            Result.failure(BggError.NetworkError(e))
+        }
+    }
+
+    /**
+     * Parse top games from the BGG browse page HTML.
+     * Format: <tr> with rank, thumbnail, game link with ID, title, year, and ratings
+     */
+    private fun parseTopGamesFromHtml(html: String): List<BggHotGame> {
+        val results = mutableListOf<BggHotGame>()
+        var currentRank = 0
+
+        try {
+            // Split by table rows
+            val rows = html.split(Regex("<tr[^>]*>", RegexOption.IGNORE_CASE))
+            Log.d(TAG, "Found ${rows.size} potential rows")
+
+            for (row in rows) {
+                // Skip rows that don't contain a boardgame link
+                if (!row.contains("/boardgame/")) continue
+
+                // Extract game ID and name from the primary link (the one with the game title)
+                // Look for the pattern: <a href="/boardgame/ID/slug">Game Name</a>
+                val gameMatch = Regex(
+                    """<a\s[^>]*href="/boardgame/(\d+)/[^"]*"[^>]*>\s*([^<]+?)\s*</a>""",
+                    RegexOption.IGNORE_CASE
+                ).find(row)
+
+                if (gameMatch == null) continue
+
+                val bggId = gameMatch.groupValues[1].toIntOrNull() ?: continue
+                val name = decodeHtmlEntities(gameMatch.groupValues[2].trim())
+
+                if (name.isBlank()) continue
+
+                // Increment rank for each valid game found
+                currentRank++
+
+                // Extract thumbnail - look for geekdo-images URL
+                val thumbnailMatch = Regex(
+                    """src="(https?://cf\.geekdo-images\.com[^"]+)"""",
+                    RegexOption.IGNORE_CASE
+                ).find(row)
+                val thumbnail = thumbnailMatch?.groupValues?.get(1)
+
+                // Extract year - usually in parentheses like (2018)
+                val yearMatch = Regex("""\((\d{4})\)""").find(row)
+                val year = yearMatch?.groupValues?.get(1)?.toIntOrNull()
+
+                results.add(
+                    BggHotGame(
+                        rank = currentRank,
+                        bggId = bggId,
+                        name = name,
+                        thumbnail = thumbnail,
+                        yearPublished = year
+                    )
+                )
+                Log.d(TAG, "Parsed game: #$currentRank - $name (ID: $bggId, year: $year)")
+
+                // Stop after 50 games
+                if (results.size >= 50) break
+            }
+
+            Log.d(TAG, "Total games parsed: ${results.size}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error parsing top games HTML: ${e.message}", e)
+        }
+        return results
+    }
 }

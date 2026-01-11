@@ -3,10 +3,12 @@ package ch.sbebe.boardgames.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,6 +42,12 @@ enum class BottomNavItem(
         label = "Played",
         icon = Icons.Outlined.People,
         selectedIcon = Icons.Filled.People
+    ),
+    Discover(
+        route = "tab/discover",
+        label = "Discover",
+        icon = Icons.Outlined.Explore,
+        selectedIcon = Icons.Filled.Explore
     ),
     Stats(
         route = "tab/stats",

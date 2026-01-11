@@ -120,7 +120,8 @@ class GameRepository @Inject constructor(
         categories: List<String> = emptyList(),
         mechanics: List<String> = emptyList(),
         isExpansion: Boolean = false,
-        parentBggId: Int? = null
+        parentBggId: Int? = null,
+        isWishlist: Boolean = false
     ): Game {
         // Check for existing game with this BGG ID
         val existing = gameDao.getGameByBggId(bggId)
@@ -151,6 +152,7 @@ class GameRepository @Inject constructor(
             mechanicsJson = mechanicsJson,
             isExpansion = isExpansion,
             parentBggId = parentBggId,
+            isWishlist = isWishlist,
             createdAt = now,
             updatedAt = now
         )

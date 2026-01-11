@@ -121,4 +121,69 @@ class GameRecommendationGenerator @Inject constructor(
     fun hasAiProvider(): Boolean {
         return settingsRepository.hasAnthropicApiKey() || settingsRepository.hasOpenAIApiKey()
     }
+
+    /**
+     * Generate recommendations based on a collection of games the user owns.
+     * Takes a list of game titles and generates recommendations for games they might enjoy.
+     */
+    suspend fun generateCollectionRecommendations(
+        ownedGames: List<String>,
+        categories: List<String> = emptyList(),
+        mechanics: List<String> = emptyList()
+    ): Result<List<String>> {
+        if (ownedGames.isEmpty()) {
+            return Result.success(emptyList())
+        }
+
+        val prompt = buildCollectionPrompt(ownedGames, categories, mechanics)
+
+        val selectedModel = settingsRepository.getAiModel()
+        val claudeKey = settingsRepository.getAnthropicApiKey()
+        val openAiKey = settingsRepository.getOpenAIApiKey()
+
+        val result = when (selectedModel) {
+            AiModel.CLAUDE_HAIKU -> when {
+                !claudeKey.isNullOrBlank() -> generateWithClaude(claudeKey, prompt)
+                !openAiKey.isNullOrBlank() -> generateWithOpenAi(openAiKey, prompt)
+                else -> return Result.failure(AiError.NoApiKey("Claude API key not configured. Please add it in Settings."))
+            }
+            AiModel.GPT_5 -> when {
+                !openAiKey.isNullOrBlank() -> generateWithOpenAi(openAiKey, prompt, OpenAiApi.MODEL_GPT5)
+                !claudeKey.isNullOrBlank() -> generateWithClaude(claudeKey, prompt)
+                else -> return Result.failure(AiError.NoApiKey("OpenAI API key not configured. Please add it in Settings."))
+            }
+        }
+
+        return result.map { parseRecommendations(it) }
+    }
+
+    private fun buildCollectionPrompt(
+        ownedGames: List<String>,
+        categories: List<String>,
+        mechanics: List<String>
+    ): String {
+        // Take up to 15 games to keep the prompt reasonable
+        val gameSample = ownedGames.take(15)
+
+        return buildString {
+            append("Based on this board game collection:\n")
+            gameSample.forEach { append("- $it\n") }
+            if (ownedGames.size > 15) {
+                append("(and ${ownedGames.size - 15} more games)\n")
+            }
+            append("\n")
+
+            if (categories.isNotEmpty()) {
+                append("Favorite categories: ${categories.take(5).joinToString(", ")}\n")
+            }
+            if (mechanics.isNotEmpty()) {
+                append("Favorite mechanics: ${mechanics.take(5).joinToString(", ")}\n")
+            }
+
+            append("\nRecommend 5 board games this person would likely enjoy that are NOT in their collection.\n")
+            append("Consider the themes, mechanics, and complexity of their collection.\n")
+            append("Focus on well-rated games that complement their existing games.\n")
+            append("Respond with ONLY 5 game titles, one per line, no numbering or bullets.")
+        }
+    }
 }

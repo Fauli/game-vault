@@ -46,6 +46,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ch.sbebe.boardgames.R
+import ch.sbebe.boardgames.ui.discover.DiscoverContent
+import ch.sbebe.boardgames.ui.discover.DiscoverViewModel
 import ch.sbebe.boardgames.ui.inventory.InventoryContent
 import ch.sbebe.boardgames.ui.inventory.InventoryViewModel
 import ch.sbebe.boardgames.ui.inventory.SortOrder
@@ -58,7 +60,7 @@ import ch.sbebe.boardgames.ui.wishlist.WishlistSortOrder
 import ch.sbebe.boardgames.ui.wishlist.WishlistViewModel
 
 /**
- * Main screen with bottom navigation bar containing 4 tabs.
+ * Main screen with bottom navigation bar containing 5 tabs.
  *
  * Architecture:
  * - ViewModels own all screen state (sort order, filters, etc.)
@@ -83,6 +85,7 @@ fun MainScreen(
     val inventoryViewModel: InventoryViewModel = hiltViewModel()
     val wishlistViewModel: WishlistViewModel = hiltViewModel()
     val playedElsewhereViewModel: PlayedElsewhereViewModel = hiltViewModel()
+    val discoverViewModel: DiscoverViewModel = hiltViewModel()
 
     // Read state from ViewModels for TopAppBar display
     val inventorySortOrder by inventoryViewModel.sortOrder.collectAsState()
@@ -124,6 +127,9 @@ fun MainScreen(
                         onShowSortMenuChange = { showSortMenu = it },
                         onSortOrderChange = { playedElsewhereViewModel.onSortOrderChange(it) }
                     )
+                }
+                BottomNavItem.Discover -> {
+                    TopAppBar(title = { LogoTitle("Discover") })
                 }
                 BottomNavItem.Stats -> {
                     TopAppBar(title = { LogoTitle("Collection Stats") })
@@ -193,6 +199,9 @@ fun MainScreen(
                         Icon(Icons.Default.Add, contentDescription = "Add played game")
                     }
                 }
+                BottomNavItem.Discover -> {
+                    // No FAB for Discover - pull to refresh is used instead
+                }
                 BottomNavItem.Stats -> {
                     // No FAB for Stats
                 }
@@ -226,6 +235,11 @@ fun MainScreen(
                 PlayedElsewhereContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, false, true) },
                     viewModel = playedElsewhereViewModel
+                )
+            }
+            composable(BottomNavItem.Discover.route) {
+                DiscoverContent(
+                    viewModel = discoverViewModel
                 )
             }
             composable(BottomNavItem.Stats.route) {

@@ -82,6 +82,86 @@ class BggApi @Inject constructor(
         }
     }
 
+    suspend fun getHotGames(): Result<List<BggHotGame>> {
+        return try {
+            Log.d(TAG, "Fetching BGG hot games")
+            val response = httpClient.get("$BASE_URL/hot") {
+                header(HttpHeaders.UserAgent, USER_AGENT)
+                url {
+                    parameters.append("type", "boardgame")
+                }
+            }
+
+            if (!response.status.isSuccess()) {
+                Log.e(TAG, "BGG hot games request failed with status: ${response.status}")
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+            }
+
+            val xml = response.bodyAsText()
+            Log.d(TAG, "BGG hot response length: ${xml.length}")
+            val results = parseHotGames(xml)
+            Log.d(TAG, "Parsed ${results.size} hot games")
+            Result.success(results)
+        } catch (e: Exception) {
+            Log.e(TAG, "BGG hot games error: ${e::class.simpleName}: ${e.message}", e)
+            Result.failure(BggError.NetworkError(e))
+        }
+    }
+
+    private fun parseHotGames(xml: String): List<BggHotGame> {
+        val results = mutableListOf<BggHotGame>()
+        val parser = Xml.newPullParser()
+        parser.setInput(StringReader(xml))
+
+        var eventType = parser.eventType
+        var currentRank: Int? = null
+        var currentId: Int? = null
+        var currentName: String? = null
+        var currentThumbnail: String? = null
+        var currentYear: Int? = null
+
+        while (eventType != XmlPullParser.END_DOCUMENT) {
+            when (eventType) {
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "item" -> {
+                            currentRank = parser.getAttributeValue(null, "rank")?.toIntOrNull()
+                            currentId = parser.getAttributeValue(null, "id")?.toIntOrNull()
+                            currentName = null
+                            currentThumbnail = null
+                            currentYear = null
+                        }
+                        "name" -> {
+                            currentName = parser.getAttributeValue(null, "value")
+                        }
+                        "thumbnail" -> {
+                            currentThumbnail = parser.getAttributeValue(null, "value")
+                        }
+                        "yearpublished" -> {
+                            currentYear = parser.getAttributeValue(null, "value")?.toIntOrNull()
+                        }
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    if (parser.name == "item" && currentRank != null && currentId != null && currentName != null) {
+                        results.add(
+                            BggHotGame(
+                                rank = currentRank,
+                                bggId = currentId,
+                                name = currentName,
+                                thumbnail = currentThumbnail,
+                                yearPublished = currentYear
+                            )
+                        )
+                    }
+                }
+            }
+            eventType = parser.next()
+        }
+
+        return results
+    }
+
     private fun parseSearchResults(xml: String): List<BggSearchResult> {
         val results = mutableListOf<BggSearchResult>()
         val parser = Xml.newPullParser()

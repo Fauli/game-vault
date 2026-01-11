@@ -7,6 +7,14 @@ data class BggSearchResult(
     val isExpansion: Boolean = false
 )
 
+data class BggHotGame(
+    val rank: Int,
+    val bggId: Int,
+    val name: String,
+    val thumbnail: String?,
+    val yearPublished: Int?
+)
+
 data class BggGameDetails(
     val id: Int,
     val name: String,
