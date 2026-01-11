@@ -43,7 +43,9 @@ data class ScanResultsState(
     val error: String? = null,
     val needsClaudeApiKey: Boolean = false,
     val needsOpenAiApiKey: Boolean = false,
-    val hasAnalysisFailed: Boolean = false
+    val hasAnalysisFailed: Boolean = false,
+    val hasAnalyzed: Boolean = false,
+    val gamesAddedCount: Int = 0
 )
 
 @HiltViewModel
@@ -220,7 +222,8 @@ class ScanResultsViewModel @Inject constructor(
         _state.update {
             it.copy(
                 isFetchingBgg = false,
-                detections = detectionsWithBgg
+                detections = detectionsWithBgg,
+                hasAnalyzed = true
             )
         }
     }
@@ -267,10 +270,11 @@ class ScanResultsViewModel @Inject constructor(
                     gameRepository.downloadBggImage(game.id, url)
                 }
 
-                // Remove from list
+                // Remove from list and increment count
                 _state.update { state ->
                     state.copy(
-                        detections = state.detections.filter { it.detection.id != detection.id }
+                        detections = state.detections.filter { it.detection.id != detection.id },
+                        gamesAddedCount = state.gamesAddedCount + 1
                     )
                 }
             } catch (e: Exception) {
@@ -299,6 +303,7 @@ class ScanResultsViewModel @Inject constructor(
     fun confirmAll() {
         viewModelScope.launch {
             val currentDetections = _state.value.detections.filter { !it.existsInLibrary }.toList()
+            var addedCount = 0
             for (detectionWithBgg in currentDetections) {
                 try {
                     val detection = detectionWithBgg.detection
@@ -332,6 +337,7 @@ class ScanResultsViewModel @Inject constructor(
                     }
 
                     scanRepository.confirmDetection(detection.id, game.id)
+                    addedCount++
 
                     // Download BGG image if available
                     imageUrl?.let { url ->
@@ -341,7 +347,12 @@ class ScanResultsViewModel @Inject constructor(
                     // Continue with others
                 }
             }
-            _state.update { it.copy(detections = emptyList(), isComplete = true) }
+            _state.update {
+                it.copy(
+                    detections = emptyList(),
+                    gamesAddedCount = it.gamesAddedCount + addedCount
+                )
+            }
         }
     }
 

@@ -372,12 +372,59 @@ fun ScanResultsScreen(
                     }
                 }
 
-                // Empty state after all processed
-                if (state.detections.isEmpty() && !state.isAnalyzing && state.imageUri != null) {
+                // Completion state - shown after all games have been processed
+                if (state.hasAnalyzed && state.detections.isEmpty() && !state.isAnalyzing && !state.isFetchingBgg) {
                     item {
-                        // Check if we've already analyzed
-                        if (state.detections.isEmpty()) {
-                            // Show done button if we've processed detections
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = if (state.gamesAddedCount > 0) {
+                                        "${state.gamesAddedCount} game${if (state.gamesAddedCount > 1) "s" else ""} added!"
+                                    } else {
+                                        "All done!"
+                                    },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Button(
+                                    onClick = { viewModel.done() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Back to Inventory")
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = onRetakePhoto,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(
+                                        Icons.Default.CameraAlt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Scan Another")
+                                }
+                            }
                         }
                     }
                 }

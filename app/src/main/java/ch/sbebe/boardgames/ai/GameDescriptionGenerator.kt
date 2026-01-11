@@ -60,6 +60,7 @@ class GameDescriptionGenerator @Inject constructor(
             year?.let { append(" ($it)") }
         }
 
+        // Context for the AI (helps quality, but shouldn't be repeated in output)
         val context = buildString {
             playerCount?.let { append("Player count: $it. ") }
             playingTime?.let { append("Playing time: $it. ") }
@@ -68,13 +69,17 @@ class GameDescriptionGenerator @Inject constructor(
         }.trim()
 
         return buildString {
-            append("Write a 2-3 sentence description for the board game $gameInfo.\n")
-            append("Include: what the game is about and its core gameplay.\n")
-            append("Keep it crisp and helpful for someone deciding what to play.\n")
+            append("Write a 2-4 sentence description for the board game $gameInfo.\n\n")
             if (context.isNotEmpty()) {
-                append("\nGame details: $context\n")
+                append("Context (for your understanding, don't repeat): $context\n\n")
             }
-            append("\nRespond with ONLY the description, no quotes or labels.")
+            append("Focus on:\n")
+            append("- The theme/setting and what you DO in the game, what is it about, whats the core gameplay\n")
+            append("- The vibe: competitive, cooperative, social, thinky, chaotic, relaxed?\n")
+            append("- Who it's great for: party groups, strategy lovers, families, couples?\n\n")
+            append("- Keep it crisp and helpful for someone deciding what to play\n\n")
+            append("DO NOT mention: playing time, BGG rating - I already have that info.\n\n")
+            append("Respond with ONLY the description, no quotes or labels.")
         }
     }
 
