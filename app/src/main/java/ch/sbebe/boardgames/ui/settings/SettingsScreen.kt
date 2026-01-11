@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.ui.settings
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
@@ -217,6 +219,33 @@ fun SettingsScreen(
             snackbarHostState.showSnackbar(message)
             viewModel.clearRestoreResult()
         }
+    }
+
+    // Launch share intent when report is generated
+    LaunchedEffect(state.reportUri) {
+        state.reportUri?.let { uri ->
+            val mimeType = when (state.reportFormat) {
+                ch.sbebe.boardgames.data.report.ReportFormat.PDF -> "application/pdf"
+                else -> "image/png"
+            }
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "Share Collection Report"))
+            viewModel.clearReportUri()
+        }
+    }
+
+    // Report options dialog
+    if (state.showReportDialog) {
+        ReportOptionsDialog(
+            inventoryCount = state.inventoryCount,
+            wishlistCount = state.wishlistCount,
+            onGenerate = { options -> viewModel.generateReport(options) },
+            onDismiss = { viewModel.dismissReportDialog() }
+        )
     }
 
     Scaffold(
@@ -1000,6 +1029,65 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Share Collection section
+            Card(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = "Share",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Share Collection",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Generate a shareable image of your games",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    FilledTonalButton(
+                        onClick = { viewModel.showReportDialog() },
+                        enabled = !state.isGeneratingReport,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (state.isGeneratingReport) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Generating...")
+                        } else {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Generate Fancy Report")
                         }
                     }
                 }

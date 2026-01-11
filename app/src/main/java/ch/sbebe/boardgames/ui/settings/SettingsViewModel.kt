@@ -7,6 +7,10 @@ import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.backup.ImportResult
 import ch.sbebe.boardgames.data.backup.MergeStrategy
 import ch.sbebe.boardgames.data.local.entity.TagEntity
+import ch.sbebe.boardgames.data.report.ReportFormat
+import ch.sbebe.boardgames.data.report.ReportOptions
+import ch.sbebe.boardgames.data.report.ReportRepository
+import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.data.settings.AiModel
 import ch.sbebe.boardgames.data.settings.BggDataSource
@@ -18,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,14 +45,23 @@ data class SettingsState(
     val isBackingUp: Boolean = false,
     val isRestoring: Boolean = false,
     val backupSuccess: Int? = null,
-    val restoreResult: ImportResult? = null
+    val restoreResult: ImportResult? = null,
+    // Report generation state
+    val showReportDialog: Boolean = false,
+    val isGeneratingReport: Boolean = false,
+    val reportUri: Uri? = null,
+    val reportFormat: ReportFormat? = null,
+    val inventoryCount: Int = 0,
+    val wishlistCount: Int = 0
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val backupRepository: BackupRepository,
-    private val tagRepository: TagRepository
+    private val tagRepository: TagRepository,
+    private val reportRepository: ReportRepository,
+    private val gameRepository: GameRepository
 ) : ViewModel() {
     // Backup folder state
     val backupFolderUri = settingsRepository.backupFolderUri
@@ -303,6 +317,48 @@ class SettingsViewModel @Inject constructor(
 
     fun clearRestoreResult() {
         _state.update { it.copy(restoreResult = null) }
+    }
+
+    // Report generation methods
+    fun showReportDialog() {
+        viewModelScope.launch {
+            val inventoryCount = gameRepository.getTotalGameCount().first()
+            val wishlistCount = gameRepository.getWishlistCount().first()
+            _state.update {
+                it.copy(
+                    showReportDialog = true,
+                    inventoryCount = inventoryCount,
+                    wishlistCount = wishlistCount
+                )
+            }
+        }
+    }
+
+    fun dismissReportDialog() {
+        _state.update { it.copy(showReportDialog = false) }
+    }
+
+    fun generateReport(options: ReportOptions) {
+        _state.update { it.copy(showReportDialog = false, isGeneratingReport = true, error = null) }
+        viewModelScope.launch {
+            val result = reportRepository.generateReport(options)
+            result.fold(
+                onSuccess = { uri ->
+                    _state.update {
+                        it.copy(isGeneratingReport = false, reportUri = uri, reportFormat = options.format)
+                    }
+                },
+                onFailure = { e ->
+                    _state.update {
+                        it.copy(isGeneratingReport = false, error = "Report generation failed: ${e.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    fun clearReportUri() {
+        _state.update { it.copy(reportUri = null, reportFormat = null) }
     }
 
     companion object {
