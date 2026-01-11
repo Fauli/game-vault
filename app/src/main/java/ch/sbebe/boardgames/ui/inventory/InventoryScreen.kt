@@ -50,7 +50,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Switch
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -262,10 +264,13 @@ fun InventoryScreen(
                             onClick = { showPlayerCountMenu = true },
                             label = {
                                 Text(
-                                    if (filters.playerCount != null)
-                                        "${filters.playerCount} players"
-                                    else
-                                        "Players"
+                                    when {
+                                        filters.playerCount != null && filters.bestPlayerCountOnly ->
+                                            "Best at ${filters.playerCount}"
+                                        filters.playerCount != null ->
+                                            "${filters.playerCount} players"
+                                        else -> "Players"
+                                    }
                                 )
                             },
                             leadingIcon = {
@@ -291,6 +296,27 @@ fun InventoryScreen(
                             expanded = showPlayerCountMenu,
                             onDismissRequest = { showPlayerCountMenu = false }
                         ) {
+                            // Best only toggle (only show when a player count is selected)
+                            if (filters.playerCount != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Best at ${filters.playerCount} only")
+                                            Switch(
+                                                checked = filters.bestPlayerCountOnly,
+                                                onCheckedChange = { viewModel.onBestPlayerCountOnlyChange(it) },
+                                                modifier = Modifier.padding(start = 8.dp)
+                                            )
+                                        }
+                                    },
+                                    onClick = { viewModel.onBestPlayerCountOnlyChange(!filters.bestPlayerCountOnly) }
+                                )
+                                HorizontalDivider()
+                            }
                             (1..10).forEach { count ->
                                 val gameCount = filterCounts.playerCounts[count] ?: 0
                                 DropdownMenuItem(
@@ -821,10 +847,13 @@ fun InventoryContent(
                         onClick = { showPlayerCountMenu = true },
                         label = {
                             Text(
-                                if (filters.playerCount != null)
-                                    "${filters.playerCount} players"
-                                else
-                                    "Players"
+                                when {
+                                    filters.playerCount != null && filters.bestPlayerCountOnly ->
+                                        "Best at ${filters.playerCount}"
+                                    filters.playerCount != null ->
+                                        "${filters.playerCount} players"
+                                    else -> "Players"
+                                }
                             )
                         },
                         leadingIcon = {
@@ -850,6 +879,27 @@ fun InventoryContent(
                         expanded = showPlayerCountMenu,
                         onDismissRequest = { showPlayerCountMenu = false }
                     ) {
+                        // Best only toggle (only show when a player count is selected)
+                        if (filters.playerCount != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Best at ${filters.playerCount} only")
+                                        Switch(
+                                            checked = filters.bestPlayerCountOnly,
+                                            onCheckedChange = { viewModel.onBestPlayerCountOnlyChange(it) },
+                                            modifier = Modifier.padding(start = 8.dp)
+                                        )
+                                    }
+                                },
+                                onClick = { viewModel.onBestPlayerCountOnlyChange(!filters.bestPlayerCountOnly) }
+                            )
+                            HorizontalDivider()
+                        }
                         (1..10).forEach { count ->
                             val gameCount = filterCounts.playerCounts[count] ?: 0
                             DropdownMenuItem(

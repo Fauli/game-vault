@@ -94,6 +94,7 @@ data class PlayerCountFilter(
 
 data class InventoryFilters(
     val playerCount: Int? = null,
+    val bestPlayerCountOnly: Boolean = false,
     val playingTime: PlayingTimeFilter = PlayingTimeFilter.ANY,
     val complexity: ComplexityFilter = ComplexityFilter.ANY,
     val played: PlayedFilter = PlayedFilter.ALL,
@@ -245,8 +246,15 @@ class InventoryViewModel @Inject constructor(
     ) { gamesList, sortOrder, filters, tagMappings ->
         // First filter
         val filtered = gamesList.filter { game ->
-            val matchesPlayerCount = filters.playerCount == null ||
-                game.supportsPlayerCount(filters.playerCount)
+            val matchesPlayerCount = when {
+                filters.playerCount == null -> true
+                filters.bestPlayerCountOnly -> {
+                    // Only show games where this is the BEST player count
+                    game.bestPlayerCount == filters.playerCount ||
+                        (game.minPlayers == filters.playerCount && game.maxPlayers == filters.playerCount)
+                }
+                else -> game.supportsPlayerCount(filters.playerCount)
+            }
             val matchesPlayingTime = filters.playingTime.matches(game.playingTime)
             val matchesComplexity = filters.complexity.matches(game.weight)
             val matchesPlayed = filters.played.matches(game.played)
@@ -301,7 +309,11 @@ class InventoryViewModel @Inject constructor(
     }
 
     fun clearPlayerCountFilter() {
-        _filters.value = _filters.value.copy(playerCount = null)
+        _filters.value = _filters.value.copy(playerCount = null, bestPlayerCountOnly = false)
+    }
+
+    fun onBestPlayerCountOnlyChange(bestOnly: Boolean) {
+        _filters.value = _filters.value.copy(bestPlayerCountOnly = bestOnly)
     }
 
     fun onPlayingTimeFilterChange(filter: PlayingTimeFilter) {

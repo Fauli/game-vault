@@ -147,28 +147,12 @@ fun CameraScreen(
                 }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            if (hasCameraPermission && !state.isCapturing) {
-                FloatingActionButton(
-                    onClick = { viewModel.capturePhoto(imageCapture) },
-                    shape = CircleShape,
-                    modifier = Modifier.size(72.dp)
-                ) {
-                    Icon(
-                        Icons.Default.CameraAlt,
-                        contentDescription = "Capture",
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-        }
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            contentAlignment = Alignment.Center
+                .padding(paddingValues)
         ) {
             if (hasCameraPermission) {
                 AndroidView(
@@ -178,12 +162,38 @@ fun CameraScreen(
 
                 if (state.isCapturing) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier
+                            .size(64.dp)
+                            .align(Alignment.Center),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+
+                // Capture button centered at bottom
+                if (!state.isCapturing) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 64.dp)
+                    ) {
+                        FloatingActionButton(
+                            onClick = { viewModel.capturePhoto(imageCapture) },
+                            shape = CircleShape,
+                            modifier = Modifier.size(80.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.CameraAlt,
+                                contentDescription = "Capture",
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                    }
+                }
             } else {
-                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                Button(
+                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
                     Text("Grant Camera Permission")
                 }
             }
