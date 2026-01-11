@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.ui.detail
 
 import android.net.Uri
+import kotlin.math.roundToInt
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -850,7 +851,7 @@ fun GameDetailScreen(
                         ) {
                             Slider(
                                 value = (state.myRating ?: 5).toFloat(),
-                                onValueChange = { viewModel.onRatingChange(it.toInt()) },
+                                onValueChange = { viewModel.onRatingChange(it.roundToInt()) },
                                 valueRange = 1f..10f,
                                 steps = 8,
                                 modifier = Modifier.weight(1f)

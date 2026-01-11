@@ -91,7 +91,6 @@ import androidx.compose.foundation.Image
 import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.Tag
-import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
 import ch.sbebe.boardgames.ui.components.OfflineBanner
@@ -1630,18 +1629,11 @@ private fun GameListItem(
                         )
                     }
                     game.bggRating?.let { rating ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "BGG",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            BggRatingStars(
-                                rating = rating,
-                                starSize = 12.dp
-                            )
-                        }
+                        Text(
+                            text = "BGG ${"%.1f".format(rating)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
                     }
                 }
 
