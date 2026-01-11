@@ -221,6 +221,39 @@ interface GameDao {
     // Games with creation dates for growth chart
     @Query("SELECT createdAt FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY createdAt ASC")
     fun getAllGameCreationDates(): Flow<List<Long>>
+
+    // Data quality queries
+
+    // Games missing description
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND (description IS NULL OR description = '')")
+    fun getMissingDescriptionCount(): Flow<Int>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND (description IS NULL OR description = '') ORDER BY title ASC")
+    fun getGamesMissingDescription(): Flow<List<GameEntity>>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND (description IS NULL OR description = '') ORDER BY title ASC")
+    suspend fun getGamesMissingDescriptionSync(): List<GameEntity>
+
+    // Games missing images (no nice photo, no local BGG image, no BGG image URL)
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND nicePhotoUri IS NULL AND localBggImagePath IS NULL AND bggImageUrl IS NULL")
+    fun getMissingImageCount(): Flow<Int>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND nicePhotoUri IS NULL AND localBggImagePath IS NULL AND bggImageUrl IS NULL ORDER BY title ASC")
+    fun getGamesMissingImage(): Flow<List<GameEntity>>
+
+    // Games without BGG integration
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND bggId IS NULL")
+    fun getMissingBggCount(): Flow<Int>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND bggId IS NULL ORDER BY title ASC")
+    fun getGamesMissingBgg(): Flow<List<GameEntity>>
+
+    // Games missing my rating
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NULL")
+    fun getMissingRatingCount(): Flow<Int>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NULL ORDER BY title ASC")
+    fun getGamesMissingRating(): Flow<List<GameEntity>>
 }
 
 data class CategoryMechanicPair(

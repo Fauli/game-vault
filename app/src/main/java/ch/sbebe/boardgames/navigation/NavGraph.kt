@@ -11,6 +11,7 @@ import ch.sbebe.boardgames.ui.detail.GameDetailScreen
 import ch.sbebe.boardgames.ui.inventory.InventoryScreen
 import ch.sbebe.boardgames.ui.scan.CameraScreen
 import ch.sbebe.boardgames.ui.scan.ScanResultsScreen
+import ch.sbebe.boardgames.ui.settings.DataQualityScreen
 import ch.sbebe.boardgames.ui.settings.SettingsScreen
 import ch.sbebe.boardgames.ui.stats.StatsScreen
 import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereScreen
@@ -28,6 +29,7 @@ sealed class Screen(val route: String) {
         fun createRoute(sessionId: String) = "scan-results/$sessionId"
     }
     data object Settings : Screen("settings")
+    data object DataQuality : Screen("data-quality")
     data object Stats : Screen("stats")
     data object Wishlist : Screen("wishlist")
     data object PlayedElsewhere : Screen("played-elsewhere")
@@ -156,6 +158,20 @@ fun NavGraph(
             SettingsScreen(
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onNavigateToDataQuality = {
+                    navController.navigate(Screen.DataQuality.route)
+                }
+            )
+        }
+
+        composable(Screen.DataQuality.route) {
+            DataQualityScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onGameClick = { gameId ->
+                    navController.navigate(Screen.GameDetail.createRoute(gameId))
                 }
             )
         }

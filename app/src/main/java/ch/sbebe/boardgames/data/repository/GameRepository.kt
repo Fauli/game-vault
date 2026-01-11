@@ -667,4 +667,33 @@ class GameRepository @Inject constructor(
     suspend fun getParentGame(game: Game): Game? {
         return game.parentGameId?.let { gameDao.getGameById(it)?.toDomain() }
     }
+
+    // Data quality methods
+    fun getMissingDescriptionCount(): Flow<Int> = gameDao.getMissingDescriptionCount()
+    fun getGamesMissingDescription(): Flow<List<Game>> {
+        return gameDao.getGamesMissingDescription().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getMissingImageCount(): Flow<Int> = gameDao.getMissingImageCount()
+    fun getGamesMissingImage(): Flow<List<Game>> {
+        return gameDao.getGamesMissingImage().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getMissingBggCount(): Flow<Int> = gameDao.getMissingBggCount()
+    fun getGamesMissingBgg(): Flow<List<Game>> {
+        return gameDao.getGamesMissingBgg().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    fun getMissingRatingCount(): Flow<Int> = gameDao.getMissingRatingCount()
+    fun getGamesMissingRating(): Flow<List<Game>> {
+        return gameDao.getGamesMissingRating().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
 }
