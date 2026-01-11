@@ -37,10 +37,13 @@ class MainActivity : ComponentActivity() {
             gameRepository.downloadMissingBggImages()
         }
 
+        // Handle widget deep link (boardgamevault://game/{gameId})
+        val deepLinkGameId = intent?.data?.lastPathSegment
+
         setContent {
             val themeMode by themeViewModel.themeMode.collectAsState()
             GameVaultTheme(themeMode = themeMode) {
-                NavGraph()
+                NavGraph(deepLinkGameId = deepLinkGameId)
             }
         }
     }

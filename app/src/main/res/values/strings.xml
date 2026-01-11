@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GameVault</string>
+
+    <!-- Widget strings -->
+    <string name="widget_name">Game of the Day</string>
+    <string name="widget_description">Shows a random game from your collection daily</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_no_games">Add games to see suggestions!</string>
 </resources>

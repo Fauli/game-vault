@@ -57,6 +57,9 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY title ASC")
     fun getInventoryGames(): Flow<List<GameEntity>>
 
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY title ASC")
+    suspend fun getInventoryGamesOnce(): List<GameEntity>
+
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 1")
     fun getWishlistCount(): Flow<Int>
 

@@ -12,7 +12,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import ch.sbebe.boardgames.worker.BggEnrichmentWorker
+import ch.sbebe.boardgames.worker.GameOfDayWorker
 import dagger.hilt.android.HiltAndroidApp
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
@@ -31,6 +35,7 @@ class BoardGameApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         scheduleBggEnrichment()
+        scheduleGameOfDayWorker()
     }
 
     private fun scheduleBggEnrichment() {
@@ -63,5 +68,27 @@ class BoardGameApp : Application(), Configuration.Provider {
         )
 
         Log.d("BoardGameApp", "BGG enrichment worker scheduled")
+    }
+
+    private fun scheduleGameOfDayWorker() {
+        // Calculate delay until next midnight
+        val now = LocalDateTime.now()
+        val midnight = now.toLocalDate().plusDays(1).atTime(LocalTime.MIDNIGHT)
+        val delayMillis = Duration.between(now, midnight).toMillis()
+
+        // Schedule daily refresh at midnight
+        val dailyRequest = PeriodicWorkRequestBuilder<GameOfDayWorker>(
+            1, TimeUnit.DAYS
+        )
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+            .build()
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            GameOfDayWorker.WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            dailyRequest
+        )
+
+        Log.d("BoardGameApp", "Game of Day widget worker scheduled")
     }
 }

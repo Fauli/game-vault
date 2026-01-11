@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -37,8 +38,18 @@ sealed class Screen(val route: String) {
 
 @Composable
 fun NavGraph(
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    deepLinkGameId: String? = null
 ) {
+    // Handle deep link from widget
+    LaunchedEffect(deepLinkGameId) {
+        deepLinkGameId?.let { gameId ->
+            if (gameId.isNotBlank()) {
+                navController.navigate(Screen.GameDetail.createRoute(gameId))
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Screen.Main.route
