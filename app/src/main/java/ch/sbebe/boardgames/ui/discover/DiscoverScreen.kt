@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -181,11 +183,25 @@ fun DiscoverContent(
                             )
                         }
 
+                        // Player count filter chips
+                        item {
+                            PlayerCountFilterChips(
+                                selectedPlayerCount = state.selectedPlayerCount,
+                                onPlayerCountSelected = { viewModel.setPlayerCountFilter(it) },
+                                isLoading = state.isLoadingGameDetails,
+                                loadProgress = state.gameDetailsLoadProgress,
+                                totalGames = state.hotGames.size
+                            )
+                        }
+
+                        // Get filtered games
+                        val filteredGames = viewModel.getFilteredHotGames()
+
                         // Show first 10 or all games based on state
                         val displayedGames = if (state.showAllGames) {
-                            state.hotGames
+                            filteredGames
                         } else {
-                            state.hotGames.take(10)
+                            filteredGames.take(10)
                         }
 
                         items(displayedGames, key = { it.bggId }) { game ->
@@ -202,7 +218,7 @@ fun DiscoverContent(
                         }
 
                         // Show more/less button
-                        if (state.hotGames.size > 10) {
+                        if (filteredGames.size > 10) {
                             item {
                                 Button(
                                     onClick = { viewModel.toggleShowAllGames() },
@@ -213,7 +229,7 @@ fun DiscoverContent(
                                     )
                                 ) {
                                     Text(
-                                        if (state.showAllGames) "Show less" else "Show all ${state.hotGames.size} games"
+                                        if (state.showAllGames) "Show less" else "Show all ${filteredGames.size} games"
                                     )
                                 }
                             }
@@ -839,5 +855,73 @@ private fun RecommendationCard(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+@Composable
+private fun PlayerCountFilterChips(
+    selectedPlayerCount: Int?,
+    onPlayerCountSelected: (Int?) -> Unit,
+    isLoading: Boolean,
+    loadProgress: Int = 0,
+    totalGames: Int = 0
+) {
+    val playerCounts = listOf(
+        null to "All",
+        1 to "1P",
+        2 to "2P",
+        3 to "3P",
+        4 to "4P",
+        5 to "5P",
+        6 to "6P+"
+    )
+
+    Column {
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Players:",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                items(playerCounts) { (count, label) ->
+                    FilterChip(
+                        selected = selectedPlayerCount == count,
+                        onClick = { onPlayerCountSelected(count) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+
+        // Show loading progress when fetching filter data
+        if (isLoading && totalGames > 0) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(12.dp),
+                    strokeWidth = 2.dp
+                )
+                Text(
+                    text = "Loading filter data ($loadProgress/$totalGames)...",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }

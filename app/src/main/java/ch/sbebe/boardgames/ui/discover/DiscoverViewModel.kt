@@ -38,7 +38,12 @@ data class DiscoverState(
     val ownedGameTitles: List<String> = emptyList(),
     val wishlistGameTitles: List<String> = emptyList(),
     // Show more state
-    val showAllGames: Boolean = false
+    val showAllGames: Boolean = false,
+    // Player count filter
+    val selectedPlayerCount: Int? = null,
+    val gameDetailsCache: Map<Int, BggGameDetails> = emptyMap(),
+    val isLoadingGameDetails: Boolean = false,
+    val gameDetailsLoadProgress: Int = 0  // 0 to hotGames.size
 )
 
 @HiltViewModel
@@ -99,6 +104,7 @@ class DiscoverViewModel @Inject constructor(
 
             result.onSuccess { games ->
                 _state.update { it.copy(hotGames = games, isLoadingHot = false) }
+                // Don't auto-fetch details - only fetch when user applies a filter
             }.onFailure { error ->
                 _state.update {
                     it.copy(
@@ -116,6 +122,73 @@ class DiscoverViewModel @Inject constructor(
 
     fun toggleShowAllGames() {
         _state.update { it.copy(showAllGames = !it.showAllGames) }
+    }
+
+    fun setPlayerCountFilter(playerCount: Int?) {
+        _state.update { it.copy(selectedPlayerCount = playerCount) }
+
+        // Only load details when a filter is actually selected (not "All")
+        if (playerCount != null && _state.value.gameDetailsCache.isEmpty()) {
+            loadGameDetailsForFiltering()
+        }
+    }
+
+    /**
+     * Load details for all hot games in the background to enable filtering.
+     * Uses BGG's cache, so repeated calls are fast.
+     */
+    private fun loadGameDetailsForFiltering() {
+        viewModelScope.launch {
+            val games = _state.value.hotGames
+            if (games.isEmpty()) return@launch
+
+            _state.update { it.copy(isLoadingGameDetails = true, gameDetailsLoadProgress = 0) }
+
+            // Load details for games we don't have cached yet
+            val newCache = _state.value.gameDetailsCache.toMutableMap()
+            var progress = 0
+
+            for (game in games) {
+                if (game.bggId !in newCache) {
+                    val result = bggRepository.getGameDetails(game.bggId)
+                    result.onSuccess { details ->
+                        newCache[game.bggId] = details
+                    }
+                }
+                progress++
+                // Update progress and cache periodically for UI feedback
+                _state.update { it.copy(gameDetailsCache = newCache.toMap(), gameDetailsLoadProgress = progress) }
+            }
+
+            _state.update { it.copy(isLoadingGameDetails = false) }
+        }
+    }
+
+    /**
+     * Get filtered hot games based on selected player count.
+     * Player count 6 means "6 or more players".
+     */
+    fun getFilteredHotGames(): List<BggHotGame> {
+        val state = _state.value
+        val playerCount = state.selectedPlayerCount ?: return state.hotGames
+
+        return state.hotGames.filter { game ->
+            val details = state.gameDetailsCache[game.bggId]
+            if (details == null) {
+                // If we don't have details, include the game (benefit of doubt)
+                true
+            } else {
+                val min = details.minPlayers ?: 1
+                val max = details.maxPlayers ?: 99
+
+                if (playerCount == 6) {
+                    // "6+" means max players is 6 or more
+                    max >= 6
+                } else {
+                    playerCount in min..max
+                }
+            }
+        }
     }
 
     fun generateRecommendations() {

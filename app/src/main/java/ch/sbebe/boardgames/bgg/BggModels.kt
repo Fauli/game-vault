@@ -12,7 +12,9 @@ data class BggHotGame(
     val bggId: Int,
     val name: String,
     val thumbnail: String?,
-    val yearPublished: Int?
+    val yearPublished: Int?,
+    val minPlayers: Int? = null,
+    val maxPlayers: Int? = null
 )
 
 data class BggGameDetails(
