@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
@@ -17,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -95,6 +98,8 @@ fun CameraScreen(
     val imageCapture = remember { ImageCapture.Builder().build() }
     val previewView = remember { PreviewView(context) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var isTorchOn by remember { mutableStateOf(false) }
 
     // Bind camera only once when we have permission
     LaunchedEffect(hasCameraPermission) {
@@ -120,7 +125,7 @@ fun CameraScreen(
 
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(
+                camera = provider.bindToLifecycle(
                     lifecycleOwner,
                     cameraSelector,
                     preview,
@@ -133,6 +138,7 @@ fun CameraScreen(
 
         onDispose {
             cameraProvider?.unbindAll()
+            camera = null
         }
     }
 
@@ -143,6 +149,22 @@ fun CameraScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    // Torch toggle button
+                    if (camera?.cameraInfo?.hasFlashUnit() == true) {
+                        IconButton(
+                            onClick = {
+                                isTorchOn = !isTorchOn
+                                camera?.cameraControl?.enableTorch(isTorchOn)
+                            }
+                        ) {
+                            Icon(
+                                if (isTorchOn) Icons.Default.FlashOff else Icons.Default.FlashOn,
+                                contentDescription = if (isTorchOn) "Turn off flash" else "Turn on flash"
+                            )
+                        }
                     }
                 }
             )
