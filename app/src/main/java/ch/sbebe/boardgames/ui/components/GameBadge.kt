@@ -43,7 +43,7 @@ fun GameBadge(
         if (icon != null) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = text,
                 tint = contentColor,
                 modifier = Modifier.size(12.dp)
             )

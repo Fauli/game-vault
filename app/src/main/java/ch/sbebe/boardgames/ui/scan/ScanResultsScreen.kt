@@ -167,7 +167,7 @@ fun ScanResultsScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.Settings,
-                                        contentDescription = null,
+                                        contentDescription = "Settings",
                                         modifier = Modifier.padding(end = 8.dp)
                                     )
                                     Text("Go to Settings")
@@ -248,7 +248,7 @@ fun ScanResultsScreen(
                             ) {
                                 Icon(
                                     Icons.Default.CameraAlt,
-                                    contentDescription = null,
+                                    contentDescription = "Camera",
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -389,7 +389,7 @@ fun ScanResultsScreen(
                             ) {
                                 Icon(
                                     Icons.Default.Check,
-                                    contentDescription = null,
+                                    contentDescription = "Complete",
                                     modifier = Modifier.size(48.dp),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -418,7 +418,7 @@ fun ScanResultsScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.CameraAlt,
-                                        contentDescription = null,
+                                        contentDescription = "Camera",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -526,7 +526,7 @@ private fun DetectionCard(
                     ) {
                         Icon(
                             Icons.Default.Check,
-                            contentDescription = null,
+                            contentDescription = "In library",
                             modifier = Modifier.size(12.dp),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )

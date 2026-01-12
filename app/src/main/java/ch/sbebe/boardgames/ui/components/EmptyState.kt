@@ -76,7 +76,7 @@ fun EmptyState(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = null,
+                    contentDescription = title,
                     tint = Color.White,
                     modifier = Modifier.size(40.dp)
                 )
@@ -113,7 +113,7 @@ fun EmptyState(
             ) {
                 Icon(
                     Icons.Default.CameraAlt,
-                    contentDescription = null,
+                    contentDescription = "Camera",
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.size(8.dp))

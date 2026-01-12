@@ -132,7 +132,7 @@ fun DiscoverContent(
                     ) {
                         Icon(
                             Icons.Default.Explore,
-                            contentDescription = null,
+                            contentDescription = "Error loading games",
                             modifier = Modifier.size(80.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
@@ -167,7 +167,7 @@ fun DiscoverContent(
                             ) {
                                 Icon(
                                     Icons.Default.Star,
-                                    contentDescription = null,
+                                    contentDescription = "Top rated",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -302,7 +302,7 @@ private fun GameDetailsBottomSheet(
                 } else {
                     Icon(
                         Icons.Default.SportsEsports,
-                        contentDescription = null,
+                        contentDescription = "No image for ${game.name}",
                         modifier = Modifier.size(48.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -351,7 +351,7 @@ private fun GameDetailsBottomSheet(
                     ) {
                         Icon(
                             if (isOwned) Icons.Default.CheckCircle else Icons.Default.Bookmark,
-                            contentDescription = null,
+                            contentDescription = if (isOwned) "In collection" else "On wishlist",
                             modifier = Modifier.size(16.dp),
                             tint = if (isOwned) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.secondary
@@ -481,7 +481,7 @@ private fun GameDetailsBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Icon(Icons.Default.Add, contentDescription = null)
+                Icon(Icons.Default.Add, contentDescription = "Add")
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Add to Wishlist")
             }
@@ -597,7 +597,7 @@ private fun HotGameCard(
                 } else {
                     Icon(
                         Icons.Default.SportsEsports,
-                        contentDescription = null,
+                        contentDescription = "No image",
                         modifier = Modifier.size(32.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -635,7 +635,7 @@ private fun HotGameCard(
                     ) {
                         Icon(
                             if (isOwned) Icons.Default.CheckCircle else Icons.Default.Bookmark,
-                            contentDescription = null,
+                            contentDescription = if (isOwned) "Owned" else "On wishlist",
                             modifier = Modifier.size(14.dp),
                             tint = if (isOwned)
                                 MaterialTheme.colorScheme.primary
@@ -687,7 +687,7 @@ private fun RecommendationsSection(
         ) {
             Icon(
                 Icons.Default.Lightbulb,
-                contentDescription = null,
+                contentDescription = "Recommendations",
                 tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(24.dp)
             )
@@ -721,7 +721,7 @@ private fun RecommendationsSection(
                     ) {
                         Icon(
                             Icons.Default.AutoAwesome,
-                            contentDescription = null,
+                            contentDescription = "AI setup required",
                             modifier = Modifier.size(48.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
@@ -753,7 +753,7 @@ private fun RecommendationsSection(
                     ) {
                         Icon(
                             Icons.Default.SportsEsports,
-                            contentDescription = null,
+                            contentDescription = "Games needed",
                             modifier = Modifier.size(48.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
@@ -801,7 +801,7 @@ private fun RecommendationsSection(
                     onClick = onGenerateClick,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "Generate")
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Generate Recommendations")
                 }
@@ -827,7 +827,7 @@ private fun RecommendationsSection(
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Icon(Icons.Default.Refresh, contentDescription = "Regenerate")
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Generate New Recommendations")
                     }
@@ -859,7 +859,7 @@ private fun RecommendationCard(
         ) {
             Icon(
                 Icons.Default.SportsEsports,
-                contentDescription = null,
+                contentDescription = "Game recommendation",
                 tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(24.dp)
             )

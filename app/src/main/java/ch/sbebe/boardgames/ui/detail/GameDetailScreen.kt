@@ -313,7 +313,7 @@ fun GameDetailScreen(
                 ) {
                     Icon(
                         Icons.Default.Search,
-                        contentDescription = null,
+                        contentDescription = "Search",
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -332,7 +332,7 @@ fun GameDetailScreen(
                         ) {
                             Icon(
                                 Icons.Default.Group,
-                                contentDescription = null,
+                                contentDescription = "Player count",
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -415,7 +415,7 @@ fun GameDetailScreen(
                         ) {
                             Icon(
                                 Icons.Default.Schedule,
-                                contentDescription = null,
+                                contentDescription = "Playing time",
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -520,7 +520,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.CameraAlt,
-                                        contentDescription = null,
+                                        contentDescription = "Camera",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -532,7 +532,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.PhotoLibrary,
-                                        contentDescription = null,
+                                        contentDescription = "Gallery",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -581,7 +581,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.CameraAlt,
-                                        contentDescription = null,
+                                        contentDescription = "Camera",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -593,7 +593,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.PhotoLibrary,
-                                        contentDescription = null,
+                                        contentDescription = "Gallery",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -633,7 +633,7 @@ fun GameDetailScreen(
                                         ) {
                                             Icon(
                                                 Icons.Default.PhotoLibrary,
-                                                contentDescription = null,
+                                                contentDescription = "Fetch image",
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -668,7 +668,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.CameraAlt,
-                                        contentDescription = null,
+                                        contentDescription = "Camera",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -680,7 +680,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.PhotoLibrary,
-                                        contentDescription = null,
+                                        contentDescription = "Gallery",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -733,7 +733,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.CameraAlt,
-                                        contentDescription = null,
+                                        contentDescription = "Camera",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -745,7 +745,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.PhotoLibrary,
-                                        contentDescription = null,
+                                        contentDescription = "Gallery",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -771,7 +771,7 @@ fun GameDetailScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Default.Label,
-                                    contentDescription = null,
+                                    contentDescription = "Tags",
                                     modifier = Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -918,7 +918,7 @@ fun GameDetailScreen(
                             ) {
                                 Icon(
                                     Icons.Default.PlayArrow,
-                                    contentDescription = null,
+                                    contentDescription = "Log play",
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1158,7 +1158,7 @@ fun GameDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.AutoAwesome,
-                                            contentDescription = null,
+                                            contentDescription = "Regenerate",
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1180,7 +1180,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.AutoAwesome,
-                                        contentDescription = null,
+                                        contentDescription = "Generate",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -1263,7 +1263,7 @@ fun GameDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.AutoAwesome,
-                                            contentDescription = null,
+                                            contentDescription = "Find more",
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1285,7 +1285,7 @@ fun GameDetailScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.AutoAwesome,
-                                        contentDescription = null,
+                                        contentDescription = "Find similar",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -1428,7 +1428,7 @@ fun GameDetailScreen(
                                                         } else {
                                                             Icon(
                                                                 Icons.Default.Add,
-                                                                contentDescription = null,
+                                                                contentDescription = "Add expansion",
                                                                 modifier = Modifier.size(16.dp)
                                                             )
                                                             Spacer(modifier = Modifier.width(4.dp))
@@ -1471,7 +1471,7 @@ fun GameDetailScreen(
                         ) {
                             Icon(
                                 Icons.Default.Extension,
-                                contentDescription = null,
+                                contentDescription = "Expansion",
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -1543,7 +1543,7 @@ fun GameDetailScreen(
                                         Icons.Default.Search
                                     else
                                         Icons.Default.Add,
-                                    contentDescription = null,
+                                    contentDescription = if (state.parentGame != null || state.parentGameName != null) "Change" else "Link",
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -1645,7 +1645,7 @@ private fun ParentGamePickerDialog(
                     label = { Text("Search your collection") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, null) }
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") }
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1684,14 +1684,14 @@ private fun ParentGamePickerDialog(
                                     if (imageModel != null) {
                                         AsyncImage(
                                             model = imageModel,
-                                            contentDescription = null,
+                                            contentDescription = "Game image",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
                                         Icon(
                                             Icons.Default.Extension,
-                                            contentDescription = null,
+                                            contentDescription = "No image",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -1766,14 +1766,14 @@ private fun ParentGameRow(
             if (imageModel != null) {
                 AsyncImage(
                     model = imageModel,
-                    contentDescription = null,
+                    contentDescription = "Box art for ${game.title}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
                 Icon(
                     Icons.Default.Extension,
-                    contentDescription = null,
+                    contentDescription = "No image",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp)
                 )
@@ -1820,7 +1820,7 @@ private fun ParentGameNotOwnedRow(
         ) {
             Icon(
                 Icons.Default.Extension,
-                contentDescription = null,
+                contentDescription = "Base game not owned",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
             )
@@ -1870,14 +1870,14 @@ private fun OwnedExpansionRow(
             if (imageModel != null) {
                 AsyncImage(
                     model = imageModel,
-                    contentDescription = null,
+                    contentDescription = "Box art for ${expansion.title}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
                 Icon(
                     Icons.Default.Extension,
-                    contentDescription = null,
+                    contentDescription = "No image",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )

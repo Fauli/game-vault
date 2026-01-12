@@ -1,0 +1,521 @@
+package ch.sbebe.boardgames.ui.inventory
+
+import app.cash.turbine.test
+import ch.sbebe.boardgames.data.repository.GameRepository
+import ch.sbebe.boardgames.data.repository.TagRepository
+import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.domain.model.Tag
+import ch.sbebe.boardgames.util.NetworkMonitor
+import com.google.common.truth.Truth.assertThat
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class InventoryViewModelTest {
+
+    private lateinit var gameRepository: GameRepository
+    private lateinit var tagRepository: TagRepository
+    private lateinit var networkMonitor: NetworkMonitor
+    private lateinit var viewModel: InventoryViewModel
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    // Test data
+    private val testGame1 = createTestGame(
+        id = "game-1",
+        title = "Catan",
+        bggRating = 7.2,
+        myRating = 4,
+        minPlayers = 3,
+        maxPlayers = 4,
+        playingTime = 90,
+        weight = 2.3,
+        played = true,
+        categories = listOf("Strategy", "Negotiation"),
+        mechanics = listOf("Trading", "Route Building")
+    )
+
+    private val testGame2 = createTestGame(
+        id = "game-2",
+        title = "Wingspan",
+        bggRating = 8.1,
+        myRating = 5,
+        minPlayers = 1,
+        maxPlayers = 5,
+        playingTime = 60,
+        weight = 2.4,
+        played = false,
+        categories = listOf("Animals", "Card Game"),
+        mechanics = listOf("Engine Building", "Hand Management")
+    )
+
+    private val testGame3 = createTestGame(
+        id = "game-3",
+        title = "Gloomhaven",
+        bggRating = 8.7,
+        myRating = 5,
+        minPlayers = 1,
+        maxPlayers = 4,
+        playingTime = 150,
+        weight = 3.9,
+        played = true,
+        isExpansion = false,
+        categories = listOf("Adventure", "Fantasy"),
+        mechanics = listOf("Campaign", "Hand Management")
+    )
+
+    private val testGames = listOf(testGame1, testGame2, testGame3)
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+
+        gameRepository = mockk(relaxed = true)
+        tagRepository = mockk(relaxed = true)
+        networkMonitor = mockk(relaxed = true)
+
+        // Setup default mock responses
+        every { networkMonitor.isOnline } returns MutableStateFlow(true)
+        every { tagRepository.getAllTags() } returns flowOf(emptyList())
+        every { tagRepository.getGameTagMappings() } returns flowOf(emptyMap())
+        every { gameRepository.getAllCategories() } returns flowOf(listOf("Strategy", "Animals", "Adventure"))
+        every { gameRepository.getAllMechanics() } returns flowOf(listOf("Trading", "Engine Building", "Campaign"))
+        every { gameRepository.getInventoryGames() } returns flowOf(testGames)
+        every { gameRepository.searchInventoryGames(any()) } returns flowOf(emptyList())
+
+        // Mock filter count flows
+        for (i in 1..10) {
+            every { gameRepository.getCountForPlayerCount(i) } returns flowOf(0)
+        }
+        every { gameRepository.getCountForQuickGames() } returns flowOf(0)
+        every { gameRepository.getCountForMediumGames() } returns flowOf(1)
+        every { gameRepository.getCountForLongGames() } returns flowOf(1)
+        every { gameRepository.getCountForEpicGames() } returns flowOf(1)
+        every { gameRepository.getCountForLightGames() } returns flowOf(0)
+        every { gameRepository.getCountForMediumLightGames() } returns flowOf(2)
+        every { gameRepository.getCountForMediumWeightGames() } returns flowOf(0)
+        every { gameRepository.getCountForHeavyGames() } returns flowOf(1)
+        every { gameRepository.getCountForPlayedGames() } returns flowOf(2)
+        every { gameRepository.getCountForUnplayedGames() } returns flowOf(1)
+        every { gameRepository.getExpansionCount() } returns flowOf(0)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun createViewModel(): InventoryViewModel {
+        return InventoryViewModel(gameRepository, tagRepository, networkMonitor)
+    }
+
+    // ==================== Basic State Tests ====================
+
+    @Test
+    fun `initial state has default values`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(viewModel.searchQuery.value).isEmpty()
+        assertThat(viewModel.sortOrder.value).isEqualTo(SortOrder.ALPHABETICAL)
+        assertThat(viewModel.filters.value).isEqualTo(InventoryFilters())
+    }
+
+    @Test
+    fun `games are loaded from repository`() = runTest {
+        viewModel = createViewModel()
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+            assertThat(games).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `offline state defaults to online`() = runTest {
+        // Default mock returns isOnline = true
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Initial value should be false (online) based on StateFlow initial value
+        // Note: The actual network state transformation happens asynchronously
+        // This test verifies the initial state is reasonable
+        assertThat(viewModel.isOffline.value).isFalse()
+    }
+
+    // ==================== Search Tests ====================
+
+    @Test
+    fun `search query is updated`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onSearchQueryChange("Catan")
+
+        assertThat(viewModel.searchQuery.value).isEqualTo("Catan")
+    }
+
+    @Test
+    fun `search triggers repository search`() = runTest {
+        every { gameRepository.searchInventoryGames("Cat") } returns flowOf(listOf(testGame1))
+
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onSearchQueryChange("Cat")
+        // Debounce is 300ms, advance past it and let coroutines complete
+        testDispatcher.scheduler.advanceTimeBy(500)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Wait for the flow to collect
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        coVerify(timeout = 1000) { gameRepository.searchInventoryGames("Cat") }
+    }
+
+    // ==================== Sort Order Tests ====================
+
+    @Test
+    fun `sort order is updated`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onSortOrderChange(SortOrder.BGG_RATING)
+
+        assertThat(viewModel.sortOrder.value).isEqualTo(SortOrder.BGG_RATING)
+    }
+
+    @Test
+    fun `games are sorted alphabetically by default`() = runTest {
+        viewModel = createViewModel()
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            assertThat(games.map { it.title }).containsExactly("Catan", "Gloomhaven", "Wingspan").inOrder()
+        }
+    }
+
+    @Test
+    fun `games are sorted by BGG rating descending`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onSortOrderChange(SortOrder.BGG_RATING)
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            // Gloomhaven (8.7), Wingspan (8.1), Catan (7.2)
+            assertThat(games.map { it.title }).containsExactly("Gloomhaven", "Wingspan", "Catan").inOrder()
+        }
+    }
+
+    @Test
+    fun `games are sorted by my rating descending`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onSortOrderChange(SortOrder.MY_RATING)
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            // Wingspan (5), Gloomhaven (5), Catan (4) - ties broken alphabetically
+            assertThat(games.map { it.title }).containsExactly("Gloomhaven", "Wingspan", "Catan").inOrder()
+        }
+    }
+
+    // ==================== Filter Tests ====================
+
+    @Test
+    fun `player count filter is applied`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onPlayerCountFilterChange(2)
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            // Wingspan (1-5) and Gloomhaven (1-4) support 2 players, Catan (3-4) does not
+            assertThat(games.map { it.title }).containsExactly("Gloomhaven", "Wingspan")
+        }
+    }
+
+    @Test
+    fun `player count filter is cleared`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onPlayerCountFilterChange(2)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.clearPlayerCountFilter()
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            assertThat(games).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `playing time filter is applied`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onPlayingTimeFilterChange(PlayingTimeFilter.EPIC)
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            // Only Gloomhaven has 150 min (> 120)
+            assertThat(games.map { it.title }).containsExactly("Gloomhaven")
+        }
+    }
+
+    @Test
+    fun `complexity filter is applied`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onComplexityFilterChange(ComplexityFilter.HEAVY)
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            // Only Gloomhaven has weight >= 3.5
+            assertThat(games.map { it.title }).containsExactly("Gloomhaven")
+        }
+    }
+
+    @Test
+    fun `played filter shows only played games`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onPlayedFilterChange(PlayedFilter.PLAYED)
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            // Catan and Gloomhaven are played
+            assertThat(games.map { it.title }).containsExactly("Catan", "Gloomhaven")
+        }
+    }
+
+    @Test
+    fun `played filter shows only unplayed games`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onPlayedFilterChange(PlayedFilter.UNPLAYED)
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val games = expectMostRecentItem()
+
+            // Only Wingspan is unplayed
+            assertThat(games.map { it.title }).containsExactly("Wingspan")
+        }
+    }
+
+    @Test
+    fun `category filter is toggled`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onCategoryFilterToggle("Strategy")
+
+        assertThat(viewModel.filters.value.selectedCategories).containsExactly("Strategy")
+
+        viewModel.onCategoryFilterToggle("Strategy")
+
+        assertThat(viewModel.filters.value.selectedCategories).isEmpty()
+    }
+
+    @Test
+    fun `mechanic filter is toggled`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onMechanicFilterToggle("Engine Building")
+
+        assertThat(viewModel.filters.value.selectedMechanics).containsExactly("Engine Building")
+    }
+
+    @Test
+    fun `clear all filters resets to defaults`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Set multiple filters
+        viewModel.onPlayerCountFilterChange(4)
+        viewModel.onPlayingTimeFilterChange(PlayingTimeFilter.LONG)
+        viewModel.onComplexityFilterChange(ComplexityFilter.HEAVY)
+        viewModel.onPlayedFilterChange(PlayedFilter.PLAYED)
+
+        viewModel.clearAllFilters()
+
+        assertThat(viewModel.filters.value).isEqualTo(InventoryFilters())
+    }
+
+    // ==================== Tag Filter Tests ====================
+
+    @Test
+    fun `tag filter is toggled`() = runTest {
+        val testTags = listOf(
+            Tag(id = "tag-1", name = "Favorites", color = 0xFFFF0000),
+            Tag(id = "tag-2", name = "Party Games", color = 0xFF00FF00)
+        )
+        every { tagRepository.getAllTags() } returns flowOf(testTags)
+
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onTagFilterToggle("tag-1")
+
+        assertThat(viewModel.filters.value.selectedTagIds).containsExactly("tag-1")
+
+        viewModel.onTagFilterToggle("tag-2")
+
+        assertThat(viewModel.filters.value.selectedTagIds).containsExactly("tag-1", "tag-2")
+
+        viewModel.onTagFilterToggle("tag-1")
+
+        assertThat(viewModel.filters.value.selectedTagIds).containsExactly("tag-2")
+    }
+
+    @Test
+    fun `clear tag filter removes all selected tags`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onTagFilterToggle("tag-1")
+        viewModel.onTagFilterToggle("tag-2")
+        viewModel.clearTagFilter()
+
+        assertThat(viewModel.filters.value.selectedTagIds).isEmpty()
+    }
+
+    // ==================== Game Suggestion Tests ====================
+
+    @Test
+    fun `suggest random game picks from current filtered games`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Wait for games to load
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            expectMostRecentItem()
+        }
+
+        viewModel.suggestRandomGame()
+
+        assertThat(viewModel.suggestedGame.value).isNotNull()
+        assertThat(viewModel.suggestedGame.value?.title).isIn(listOf("Catan", "Wingspan", "Gloomhaven"))
+    }
+
+    @Test
+    fun `clear suggestion removes suggested game`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.games.test {
+            testDispatcher.scheduler.advanceUntilIdle()
+            expectMostRecentItem()
+        }
+
+        viewModel.suggestRandomGame()
+        viewModel.clearSuggestion()
+
+        assertThat(viewModel.suggestedGame.value).isNull()
+    }
+
+    // ==================== Game Action Tests ====================
+
+    @Test
+    fun `toggle played status updates game`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.togglePlayedStatus(testGame2)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify { gameRepository.updateGame(match { it.played == true && it.id == "game-2" }) }
+    }
+
+    @Test
+    fun `delete game calls repository`() = runTest {
+        viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.deleteGame("game-1")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify { gameRepository.deleteGame("game-1") }
+    }
+
+    // ==================== Helper Functions ====================
+
+    private fun createTestGame(
+        id: String,
+        title: String,
+        bggRating: Double? = null,
+        myRating: Int? = null,
+        minPlayers: Int? = null,
+        maxPlayers: Int? = null,
+        playingTime: Int? = null,
+        weight: Double? = null,
+        played: Boolean = false,
+        isExpansion: Boolean = false,
+        categories: List<String> = emptyList(),
+        mechanics: List<String> = emptyList()
+    ): Game {
+        val now = Instant.now()
+        return Game(
+            id = id,
+            title = title,
+            normalizedTitle = Game.normalizeTitle(title),
+            bggRating = bggRating,
+            myRating = myRating,
+            minPlayers = minPlayers,
+            maxPlayers = maxPlayers,
+            playingTime = playingTime,
+            weight = weight,
+            played = played,
+            isExpansion = isExpansion,
+            categories = categories,
+            mechanics = mechanics,
+            createdAt = now,
+            updatedAt = now
+        )
+    }
+}

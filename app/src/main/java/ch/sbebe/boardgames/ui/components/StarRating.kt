@@ -44,7 +44,7 @@ fun StarRating(
             }
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = if (index == 0) "Rating $rating out of $maxRating" else null,
                 tint = tint,
                 modifier = Modifier.size(starSize)
             )
@@ -80,7 +80,7 @@ fun BggRatingStars(
             }
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = if (index == 0) "BGG rating ${String.format("%.1f", rating)}" else null,
                 tint = tint,
                 modifier = Modifier.size(starSize)
             )

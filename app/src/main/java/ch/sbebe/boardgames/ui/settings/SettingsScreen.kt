@@ -665,7 +665,7 @@ fun SettingsScreen(
                             } else {
                                 Icon(
                                     Icons.Default.Upload,
-                                    contentDescription = null,
+                                    contentDescription = "Export",
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -688,7 +688,7 @@ fun SettingsScreen(
                             } else {
                                 Icon(
                                     Icons.Default.Download,
-                                    contentDescription = null,
+                                    contentDescription = "Import",
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -773,7 +773,7 @@ fun SettingsScreen(
                         ) {
                             Icon(
                                 Icons.Default.FolderOpen,
-                                contentDescription = null,
+                                contentDescription = "Choose folder",
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -848,7 +848,7 @@ fun SettingsScreen(
                                 } else {
                                     Icon(
                                         Icons.Default.Upload,
-                                        contentDescription = null,
+                                        contentDescription = "Backup",
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -868,7 +868,7 @@ fun SettingsScreen(
                                 } else {
                                     Icon(
                                         Icons.Default.Download,
-                                        contentDescription = null,
+                                        contentDescription = "Restore",
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -945,7 +945,7 @@ fun SettingsScreen(
                         ) {
                             Icon(
                                 Icons.Default.Add,
-                                contentDescription = null,
+                                contentDescription = "Add tag",
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -957,7 +957,7 @@ fun SettingsScreen(
                         ) {
                             Icon(
                                 Icons.Default.Refresh,
-                                contentDescription = null,
+                                contentDescription = "Reset tags",
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1083,7 +1083,7 @@ fun SettingsScreen(
                         } else {
                             Icon(
                                 Icons.Default.Share,
-                                contentDescription = null,
+                                contentDescription = "Generate report",
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))

@@ -176,7 +176,7 @@ private fun DataQualityOverview(
                 ) {
                     Icon(
                         if (healthScore >= 80) Icons.Default.CheckCircle else Icons.Default.Warning,
-                        contentDescription = null,
+                        contentDescription = if (healthScore >= 80) "Good health" else "Needs attention",
                         modifier = Modifier.size(48.dp),
                         tint = when {
                             healthScore >= 80 -> MaterialTheme.colorScheme.primary
@@ -293,7 +293,7 @@ private fun DataQualityCard(
             ) {
                 Icon(
                     icon,
-                    contentDescription = null,
+                    contentDescription = title,
                     tint = if (count == 0) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(24.dp)
@@ -406,7 +406,7 @@ private fun GameListContent(
                                 ) {
                                     Icon(
                                         Icons.Default.AutoFixHigh,
-                                        contentDescription = null,
+                                        contentDescription = "Generate descriptions",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -450,7 +450,7 @@ private fun GameListContent(
                                 ) {
                                     Icon(
                                         Icons.Default.Download,
-                                        contentDescription = null,
+                                        contentDescription = "Download images",
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -478,7 +478,7 @@ private fun GameListContent(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         Icons.Default.CheckCircle,
-                        contentDescription = null,
+                        contentDescription = "No issues found",
                         modifier = Modifier.size(64.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )

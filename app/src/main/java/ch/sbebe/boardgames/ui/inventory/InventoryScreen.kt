@@ -173,7 +173,7 @@ fun InventoryScreen(
                                         if (sortOrder == order) {
                                             Icon(
                                                 Icons.Default.Check,
-                                                contentDescription = null,
+                                                contentDescription = "Selected",
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -216,7 +216,7 @@ fun InventoryScreen(
                 }
                 ExtendedFloatingActionButton(
                     onClick = onScanClick,
-                    icon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                    icon = { Icon(Icons.Default.CameraAlt, contentDescription = "Scan") },
                     text = { Text("Scan") }
                 )
             }
@@ -235,7 +235,7 @@ fun InventoryScreen(
                 value = searchQuery,
                 onValueChange = viewModel::onSearchQueryChange,
                 placeholder = { Text("Search games...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
@@ -277,7 +277,7 @@ fun InventoryScreen(
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Group,
-                                    contentDescription = null,
+                                    contentDescription = "Players",
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -330,7 +330,7 @@ fun InventoryScreen(
                                         if (filters.playerCount == count) {
                                             Icon(
                                                 Icons.Default.Check,
-                                                contentDescription = null,
+                                                contentDescription = "Selected",
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -358,7 +358,7 @@ fun InventoryScreen(
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Schedule,
-                                    contentDescription = null,
+                                    contentDescription = "Duration",
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -390,7 +390,7 @@ fun InventoryScreen(
                                         if (filters.playingTime == filter) {
                                             Icon(
                                                 Icons.Default.Check,
-                                                contentDescription = null,
+                                                contentDescription = "Selected",
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -418,7 +418,7 @@ fun InventoryScreen(
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Scale,
-                                    contentDescription = null,
+                                    contentDescription = "Complexity",
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -450,7 +450,7 @@ fun InventoryScreen(
                                         if (filters.complexity == filter) {
                                             Icon(
                                                 Icons.Default.Check,
-                                                contentDescription = null,
+                                                contentDescription = "Selected",
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -478,7 +478,7 @@ fun InventoryScreen(
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Visibility,
-                                    contentDescription = null,
+                                    contentDescription = "Status",
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -514,7 +514,7 @@ fun InventoryScreen(
                                         if (filters.played == filter) {
                                             Icon(
                                                 Icons.Default.Check,
-                                                contentDescription = null,
+                                                contentDescription = "Selected",
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -546,7 +546,7 @@ fun InventoryScreen(
                                 leadingIcon = {
                                     Icon(
                                         Icons.Default.Label,
-                                        contentDescription = null,
+                                        contentDescription = "Tags",
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
@@ -576,7 +576,7 @@ fun InventoryScreen(
                                             if (tag.id in filters.selectedTagIds) {
                                                 Icon(
                                                     Icons.Default.Check,
-                                                    contentDescription = null,
+                                                    contentDescription = "Selected",
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -629,7 +629,7 @@ fun InventoryScreen(
                                                 if (category in filters.selectedCategories) {
                                                     Icon(
                                                         Icons.Default.Check,
-                                                        contentDescription = null,
+                                                        contentDescription = "Selected",
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -683,7 +683,7 @@ fun InventoryScreen(
                                                 if (mechanic in filters.selectedMechanics) {
                                                     Icon(
                                                         Icons.Default.Check,
-                                                        contentDescription = null,
+                                                        contentDescription = "Selected",
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -713,7 +713,7 @@ fun InventoryScreen(
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Extension,
-                                    contentDescription = null,
+                                    contentDescription = "Expansions",
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -854,7 +854,7 @@ fun InventoryContent(
             value = searchQuery,
             onValueChange = viewModel::onSearchQueryChange,
             placeholder = { Text("Search games...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
@@ -896,7 +896,7 @@ fun InventoryContent(
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Group,
-                                contentDescription = null,
+                                contentDescription = "Players",
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -949,7 +949,7 @@ fun InventoryContent(
                                     if (filters.playerCount == count) {
                                         Icon(
                                             Icons.Default.Check,
-                                            contentDescription = null,
+                                            contentDescription = "Selected",
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -977,7 +977,7 @@ fun InventoryContent(
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Schedule,
-                                contentDescription = null,
+                                contentDescription = "Duration",
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -1009,7 +1009,7 @@ fun InventoryContent(
                                     if (filters.playingTime == filter) {
                                         Icon(
                                             Icons.Default.Check,
-                                            contentDescription = null,
+                                            contentDescription = "Selected",
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -1037,7 +1037,7 @@ fun InventoryContent(
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Scale,
-                                contentDescription = null,
+                                contentDescription = "Complexity",
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -1069,7 +1069,7 @@ fun InventoryContent(
                                     if (filters.complexity == filter) {
                                         Icon(
                                             Icons.Default.Check,
-                                            contentDescription = null,
+                                            contentDescription = "Selected",
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -1097,7 +1097,7 @@ fun InventoryContent(
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Visibility,
-                                contentDescription = null,
+                                contentDescription = "Status",
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -1133,7 +1133,7 @@ fun InventoryContent(
                                     if (filters.played == filter) {
                                         Icon(
                                             Icons.Default.Check,
-                                            contentDescription = null,
+                                            contentDescription = "Selected",
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -1165,7 +1165,7 @@ fun InventoryContent(
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Label,
-                                    contentDescription = null,
+                                    contentDescription = "Tags",
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -1195,7 +1195,7 @@ fun InventoryContent(
                                         if (tag.id in filters.selectedTagIds) {
                                             Icon(
                                                 Icons.Default.Check,
-                                                contentDescription = null,
+                                                contentDescription = "Selected",
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -1248,7 +1248,7 @@ fun InventoryContent(
                                             if (category in filters.selectedCategories) {
                                                 Icon(
                                                     Icons.Default.Check,
-                                                    contentDescription = null,
+                                                    contentDescription = "Selected",
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -1302,7 +1302,7 @@ fun InventoryContent(
                                             if (mechanic in filters.selectedMechanics) {
                                                 Icon(
                                                     Icons.Default.Check,
-                                                    contentDescription = null,
+                                                    contentDescription = "Selected",
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -1332,7 +1332,7 @@ fun InventoryContent(
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Extension,
-                                contentDescription = null,
+                                contentDescription = "Expansions",
                                 modifier = Modifier.size(18.dp)
                             )
                         },

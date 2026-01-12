@@ -11,6 +11,7 @@ import ch.sbebe.boardgames.ai.AiDetectionResult
 import ch.sbebe.boardgames.ai.AiError
 import ch.sbebe.boardgames.ai.AiVisionProvider
 import ch.sbebe.boardgames.ai.ImageQuality
+import ch.sbebe.boardgames.ai.JsonExtractor
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
@@ -146,7 +147,7 @@ Confidence scoring:
         val textContent = response.choices.firstOrNull()?.message?.content
             ?: throw AiError.ParseError("No text content in response")
 
-        val jsonText = extractJson(textContent)
+        val jsonText = JsonExtractor.extractJson(textContent)
 
         return try {
             val parsed = json.decodeFromString<OpenAiDetectionResponse>(jsonText)
@@ -171,22 +172,6 @@ Confidence scoring:
         }
     }
 
-    private fun extractJson(text: String): String {
-        val trimmed = text.trim()
-
-        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-            return trimmed
-        }
-
-        val jsonStart = trimmed.indexOf("{")
-        val jsonEnd = trimmed.lastIndexOf("}")
-
-        if (jsonStart != -1 && jsonEnd != -1 && jsonEnd > jsonStart) {
-            return trimmed.substring(jsonStart, jsonEnd + 1)
-        }
-
-        throw AiError.ParseError("No valid JSON found in response")
-    }
 }
 
 @Serializable

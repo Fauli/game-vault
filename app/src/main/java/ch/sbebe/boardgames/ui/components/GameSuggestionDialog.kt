@@ -66,7 +66,7 @@ fun GameSuggestionDialog(
                 ) {
                     Icon(
                         Icons.Default.Casino,
-                        contentDescription = null,
+                        contentDescription = "Random pick",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(28.dp)
                     )
@@ -204,7 +204,7 @@ fun GameSuggestionDialog(
                     ) {
                         Icon(
                             Icons.Default.Casino,
-                            contentDescription = null,
+                            contentDescription = "Reroll",
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -216,7 +216,7 @@ fun GameSuggestionDialog(
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
-                            contentDescription = null,
+                            contentDescription = "Play",
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -242,7 +242,7 @@ private fun InfoChip(
     ) {
         Icon(
             icon,
-            contentDescription = null,
+            contentDescription = text,
             modifier = Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.onSecondaryContainer
         )
