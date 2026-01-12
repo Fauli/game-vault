@@ -304,6 +304,9 @@ class ScanResultsViewModel @Inject constructor(
         viewModelScope.launch {
             val currentDetections = _state.value.detections.filter { !it.existsInLibrary }.toList()
             var addedCount = 0
+            var failedCount = 0
+            val failedTitles = mutableListOf<String>()
+
             for (detectionWithBgg in currentDetections) {
                 try {
                     val detection = detectionWithBgg.detection
@@ -344,13 +347,23 @@ class ScanResultsViewModel @Inject constructor(
                         gameRepository.downloadBggImage(game.id, url)
                     }
                 } catch (e: Exception) {
-                    // Continue with others
+                    failedCount++
+                    failedTitles.add(detectionWithBgg.detection.rawTitle)
                 }
             }
+
+            // Build error message if there were failures
+            val errorMessage = when {
+                failedCount == 0 -> null
+                failedCount == currentDetections.size -> "Failed to add all games. Please try again."
+                else -> "Added $addedCount games, but $failedCount failed: ${failedTitles.take(3).joinToString()}${if (failedTitles.size > 3) "..." else ""}"
+            }
+
             _state.update {
                 it.copy(
                     detections = emptyList(),
-                    gamesAddedCount = it.gamesAddedCount + addedCount
+                    gamesAddedCount = it.gamesAddedCount + addedCount,
+                    error = errorMessage
                 )
             }
         }

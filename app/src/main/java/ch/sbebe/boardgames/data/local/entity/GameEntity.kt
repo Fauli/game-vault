@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
@@ -9,7 +10,21 @@ import java.util.UUID
     tableName = "games",
     indices = [
         Index(value = ["bggId"], unique = true),
-        Index(value = ["normalizedTitle"])
+        Index(value = ["normalizedTitle"]),
+        Index(value = ["parentGameId"]),
+        Index(value = ["isWishlist"]),
+        Index(value = ["isPlayedElsewhere"]),
+        Index(value = ["played"]),
+        Index(value = ["createdAt"]),
+        Index(value = ["lastPlayedAt"])
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = GameEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["parentGameId"],
+            onDelete = ForeignKey.SET_NULL
+        )
     ]
 )
 data class GameEntity(

@@ -37,13 +37,7 @@ class SettingsRepository @Inject constructor(
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
         .build()
 
-    private val encryptedPrefs = EncryptedSharedPreferences.create(
-        context,
-        "secure_settings",
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val encryptedPrefs = createEncryptedPrefs()
 
     private val _anthropicApiKey = MutableStateFlow(getAnthropicApiKey())
     val anthropicApiKey: StateFlow<String?> = _anthropicApiKey.asStateFlow()
@@ -222,7 +216,37 @@ class SettingsRepository @Inject constructor(
         _aiModel.value = model
     }
 
+    /**
+     * Creates encrypted SharedPreferences with error recovery.
+     * If the keystore key is corrupted (e.g., after app reinstall),
+     * deletes the corrupted preferences file and creates a fresh one.
+     */
+    private fun createEncryptedPrefs(): android.content.SharedPreferences {
+        return try {
+            EncryptedSharedPreferences.create(
+                context,
+                SECURE_PREFS_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (e: Exception) {
+            // Keystore key corrupted - delete the preferences file and retry
+            val prefsFile = java.io.File(context.filesDir.parent, "shared_prefs/$SECURE_PREFS_NAME.xml")
+            prefsFile.delete()
+
+            EncryptedSharedPreferences.create(
+                context,
+                SECURE_PREFS_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
+    }
+
     companion object {
+        private const val SECURE_PREFS_NAME = "secure_settings"
         private const val KEY_ANTHROPIC_API_KEY = "anthropic_api_key"
         private const val KEY_BGG_API_TOKEN = "bgg_api_token"
         private const val KEY_OPENAI_API_KEY = "openai_api_key"

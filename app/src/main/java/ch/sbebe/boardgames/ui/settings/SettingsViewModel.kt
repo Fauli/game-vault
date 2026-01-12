@@ -251,8 +251,10 @@ class SettingsViewModel @Inject constructor(
 
     fun resetDefaultTags() {
         viewModelScope.launch {
-            // Delete all existing tags first, then insert defaults
-            tags.value.forEach { tag ->
+            // Copy list to avoid ConcurrentModificationException
+            // (tags.value is a live StateFlow that changes as we delete)
+            val currentTags = tags.value.toList()
+            currentTags.forEach { tag ->
                 tagRepository.deleteTag(tag.id)
             }
             tagRepository.initializeDefaultTags()
