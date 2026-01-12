@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -138,6 +139,12 @@ fun InventoryScreen(
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    // Scroll to top when filters, search query, or sort order change
+    LaunchedEffect(filters, searchQuery, sortOrder) {
+        listState.scrollToItem(0)
+    }
 
     Scaffold(
         topBar = {
@@ -810,6 +817,7 @@ fun InventoryScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -889,6 +897,7 @@ fun InventoryContent(
 ) {
     val games by viewModel.games.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val sortOrder by viewModel.sortOrder.collectAsState()
     val filters by viewModel.filters.collectAsState()
     val suggestedGame by viewModel.suggestedGame.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
@@ -907,6 +916,12 @@ fun InventoryContent(
     var showMechanicMenu by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
+    val listState = rememberLazyListState()
+
+    // Scroll to top when filters, search query, or sort order change
+    LaunchedEffect(filters, searchQuery, sortOrder) {
+        listState.scrollToItem(0)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -1490,6 +1505,7 @@ fun InventoryContent(
             }
         } else {
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
