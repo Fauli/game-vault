@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
+import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
 import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -198,6 +200,7 @@ private fun WishlistContentInternal(
     modifier: Modifier = Modifier
 ) {
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
+    var gameToMove by remember { mutableStateOf<Game?>(null) }
 
     // Delete confirmation dialog
     gameToDelete?.let { game ->
@@ -217,6 +220,30 @@ private fun WishlistContentInternal(
             },
             dismissButton = {
                 TextButton(onClick = { gameToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Move to inventory confirmation dialog
+    gameToMove?.let { game ->
+        AlertDialog(
+            onDismissRequest = { gameToMove = null },
+            title = { Text("Move to Inventory") },
+            text = { Text("Move \"${game.title}\" to your owned games?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onMoveToInventory(game.id)
+                        gameToMove = null
+                    }
+                ) {
+                    Text("Move")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { gameToMove = null }) {
                     Text("Cancel")
                 }
             }
@@ -277,72 +304,80 @@ private fun WishlistContentInternal(
                 }
             }
         } else {
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(wishlistGames, key = { it.id }) { game ->
-                    val dismissState = rememberSwipeToDismissBoxState(
-                        confirmValueChange = { dismissValue ->
-                            when (dismissValue) {
-                                SwipeToDismissBoxValue.StartToEnd -> {
-                                    onMoveToInventory(game.id)
-                                    true
+            val listState = rememberLazyListState()
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(wishlistGames, key = { it.id }) { game ->
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { dismissValue ->
+                                when (dismissValue) {
+                                    SwipeToDismissBoxValue.StartToEnd -> {
+                                        gameToMove = game
+                                        false // Don't dismiss, show dialog instead
+                                    }
+                                    SwipeToDismissBoxValue.EndToStart -> {
+                                        gameToDelete = game
+                                        false // Don't dismiss, show dialog instead
+                                    }
+                                    else -> false
                                 }
-                                SwipeToDismissBoxValue.EndToStart -> {
-                                    gameToDelete = game
-                                    false // Don't dismiss, show dialog instead
-                                }
-                                else -> false
                             }
-                        }
-                    )
-
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        backgroundContent = {
-                            val alignment = when (dismissState.dismissDirection) {
-                                SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
-                                SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
-                                else -> Alignment.Center
-                            }
-                            val color = when (dismissState.dismissDirection) {
-                                SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary
-                                SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
-                                else -> MaterialTheme.colorScheme.surface
-                            }
-                            val icon = when (dismissState.dismissDirection) {
-                                SwipeToDismissBoxValue.StartToEnd -> Icons.Default.MoveToInbox
-                                SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
-                                else -> Icons.Default.MoveToInbox
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(color)
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = alignment
-                            ) {
-                                Icon(
-                                    icon,
-                                    contentDescription = when (dismissState.dismissDirection) {
-                                        SwipeToDismissBoxValue.StartToEnd -> "Move to inventory"
-                                        SwipeToDismissBoxValue.EndToStart -> "Delete"
-                                        else -> null
-                                    },
-                                    tint = MaterialTheme.colorScheme.onPrimary
-                                )
-                            }
-                        }
-                    ) {
-                        WishlistGameItem(
-                            game = game,
-                            onClick = { onGameClick(game.id) }
                         )
+
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            backgroundContent = {
+                                val alignment = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                    SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                                    else -> Alignment.Center
+                                }
+                                val color = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary
+                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                                    else -> MaterialTheme.colorScheme.surface
+                                }
+                                val icon = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> Icons.Default.MoveToInbox
+                                    SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
+                                    else -> Icons.Default.MoveToInbox
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(color)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = alignment
+                                ) {
+                                    Icon(
+                                        icon,
+                                        contentDescription = when (dismissState.dismissDirection) {
+                                            SwipeToDismissBoxValue.StartToEnd -> "Move to inventory"
+                                            SwipeToDismissBoxValue.EndToStart -> "Delete"
+                                            else -> null
+                                        },
+                                        tint = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                            }
+                        ) {
+                            WishlistGameItem(
+                                game = game,
+                                onClick = { onGameClick(game.id) }
+                            )
+                        }
                     }
                 }
+                LazyColumnScrollbar(
+                    listState = listState,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
             }
         }
     }

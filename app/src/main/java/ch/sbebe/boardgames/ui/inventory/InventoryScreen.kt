@@ -97,6 +97,7 @@ import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.Tag
 import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
+import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
 import ch.sbebe.boardgames.ui.components.OfflineBanner
 import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
@@ -816,32 +817,38 @@ fun InventoryScreen(
                     }
                 }
             } else {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(
-                        items = games,
-                        key = { "${it.id}_${it.played}" },
-                        contentType = { "game_item" }  // Helps with item recycling for large lists
-                    ) { game ->
-                        val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
-                        SwipeableGameListItem(
-                            game = game,
-                            tags = tags,
-                            onClick = { onGameClick(game.id) },
-                            onTogglePlayed = {
-                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                viewModel.togglePlayedStatus(game)
-                            },
-                            onDeleteRequest = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                gameToDelete = game
-                            },
-                            activePlayerCountFilter = filters.playerCount
-                        )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(
+                            items = games,
+                            key = { "${it.id}_${it.played}" },
+                            contentType = { "game_item" }  // Helps with item recycling for large lists
+                        ) { game ->
+                            val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
+                            SwipeableGameListItem(
+                                game = game,
+                                tags = tags,
+                                onClick = { onGameClick(game.id) },
+                                onTogglePlayed = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                    viewModel.togglePlayedStatus(game)
+                                },
+                                onDeleteRequest = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    gameToDelete = game
+                                },
+                                activePlayerCountFilter = filters.playerCount
+                            )
+                        }
                     }
+                    LazyColumnScrollbar(
+                        listState = listState,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
                 }
             }
         }
@@ -1504,32 +1511,38 @@ fun InventoryContent(
                 }
             }
         } else {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(
-                    items = games,
-                    key = { "${it.id}_${it.played}" },
-                    contentType = { "game_item" }
-                ) { game ->
-                    val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
-                    SwipeableGameListItem(
-                        game = game,
-                        tags = tags,
-                        onClick = { onGameClick(game.id) },
-                        onTogglePlayed = {
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                            viewModel.togglePlayedStatus(game)
-                        },
-                        onDeleteRequest = {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            gameToDelete = game
-                        },
-                        activePlayerCountFilter = filters.playerCount
-                    )
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = games,
+                        key = { "${it.id}_${it.played}" },
+                        contentType = { "game_item" }
+                    ) { game ->
+                        val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
+                        SwipeableGameListItem(
+                            game = game,
+                            tags = tags,
+                            onClick = { onGameClick(game.id) },
+                            onTogglePlayed = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                viewModel.togglePlayedStatus(game)
+                            },
+                            onDeleteRequest = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                gameToDelete = game
+                            },
+                            activePlayerCountFilter = filters.playerCount
+                        )
+                    }
                 }
+                LazyColumnScrollbar(
+                    listState = listState,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
             }
         }
     }
@@ -1598,18 +1611,20 @@ private fun SwipeableGameListItem(
                 SwipeToDismissBoxValue.Settled -> false
             }
         },
-        positionalThreshold = { totalDistance -> totalDistance * 0.4f }
+        positionalThreshold = { totalDistance -> totalDistance * 0.75f }
     )
 
     SwipeToDismissBox(
         state = dismissState,
         backgroundContent = {
             val direction = dismissState.dismissDirection
+            // Show visual feedback based on swipe direction (immediately visible)
+            // Action only triggers when threshold is crossed
             val color by animateColorAsState(
-                when (dismissState.targetValue) {
+                when (direction) {
                     SwipeToDismissBoxValue.StartToEnd -> if (game.played) Color(0xFFFF9800) else Color(0xFF4CAF50) // Orange for unmark, Green for mark played
                     SwipeToDismissBoxValue.EndToStart -> Color(0xFFF44336) // Red for delete
-                    SwipeToDismissBoxValue.Settled -> Color.Transparent
+                    else -> Color.Transparent
                 },
                 label = "swipeBackgroundColor"
             )
@@ -1625,7 +1640,7 @@ private fun SwipeableGameListItem(
                     else -> Alignment.Center
                 }
             ) {
-                when (dismissState.targetValue) {
+                when (direction) {
                     SwipeToDismissBoxValue.StartToEnd -> {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
