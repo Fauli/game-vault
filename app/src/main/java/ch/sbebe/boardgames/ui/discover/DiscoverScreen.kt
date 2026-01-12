@@ -45,9 +45,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -483,6 +485,18 @@ private fun GameDetailsBottomSheet(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Add to Wishlist")
             }
+        }
+
+        // Open in BGG link
+        val uriHandler = LocalUriHandler.current
+        Spacer(modifier = Modifier.height(12.dp))
+        TextButton(
+            onClick = {
+                uriHandler.openUri("https://boardgamegeek.com/boardgame/${game.bggId}")
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Open in BoardGameGeek")
         }
     }
 }

@@ -84,12 +84,17 @@ class ReportRepository @Inject constructor(
     }
 
     private suspend fun gatherReportData(options: ReportOptions): ReportData {
+        // For PNG reports, exclude expansions to save space
+        val excludeExpansions = options.format == ReportFormat.PNG
+
         val inventoryGames = if (options.includeInventory) {
-            gameDao.getInventoryGames().first()
+            val games = gameDao.getInventoryGames().first()
+            if (excludeExpansions) games.filter { !it.isExpansion } else games
         } else emptyList()
 
         val wishlistGames = if (options.includeWishlist) {
-            gameDao.getWishlistGames().first()
+            val games = gameDao.getWishlistGames().first()
+            if (excludeExpansions) games.filter { !it.isExpansion } else games
         } else emptyList()
 
         val stats = if (options.includeStats) {
