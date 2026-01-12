@@ -13,6 +13,7 @@ data class Game(
     val bestPlayerCount: Int? = null,
     val yearPublished: Int? = null,
     val playingTime: Int? = null,
+    val minAge: Int? = null,
     val weight: Double? = null,
     val description: String? = null,
     val myRating: Int? = null,
@@ -44,6 +45,13 @@ data class Game(
             minPlayers == null -> "Up to $maxPlayers players"
             else -> "$minPlayers-$maxPlayers players"
         }
+
+    /**
+     * Returns a formatted string for minimum age display.
+     * Example: "Ages 10+"
+     */
+    val minAgeDisplay: String?
+        get() = minAge?.let { age -> "Ages $age+" }
 
     /**
      * Returns a formatted string for playing time display.

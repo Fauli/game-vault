@@ -3,6 +3,7 @@ package ch.sbebe.boardgames.ui.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.backup.ImportResult
 import ch.sbebe.boardgames.data.backup.MergeStrategy
@@ -17,6 +18,7 @@ import ch.sbebe.boardgames.data.settings.BggDataSource
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.data.settings.ThemeMode
 import ch.sbebe.boardgames.domain.model.Tag
+import kotlinx.coroutines.delay
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,7 +54,17 @@ data class SettingsState(
     val reportUri: Uri? = null,
     val reportFormat: ReportFormat? = null,
     val inventoryCount: Int = 0,
-    val wishlistCount: Int = 0
+    val wishlistCount: Int = 0,
+    // BGG refresh state
+    val isRefreshingBgg: Boolean = false,
+    val bggRefreshProgress: Int = 0,
+    val bggRefreshTotal: Int = 0,
+    val bggRefreshResult: BggRefreshResult? = null
+)
+
+data class BggRefreshResult(
+    val updated: Int,
+    val failed: Int
 )
 
 @HiltViewModel
@@ -61,7 +73,8 @@ class SettingsViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val tagRepository: TagRepository,
     private val reportRepository: ReportRepository,
-    private val gameRepository: GameRepository
+    private val gameRepository: GameRepository,
+    private val bggRepository: BggRepository
 ) : ViewModel() {
     // Backup folder state
     val backupFolderUri = settingsRepository.backupFolderUri
@@ -361,6 +374,70 @@ class SettingsViewModel @Inject constructor(
 
     fun clearReportUri() {
         _state.update { it.copy(reportUri = null, reportFormat = null) }
+    }
+
+    // BGG refresh methods
+    fun refreshBggDataForAllGames() {
+        viewModelScope.launch {
+            _state.update { it.copy(isRefreshingBgg = true, bggRefreshProgress = 0, error = null) }
+
+            val gamesWithBggId = gameRepository.getAllGamesWithBggId()
+            val total = gamesWithBggId.size
+            _state.update { it.copy(bggRefreshTotal = total) }
+
+            var updated = 0
+            var failed = 0
+
+            for ((index, game) in gamesWithBggId.withIndex()) {
+                val bggId = game.bggId ?: continue
+
+                try {
+                    val detailsResult = bggRepository.getGameDetails(bggId, forceRefresh = true)
+                    detailsResult.onSuccess { details ->
+                        val updatedGame = game.copy(
+                            bggRating = details.rating ?: game.bggRating,
+                            minPlayers = details.minPlayers ?: game.minPlayers,
+                            maxPlayers = details.maxPlayers ?: game.maxPlayers,
+                            bestPlayerCount = details.bestPlayerCount ?: game.bestPlayerCount,
+                            yearPublished = details.yearPublished ?: game.yearPublished,
+                            playingTime = details.playingTime ?: game.playingTime,
+                            minAge = details.minAge ?: game.minAge,
+                            weight = details.weight ?: game.weight,
+                            description = details.description ?: game.description,
+                            categories = details.categories.ifEmpty { game.categories },
+                            mechanics = details.mechanics.ifEmpty { game.mechanics },
+                            bggImageUrl = details.imageUrl ?: game.bggImageUrl,
+                            isExpansion = details.isExpansion,
+                            parentBggId = details.parentBggId ?: game.parentBggId
+                        )
+                        gameRepository.updateGame(updatedGame)
+                        updated++
+                    }.onFailure {
+                        failed++
+                    }
+                } catch (e: Exception) {
+                    failed++
+                }
+
+                _state.update { it.copy(bggRefreshProgress = index + 1) }
+
+                // Rate limiting: wait 500ms between requests to avoid hammering BGG
+                if (index < total - 1) {
+                    delay(500)
+                }
+            }
+
+            _state.update {
+                it.copy(
+                    isRefreshingBgg = false,
+                    bggRefreshResult = BggRefreshResult(updated = updated, failed = failed)
+                )
+            }
+        }
+    }
+
+    fun clearBggRefreshResult() {
+        _state.update { it.copy(bggRefreshResult = null) }
     }
 
     companion object {

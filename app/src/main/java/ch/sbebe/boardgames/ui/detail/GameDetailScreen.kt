@@ -64,7 +64,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -893,20 +892,34 @@ fun GameDetailScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Slider(
-                                value = (state.myRating ?: 5).toFloat(),
-                                onValueChange = { viewModel.onRatingChange(it.roundToInt()) },
-                                valueRange = 1f..10f,
-                                steps = 8,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "${state.myRating ?: "-"}/10",
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(start = 8.dp)
-                            )
+                            (1..10).forEach { rating ->
+                                val isSelected = state.myRating == rating
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected)
+                                                MaterialTheme.colorScheme.primary
+                                            else
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                        )
+                                        .clickable { viewModel.onRatingChange(rating) }
+                                ) {
+                                    Text(
+                                        text = rating.toString(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isSelected)
+                                            MaterialTheme.colorScheme.onPrimary
+                                        else
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                         if (state.myRating != null) {
                             TextButton(
@@ -1704,8 +1717,8 @@ fun GameDetailScreen(
                         }
                     }
 
-                    // Player count & Playing time row
-                    if (state.playerCountDisplay != null || state.playingTimeDisplay != null) {
+                    // Player count, Playing time & Age row
+                    if (state.playerCountDisplay != null || state.playingTimeDisplay != null || state.minAgeDisplay != null) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
@@ -1739,6 +1752,12 @@ fun GameDetailScreen(
                                     )
                                 }
                             }
+                            state.minAgeDisplay?.let { display ->
+                                Text(
+                                    text = display,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                         }
                     }
 
@@ -1764,20 +1783,38 @@ fun GameDetailScreen(
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Slider(
-                                    value = (state.myRating ?: 5).toFloat(),
-                                    onValueChange = { viewModel.onRatingChange(it.roundToInt()) },
-                                    onValueChangeFinished = { viewModel.saveRatingOnly() },
-                                    valueRange = 1f..10f,
-                                    steps = 8,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "${state.myRating ?: "-"}/10",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.padding(start = 8.dp)
-                                )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                (1..10).forEach { rating ->
+                                    val isSelected = state.myRating == rating
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected)
+                                                    MaterialTheme.colorScheme.primary
+                                                else
+                                                    MaterialTheme.colorScheme.surfaceVariant
+                                            )
+                                            .clickable {
+                                                viewModel.onRatingChange(rating)
+                                                viewModel.saveRatingOnly()
+                                            }
+                                    ) {
+                                        Text(
+                                            text = rating.toString(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isSelected)
+                                                MaterialTheme.colorScheme.onPrimary
+                                            else
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                             if (state.myRating != null) {
                                 TextButton(

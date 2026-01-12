@@ -122,6 +122,25 @@ interface GameDao {
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND weight IS NOT NULL AND weight >= 3.5")
     fun getCountForHeavyGames(): Flow<Int>
 
+    // Min age filter count queries
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minAge IS NOT NULL AND minAge <= 3")
+    fun getCountForAge3Games(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minAge IS NOT NULL AND minAge <= 6")
+    fun getCountForAge6Games(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minAge IS NOT NULL AND minAge <= 8")
+    fun getCountForAge8Games(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minAge IS NOT NULL AND minAge <= 10")
+    fun getCountForAge10Games(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minAge IS NOT NULL AND minAge <= 12")
+    fun getCountForAge12Games(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minAge IS NOT NULL AND minAge <= 14")
+    fun getCountForAge14Games(): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 1")
     fun getCountForPlayedGames(): Flow<Int>
 
@@ -145,6 +164,13 @@ interface GameDao {
 
     @Query("SELECT * FROM games WHERE bggId IS NOT NULL AND bggImageUrl IS NULL AND nicePhotoUri IS NULL")
     suspend fun getGamesWithBggIdButNoImageUrl(): List<GameEntity>
+
+    @Query("SELECT * FROM games WHERE bggId IS NOT NULL")
+    suspend fun getAllGamesWithBggId(): List<GameEntity>
+
+    // Query for backup - includes ALL games (inventory, wishlist, played elsewhere)
+    @Query("SELECT * FROM games ORDER BY title ASC")
+    fun getAllGamesForBackup(): Flow<List<GameEntity>>
 
     // Categories and mechanics queries
     @Query("UPDATE games SET categoriesJson = :categoriesJson, mechanicsJson = :mechanicsJson, updatedAt = :updatedAt WHERE id = :gameId")

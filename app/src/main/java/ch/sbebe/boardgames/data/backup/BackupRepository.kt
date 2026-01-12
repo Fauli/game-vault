@@ -44,8 +44,8 @@ class BackupRepository @Inject constructor(
 
     suspend fun exportToJson(): Result<String> = withContext(Dispatchers.IO) {
         try {
-            // Export games with all fields
-            val games = gameDao.getAllGames().first()
+            // Export ALL games (inventory, wishlist, played elsewhere)
+            val games = gameDao.getAllGamesForBackup().first()
             val backupGames = games.map { entity ->
                 GameBackup(
                     id = entity.id,
@@ -58,6 +58,7 @@ class BackupRepository @Inject constructor(
                     bestPlayerCount = entity.bestPlayerCount,
                     yearPublished = entity.yearPublished,
                     playingTime = entity.playingTime,
+                    minAge = entity.minAge,
                     weight = entity.weight,
                     description = entity.description,
                     myRating = entity.myRating,
@@ -264,6 +265,7 @@ class BackupRepository @Inject constructor(
             bestPlayerCount = backup.bestPlayerCount ?: existing.bestPlayerCount,
             yearPublished = backup.yearPublished ?: existing.yearPublished,
             playingTime = backup.playingTime ?: existing.playingTime,
+            minAge = backup.minAge ?: existing.minAge,
             weight = backup.weight ?: existing.weight,
             description = backup.description ?: existing.description,
             myRating = backup.myRating ?: existing.myRating,
@@ -295,6 +297,7 @@ class BackupRepository @Inject constructor(
         bestPlayerCount = bestPlayerCount,
         yearPublished = yearPublished,
         playingTime = playingTime,
+        minAge = minAge,
         weight = weight,
         description = description,
         myRating = myRating,

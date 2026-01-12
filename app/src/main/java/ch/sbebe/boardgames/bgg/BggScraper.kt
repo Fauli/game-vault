@@ -166,6 +166,10 @@ class BggScraper @Inject constructor(
             val maxPlaytimePattern = Regex(""""maxplaytime"\s*:\s*"(\d+)"""")
             val playingTime = maxPlaytimePattern.find(chunk)?.groupValues?.get(1)?.toIntOrNull()
 
+            // Extract minimum age - format is "minage":"14"
+            val minAgePattern = Regex(""""minage"\s*:\s*"(\d+)"""")
+            val minAge = minAgePattern.find(chunk)?.groupValues?.get(1)?.toIntOrNull()
+
             // Extract rating - format is "average":"7.09144"
             val ratingPattern = Regex(""""average"\s*:\s*"([\d.]+)"""")
             val rating = ratingPattern.find(chunk)?.groupValues?.get(1)?.toDoubleOrNull()
@@ -200,7 +204,7 @@ class BggScraper @Inject constructor(
                 extractLinkIdsFromHtml(fullHtml, "boardgameexpansion")
             } else emptyList()
 
-            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, best: $bestPlayerCount, time: $playingTime, isExpansion: $isExpansion, parentBggId: $parentBggId, expansions: ${expansionBggIds.size}, categories: ${categories.size}, mechanics: ${mechanics.size}")
+            Log.d(TAG, "Parsed chunk - name: $name, year: $yearPublished, rating: $rating, weight: $weight, players: $minPlayers-$maxPlayers, best: $bestPlayerCount, time: $playingTime, minAge: $minAge, isExpansion: $isExpansion, parentBggId: $parentBggId, expansions: ${expansionBggIds.size}, categories: ${categories.size}, mechanics: ${mechanics.size}")
 
             return BggGameDetails(
                 id = bggId,
@@ -212,6 +216,7 @@ class BggScraper @Inject constructor(
                 maxPlayers = maxPlayers,
                 bestPlayerCount = bestPlayerCount,
                 playingTime = playingTime,
+                minAge = minAge,
                 thumbnailUrl = imageUrl,
                 imageUrl = imageUrl,
                 description = null,
@@ -394,6 +399,7 @@ class BggScraper @Inject constructor(
             maxPlayers = null,
             bestPlayerCount = null,
             playingTime = null,
+            minAge = null,
             thumbnailUrl = imageUrl,
             imageUrl = imageUrl,
             description = null,

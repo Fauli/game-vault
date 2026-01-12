@@ -67,6 +67,7 @@ data class GameDetailState(
     val bestPlayerCount: Int? = null,
     val yearPublished: Int? = null,
     val playingTime: Int? = null,
+    val minAge: Int? = null,
     val weight: Double? = null,
     val description: String? = null,
     val categories: List<String> = emptyList(),
@@ -149,6 +150,9 @@ data class GameDetailState(
                 else -> "${time / 60}h ${time % 60}m"
             }
         }
+
+    val minAgeDisplay: String?
+        get() = minAge?.let { age -> "Ages $age+" }
 
     val complexityLabel: String?
         get() = weight?.let { w ->
@@ -307,6 +311,7 @@ class GameDetailViewModel @Inject constructor(
                             bestPlayerCount = game.bestPlayerCount,
                             yearPublished = game.yearPublished,
                             playingTime = game.playingTime,
+                            minAge = game.minAge,
                             weight = game.weight,
                             description = game.description,
                             categories = game.categories,
@@ -490,6 +495,7 @@ class GameDetailViewModel @Inject constructor(
                         maxPlayers = details.maxPlayers,
                         yearPublished = details.yearPublished,
                         playingTime = details.playingTime,
+                        minAge = details.minAge,
                         weight = details.weight,
                         description = details.description,
                         bggImageUrl = details.imageUrl,
@@ -616,6 +622,7 @@ class GameDetailViewModel @Inject constructor(
                         bestPlayerCount = details.bestPlayerCount,
                         yearPublished = details.yearPublished,
                         playingTime = details.playingTime,
+                        minAge = details.minAge,
                         weight = details.weight,
                         description = newDescription,
                         categories = details.categories,
@@ -804,6 +811,7 @@ class GameDetailViewModel @Inject constructor(
                         bestPlayerCount = currentState.bestPlayerCount,
                         yearPublished = currentState.yearPublished,
                         playingTime = currentState.playingTime,
+                        minAge = currentState.minAge,
                         weight = currentState.weight,
                         description = currentState.description,
                         categories = currentState.categories,
@@ -844,6 +852,7 @@ class GameDetailViewModel @Inject constructor(
                             bestPlayerCount = currentState.bestPlayerCount,
                             yearPublished = currentState.yearPublished,
                             playingTime = currentState.playingTime,
+                            minAge = currentState.minAge,
                             weight = currentState.weight,
                             description = currentState.description,
                             categories = currentState.categories,

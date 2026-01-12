@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
@@ -129,6 +130,7 @@ fun InventoryScreen(
     var showPlayerCountMenu by remember { mutableStateOf(false) }
     var showPlayingTimeMenu by remember { mutableStateOf(false) }
     var showComplexityMenu by remember { mutableStateOf(false) }
+    var showMinAgeMenu by remember { mutableStateOf(false) }
     var showPlayedMenu by remember { mutableStateOf(false) }
     var showTagMenu by remember { mutableStateOf(false) }
     var showCategoryMenu by remember { mutableStateOf(false) }
@@ -448,6 +450,66 @@ fun InventoryScreen(
                                     },
                                     trailingIcon = {
                                         if (filters.complexity == filter) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Min Age filter
+                item {
+                    Box {
+                        FilterChip(
+                            selected = filters.minAge != MinAgeFilter.ANY,
+                            onClick = { showMinAgeMenu = true },
+                            label = {
+                                Text(
+                                    if (filters.minAge != MinAgeFilter.ANY)
+                                        "Ages ${filters.minAge.label}"
+                                    else
+                                        "Age"
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Face,
+                                    contentDescription = "Age",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.minAge != MinAgeFilter.ANY) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear filter",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.onMinAgeFilterChange(MinAgeFilter.ANY) }
+                                    )
+                                }
+                            } else null
+                        )
+                        DropdownMenu(
+                            expanded = showMinAgeMenu,
+                            onDismissRequest = { showMinAgeMenu = false }
+                        ) {
+                            MinAgeFilter.entries.filter { it != MinAgeFilter.ANY }.forEach { filter ->
+                                val gameCount = filterCounts.minAgeCounts[filter] ?: 0
+                                DropdownMenuItem(
+                                    text = { Text("${filter.label} ($gameCount)") },
+                                    onClick = {
+                                        viewModel.onMinAgeFilterChange(filter)
+                                        showMinAgeMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (filters.minAge == filter) {
                                             Icon(
                                                 Icons.Default.Check,
                                                 contentDescription = "Selected",
@@ -838,6 +900,7 @@ fun InventoryContent(
     var showPlayerCountMenu by remember { mutableStateOf(false) }
     var showPlayingTimeMenu by remember { mutableStateOf(false) }
     var showComplexityMenu by remember { mutableStateOf(false) }
+    var showMinAgeMenu by remember { mutableStateOf(false) }
     var showPlayedMenu by remember { mutableStateOf(false) }
     var showTagMenu by remember { mutableStateOf(false) }
     var showCategoryMenu by remember { mutableStateOf(false) }
@@ -1067,6 +1130,66 @@ fun InventoryContent(
                                 },
                                 trailingIcon = {
                                     if (filters.complexity == filter) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = "Selected",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Min Age filter
+            item {
+                Box {
+                    FilterChip(
+                        selected = filters.minAge != MinAgeFilter.ANY,
+                        onClick = { showMinAgeMenu = true },
+                        label = {
+                            Text(
+                                if (filters.minAge != MinAgeFilter.ANY)
+                                    "Ages ${filters.minAge.label}"
+                                else
+                                    "Age"
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Face,
+                                contentDescription = "Age",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (filters.minAge != MinAgeFilter.ANY) {
+                            {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Clear filter",
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clickable { viewModel.onMinAgeFilterChange(MinAgeFilter.ANY) }
+                                )
+                            }
+                        } else null
+                    )
+                    DropdownMenu(
+                        expanded = showMinAgeMenu,
+                        onDismissRequest = { showMinAgeMenu = false }
+                    ) {
+                        MinAgeFilter.entries.filter { it != MinAgeFilter.ANY }.forEach { filter ->
+                            val gameCount = filterCounts.minAgeCounts[filter] ?: 0
+                            DropdownMenuItem(
+                                text = { Text("${filter.label} ($gameCount)") },
+                                onClick = {
+                                    viewModel.onMinAgeFilterChange(filter)
+                                    showMinAgeMenu = false
+                                },
+                                trailingIcon = {
+                                    if (filters.minAge == filter) {
                                         Icon(
                                             Icons.Default.Check,
                                             contentDescription = "Selected",

@@ -115,12 +115,14 @@ class BggRepository @Inject constructor(
         }
     }
 
-    suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
-        // Check cache first
+    suspend fun getGameDetails(bggId: Int, forceRefresh: Boolean = false): Result<BggGameDetails> {
+        // Check cache first (unless forcing refresh)
         val cached = bggCacheDao.getCachedGameDetails(bggId)
-        // Return cache only if not expired AND has bestPlayerCount (refetch if missing this new field)
-        if (cached != null && !cached.isExpired() && cached.bestPlayerCount != null) {
-            return Result.success(cached.toGameDetails())
+        if (!forceRefresh) {
+            // Return cache only if not expired AND has bestPlayerCount AND has minAge
+            if (cached != null && !cached.isExpired() && cached.bestPlayerCount != null && cached.minAge != null) {
+                return Result.success(cached.toGameDetails())
+            }
         }
 
         // If offline and no valid cache, return error
@@ -205,6 +207,7 @@ class BggRepository @Inject constructor(
             maxPlayers = maxPlayers,
             bestPlayerCount = bestPlayerCount,
             playingTime = playingTime,
+            minAge = minAge,
             thumbnailUrl = thumbnailUrl,
             imageUrl = imageUrl,
             description = description,
@@ -233,6 +236,7 @@ class BggRepository @Inject constructor(
             maxPlayers = maxPlayers,
             bestPlayerCount = bestPlayerCount,
             playingTime = playingTime,
+            minAge = minAge,
             thumbnailUrl = thumbnailUrl,
             imageUrl = imageUrl,
             description = description,

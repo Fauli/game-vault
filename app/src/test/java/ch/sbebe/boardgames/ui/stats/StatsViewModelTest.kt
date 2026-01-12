@@ -2,6 +2,7 @@ package ch.sbebe.boardgames.ui.stats
 
 import app.cash.turbine.test
 import ch.sbebe.boardgames.data.local.PlaySessionDao
+import ch.sbebe.boardgames.data.local.RatingCount
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.domain.model.Game
@@ -55,11 +56,12 @@ class StatsViewModelTest {
 
         // Rating analytics
         every { gameRepository.getAverageMyRating() } returns flowOf(4.2)
-        every { gameRepository.getCountByMyRating(1) } returns flowOf(0)
-        every { gameRepository.getCountByMyRating(2) } returns flowOf(1)
-        every { gameRepository.getCountByMyRating(3) } returns flowOf(2)
-        every { gameRepository.getCountByMyRating(4) } returns flowOf(4)
-        every { gameRepository.getCountByMyRating(5) } returns flowOf(3)
+        every { gameRepository.getRatingDistribution() } returns flowOf(listOf(
+            RatingCount(myRating = 2, count = 1),
+            RatingCount(myRating = 3, count = 2),
+            RatingCount(myRating = 4, count = 4),
+            RatingCount(myRating = 5, count = 3)
+        ))
         every { gameRepository.getHiddenGems(any()) } returns flowOf(emptyList())
         every { gameRepository.getOverratedGames(any()) } returns flowOf(emptyList())
 
@@ -184,11 +186,11 @@ class StatsViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             val state = expectMostRecentItem()
-            assertThat(state.ratingDistribution.oneStar).isEqualTo(0)
-            assertThat(state.ratingDistribution.twoStar).isEqualTo(1)
-            assertThat(state.ratingDistribution.threeStar).isEqualTo(2)
-            assertThat(state.ratingDistribution.fourStar).isEqualTo(4)
-            assertThat(state.ratingDistribution.fiveStar).isEqualTo(3)
+            assertThat(state.ratingDistribution.counts[1]).isNull()
+            assertThat(state.ratingDistribution.counts[2]).isEqualTo(1)
+            assertThat(state.ratingDistribution.counts[3]).isEqualTo(2)
+            assertThat(state.ratingDistribution.counts[4]).isEqualTo(4)
+            assertThat(state.ratingDistribution.counts[5]).isEqualTo(3)
         }
     }
 
@@ -396,11 +398,7 @@ class StatsViewModelTest {
     fun `RatingDistribution has correct default values`() {
         val distribution = RatingDistribution()
 
-        assertThat(distribution.oneStar).isEqualTo(0)
-        assertThat(distribution.twoStar).isEqualTo(0)
-        assertThat(distribution.threeStar).isEqualTo(0)
-        assertThat(distribution.fourStar).isEqualTo(0)
-        assertThat(distribution.fiveStar).isEqualTo(0)
+        assertThat(distribution.counts).isEmpty()
     }
 
     @Test

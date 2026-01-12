@@ -113,6 +113,7 @@ class GameRepository @Inject constructor(
         bestPlayerCount: Int? = null,
         yearPublished: Int? = null,
         playingTime: Int? = null,
+        minAge: Int? = null,
         weight: Double? = null,
         description: String? = null,
         notes: String? = null,
@@ -145,6 +146,7 @@ class GameRepository @Inject constructor(
             bestPlayerCount = bestPlayerCount,
             yearPublished = yearPublished,
             playingTime = playingTime,
+            minAge = minAge,
             weight = weight,
             description = description,
             notes = notes,
@@ -237,6 +239,7 @@ class GameRepository @Inject constructor(
             bestPlayerCount = bestPlayerCount,
             yearPublished = yearPublished,
             playingTime = playingTime,
+            minAge = minAge,
             weight = weight,
             description = description,
             myRating = myRating,
@@ -276,6 +279,7 @@ class GameRepository @Inject constructor(
             bestPlayerCount = bestPlayerCount,
             yearPublished = yearPublished,
             playingTime = playingTime,
+            minAge = minAge,
             weight = weight,
             description = description,
             myRating = myRating,
@@ -382,6 +386,14 @@ class GameRepository @Inject constructor(
     fun getCountForHeavyGames(): Flow<Int> = gameDao.getCountForHeavyGames()
     fun getCountForPlayedGames(): Flow<Int> = gameDao.getCountForPlayedGames()
     fun getCountForUnplayedGames(): Flow<Int> = gameDao.getCountForUnplayedGames()
+
+    // Min age filter counts
+    fun getCountForAge3Games(): Flow<Int> = gameDao.getCountForAge3Games()
+    fun getCountForAge6Games(): Flow<Int> = gameDao.getCountForAge6Games()
+    fun getCountForAge8Games(): Flow<Int> = gameDao.getCountForAge8Games()
+    fun getCountForAge10Games(): Flow<Int> = gameDao.getCountForAge10Games()
+    fun getCountForAge12Games(): Flow<Int> = gameDao.getCountForAge12Games()
+    fun getCountForAge14Games(): Flow<Int> = gameDao.getCountForAge14Games()
 
     // Enhanced stats methods
     fun getSoloPlayableCount(): Flow<Int> = gameDao.getSoloPlayableCount()
@@ -579,6 +591,13 @@ class GameRepository @Inject constructor(
      */
     suspend fun getGamesWithBggIdButNoImageUrl(): List<Game> {
         return gameDao.getGamesWithBggIdButNoImageUrl().map { it.toDomain() }
+    }
+
+    /**
+     * Gets all games that have a BGG ID (for bulk refresh operations).
+     */
+    suspend fun getAllGamesWithBggId(): List<Game> {
+        return gameDao.getAllGamesWithBggId().map { it.toDomain() }
     }
 
     /**

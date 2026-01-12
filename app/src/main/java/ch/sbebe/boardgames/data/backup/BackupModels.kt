@@ -24,6 +24,7 @@ data class GameBackup(
     val bestPlayerCount: Int? = null,
     val yearPublished: Int? = null,
     val playingTime: Int? = null,
+    val minAge: Int? = null,
     val weight: Double? = null,
     val description: String? = null,
     val myRating: Int? = null,

@@ -132,3 +132,14 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
         database.execSQL("CREATE INDEX IF NOT EXISTS index_games_lastPlayedAt ON games(lastPlayedAt)")
     }
 }
+
+/**
+ * Migration from version 18 to 19.
+ * Adds minAge column to games and bgg_cache tables.
+ */
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE games ADD COLUMN minAge INTEGER DEFAULT NULL")
+        database.execSQL("ALTER TABLE bgg_cache ADD COLUMN minAge INTEGER DEFAULT NULL")
+    }
+}

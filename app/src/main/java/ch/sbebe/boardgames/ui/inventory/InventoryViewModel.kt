@@ -86,6 +86,23 @@ enum class PlayedFilter(val label: String) {
     }
 }
 
+enum class MinAgeFilter(val label: String, val maxAge: Int?) {
+    ANY("Any", null),
+    AGE_3("3+", 3),
+    AGE_6("6+", 6),
+    AGE_8("8+", 8),
+    AGE_10("10+", 10),
+    AGE_12("12+", 12),
+    AGE_14("14+", 14);
+
+    fun matches(minAge: Int?): Boolean {
+        if (this == ANY) return true
+        if (minAge == null) return false
+        val maxAllowedAge = maxAge ?: return true
+        return minAge <= maxAllowedAge
+    }
+}
+
 data class PlayerCountFilter(
     val playerCount: Int? = null
 ) {
@@ -98,6 +115,7 @@ data class InventoryFilters(
     val playingTime: PlayingTimeFilter = PlayingTimeFilter.ANY,
     val complexity: ComplexityFilter = ComplexityFilter.ANY,
     val played: PlayedFilter = PlayedFilter.ALL,
+    val minAge: MinAgeFilter = MinAgeFilter.ANY,
     val selectedTagIds: Set<String> = emptySet(),
     val selectedCategories: Set<String> = emptySet(),
     val selectedMechanics: Set<String> = emptySet(),
@@ -108,6 +126,7 @@ data class InventoryFilters(
         playingTime != PlayingTimeFilter.ANY,
         complexity != ComplexityFilter.ANY,
         played != PlayedFilter.ALL,
+        minAge != MinAgeFilter.ANY,
         selectedTagIds.isNotEmpty(),
         selectedCategories.isNotEmpty(),
         selectedMechanics.isNotEmpty(),
@@ -119,6 +138,7 @@ data class FilterCounts(
     val playerCounts: Map<Int, Int> = emptyMap(),
     val playingTimeCounts: Map<PlayingTimeFilter, Int> = emptyMap(),
     val complexityCounts: Map<ComplexityFilter, Int> = emptyMap(),
+    val minAgeCounts: Map<MinAgeFilter, Int> = emptyMap(),
     val playedCount: Int = 0,
     val unplayedCount: Int = 0,
     val expansionCount: Int = 0
@@ -207,10 +227,29 @@ class InventoryViewModel @Inject constructor(
         )
     }
 
+    private val minAgeCountsFlow = combine(
+        repository.getCountForAge3Games(),
+        repository.getCountForAge6Games(),
+        repository.getCountForAge8Games(),
+        repository.getCountForAge10Games(),
+        repository.getCountForAge12Games(),
+        repository.getCountForAge14Games()
+    ) { counts ->
+        mapOf(
+            MinAgeFilter.AGE_3 to counts[0],
+            MinAgeFilter.AGE_6 to counts[1],
+            MinAgeFilter.AGE_8 to counts[2],
+            MinAgeFilter.AGE_10 to counts[3],
+            MinAgeFilter.AGE_12 to counts[4],
+            MinAgeFilter.AGE_14 to counts[5]
+        )
+    }
+
     val filterCounts: StateFlow<FilterCounts> = combine(
         playerCountsFlow,
         playingTimeCountsFlow,
         complexityCountsFlow,
+        minAgeCountsFlow,
         repository.getCountForPlayedGames(),
         repository.getCountForUnplayedGames(),
         repository.getExpansionCount()
@@ -219,9 +258,10 @@ class InventoryViewModel @Inject constructor(
             playerCounts = flows[0] as Map<Int, Int>,
             playingTimeCounts = flows[1] as Map<PlayingTimeFilter, Int>,
             complexityCounts = flows[2] as Map<ComplexityFilter, Int>,
-            playedCount = flows[3] as Int,
-            unplayedCount = flows[4] as Int,
-            expansionCount = flows[5] as Int
+            minAgeCounts = flows[3] as Map<MinAgeFilter, Int>,
+            playedCount = flows[4] as Int,
+            unplayedCount = flows[5] as Int,
+            expansionCount = flows[6] as Int
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterCounts())
 
@@ -263,6 +303,7 @@ class InventoryViewModel @Inject constructor(
             val matchesPlayingTime = filters.playingTime.matches(game.playingTime)
             val matchesComplexity = filters.complexity.matches(game.weight)
             val matchesPlayed = filters.played.matches(game.played)
+            val matchesMinAge = filters.minAge.matches(game.minAge)
             val matchesTags = filters.selectedTagIds.isEmpty() ||
                 tagMappings[game.id]?.any { it in filters.selectedTagIds } == true
             val matchesCategories = filters.selectedCategories.isEmpty() ||
@@ -272,7 +313,7 @@ class InventoryViewModel @Inject constructor(
             val matchesExpansion = filters.showExpansions || !game.isExpansion
 
             matchesPlayerCount && matchesPlayingTime && matchesComplexity &&
-                matchesPlayed && matchesTags && matchesCategories && matchesMechanics && matchesExpansion
+                matchesPlayed && matchesMinAge && matchesTags && matchesCategories && matchesMechanics && matchesExpansion
         }
 
         // Then sort
@@ -328,6 +369,10 @@ class InventoryViewModel @Inject constructor(
 
     fun onComplexityFilterChange(filter: ComplexityFilter) {
         _filters.value = _filters.value.copy(complexity = filter)
+    }
+
+    fun onMinAgeFilterChange(filter: MinAgeFilter) {
+        _filters.value = _filters.value.copy(minAge = filter)
     }
 
     fun onPlayedFilterChange(filter: PlayedFilter) {

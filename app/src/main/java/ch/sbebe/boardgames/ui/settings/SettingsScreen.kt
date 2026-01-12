@@ -221,6 +221,20 @@ fun SettingsScreen(
         }
     }
 
+    LaunchedEffect(state.bggRefreshResult) {
+        state.bggRefreshResult?.let { result ->
+            val message = buildString {
+                append("BGG refresh complete: ")
+                append("${result.updated} updated")
+                if (result.failed > 0) {
+                    append(", ${result.failed} failed")
+                }
+            }
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearBggRefreshResult()
+        }
+    }
+
     // Launch share intent when report is generated
     LaunchedEffect(state.reportUri) {
         state.reportUri?.let { uri ->
@@ -611,6 +625,53 @@ fun SettingsScreen(
                             ) {
                                 Text("Clear BGG Token")
                             }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Refresh BGG Data section
+                    Text(
+                        text = "Refresh BGG Data",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Re-fetch data from BoardGameGeek for all games in your collection. This updates ratings, player counts, playing time, age recommendations, and other metadata.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (state.isRefreshingBgg) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Text(
+                                text = "Refreshing ${state.bggRefreshProgress}/${state.bggRefreshTotal} games...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    } else {
+                        FilledTonalButton(
+                            onClick = { viewModel.refreshBggDataForAllGames() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Refresh",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Refresh All BGG Data")
                         }
                     }
                 }

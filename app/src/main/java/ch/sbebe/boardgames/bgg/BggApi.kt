@@ -225,6 +225,7 @@ class BggApi @Inject constructor(
         var minPlayers: Int? = null
         var maxPlayers: Int? = null
         var playingTime: Int? = null
+        var minAge: Int? = null
         var thumbnailUrl: String? = null
         var imageUrl: String? = null
         var description: String? = null
@@ -272,6 +273,11 @@ class BggApi @Inject constructor(
                         "playingtime" -> {
                             if (inItem) {
                                 playingTime = parser.getAttributeValue(null, "value")?.toIntOrNull()
+                            }
+                        }
+                        "minage" -> {
+                            if (inItem) {
+                                minAge = parser.getAttributeValue(null, "value")?.toIntOrNull()
                             }
                         }
                         "thumbnail" -> {
@@ -368,6 +374,7 @@ class BggApi @Inject constructor(
                 maxPlayers = maxPlayers,
                 bestPlayerCount = bestPlayerCount,
                 playingTime = playingTime,
+                minAge = minAge,
                 thumbnailUrl = thumbnailUrl,
                 imageUrl = imageUrl,
                 description = description,

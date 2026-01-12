@@ -27,6 +27,7 @@ data class BggGameDetails(
     val maxPlayers: Int?,
     val bestPlayerCount: Int?,
     val playingTime: Int?,
+    val minAge: Int?,
     val thumbnailUrl: String?,
     val imageUrl: String?,
     val description: String?,
