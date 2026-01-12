@@ -154,7 +154,7 @@ class GameRecommendationGenerator @Inject constructor(
             }
         }
 
-        return result.map { parseRecommendations(it) }
+        return result.map { parseCollectionRecommendations(it) }
     }
 
     private fun buildCollectionPrompt(
@@ -162,14 +162,14 @@ class GameRecommendationGenerator @Inject constructor(
         categories: List<String>,
         mechanics: List<String>
     ): String {
-        // Take up to 15 games to keep the prompt reasonable
-        val gameSample = ownedGames.take(15)
+        // Show a sample of games for collection context
+        val sampleGames = ownedGames.take(20)
 
         return buildString {
             append("Based on this board game collection:\n")
-            gameSample.forEach { append("- $it\n") }
-            if (ownedGames.size > 15) {
-                append("(and ${ownedGames.size - 15} more games)\n")
+            sampleGames.forEach { append("- $it\n") }
+            if (ownedGames.size > 20) {
+                append("(and ${ownedGames.size - 20} more games)\n")
             }
             append("\n")
 
@@ -180,10 +180,31 @@ class GameRecommendationGenerator @Inject constructor(
                 append("Favorite mechanics: ${mechanics.take(5).joinToString(", ")}\n")
             }
 
-            append("\nRecommend 5 board games this person would likely enjoy that are NOT in their collection.\n")
+            // Explicit exclusion list with ALL owned games
+            append("\nDO NOT RECOMMEND any of these games (already owned):\n")
+            ownedGames.forEach { append("- $it\n") }
+
+            append("\nRecommend 10 board games this person would likely enjoy.\n")
             append("Consider the themes, mechanics, and complexity of their collection.\n")
             append("Focus on well-rated games that complement their existing games.\n")
-            append("Respond with ONLY 5 game titles, one per line, no numbering or bullets.")
+            append("Respond with ONLY game titles, one per line, no numbering or bullets.")
         }
+    }
+
+    private fun parseCollectionRecommendations(response: String): List<String> {
+        return response
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .map { line ->
+                // Clean up common formatting artifacts
+                line.removePrefix("-")
+                    .removePrefix("•")
+                    .trim()
+                    .let { if (it.matches(Regex("^\\d+\\.?\\s*"))) it.replace(Regex("^\\d+\\.?\\s*"), "") else it }
+                    .trim()
+            }
+            .filter { it.isNotBlank() }
+            .take(10)  // Allow up to 10 recommendations for collection-based
     }
 }

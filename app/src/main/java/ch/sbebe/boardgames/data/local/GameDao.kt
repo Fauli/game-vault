@@ -185,6 +185,10 @@ interface GameDao {
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating = :rating")
     fun getCountByMyRating(rating: Int): Flow<Int>
 
+    // Rating distribution queries for full 1-10 scale
+    @Query("SELECT myRating, COUNT(*) as count FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL GROUP BY myRating ORDER BY myRating DESC")
+    fun getRatingDistribution(): Flow<List<RatingCount>>
+
     // Expansion/base game stats
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND isExpansion = 1")
     fun getExpansionCount(): Flow<Int>
@@ -268,4 +272,9 @@ interface GameDao {
 data class CategoryMechanicPair(
     val categoriesJson: String?,
     val mechanicsJson: String?
+)
+
+data class RatingCount(
+    val myRating: Int,
+    val count: Int
 )

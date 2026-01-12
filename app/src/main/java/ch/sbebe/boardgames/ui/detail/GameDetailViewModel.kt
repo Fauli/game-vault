@@ -367,6 +367,23 @@ class GameDetailViewModel @Inject constructor(
         _state.update { it.copy(myRating = rating) }
     }
 
+    /**
+     * Save only the rating field (for view mode quick rating updates).
+     * Does not navigate or show save feedback.
+     */
+    fun saveRatingOnly() {
+        val currentState = _state.value
+        if (currentState.isNewGame || gameId == null) return
+
+        viewModelScope.launch {
+            existingGame?.let { game ->
+                val updatedGame = game.copy(myRating = currentState.myRating)
+                repository.updateGame(updatedGame)
+                existingGame = updatedGame
+            }
+        }
+    }
+
     fun onPlayedChange(played: Boolean) {
         _state.update {
             it.copy(

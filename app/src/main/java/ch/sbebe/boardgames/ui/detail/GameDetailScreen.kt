@@ -1756,18 +1756,39 @@ fun GameDetailScreen(
                         }
                     }
 
-                    // My Rating
-                    if (state.myRating != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    // My Rating (interactive in view mode)
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "My Rating: ",
-                                style = MaterialTheme.typography.bodyMedium
+                                text = "My Rating",
+                                style = MaterialTheme.typography.titleSmall
                             )
-                            Text(
-                                text = "${state.myRating}/10",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Slider(
+                                    value = (state.myRating ?: 5).toFloat(),
+                                    onValueChange = { viewModel.onRatingChange(it.roundToInt()) },
+                                    onValueChangeFinished = { viewModel.saveRatingOnly() },
+                                    valueRange = 1f..10f,
+                                    steps = 8,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${state.myRating ?: "-"}/10",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            }
+                            if (state.myRating != null) {
+                                TextButton(
+                                    onClick = {
+                                        viewModel.onRatingChange(null)
+                                        viewModel.saveRatingOnly()
+                                    }
+                                ) {
+                                    Text("Clear rating")
+                                }
+                            }
                         }
                     }
 

@@ -49,11 +49,7 @@ data class PlayerCountCoverage(
 )
 
 data class RatingDistribution(
-    val oneStar: Int = 0,
-    val twoStar: Int = 0,
-    val threeStar: Int = 0,
-    val fourStar: Int = 0,
-    val fiveStar: Int = 0
+    val counts: Map<Int, Int> = emptyMap() // Rating (1-10) to count
 )
 
 data class StatsState(
@@ -192,22 +188,11 @@ class StatsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            combine(
-                gameRepository.getCountByMyRating(1),
-                gameRepository.getCountByMyRating(2),
-                gameRepository.getCountByMyRating(3),
-                gameRepository.getCountByMyRating(4),
-                gameRepository.getCountByMyRating(5)
-            ) { one, two, three, four, five ->
-                RatingDistribution(
-                    oneStar = one,
-                    twoStar = two,
-                    threeStar = three,
-                    fourStar = four,
-                    fiveStar = five
+            gameRepository.getRatingDistribution().collect { ratingCounts ->
+                val countsMap = ratingCounts.associate { it.myRating to it.count }
+                _state.value = _state.value.copy(
+                    ratingDistribution = RatingDistribution(counts = countsMap)
                 )
-            }.collect { ratingDist ->
-                _state.value = _state.value.copy(ratingDistribution = ratingDist)
             }
         }
 

@@ -115,7 +115,8 @@ fun MainScreen(
                         sortOptions = WishlistSortOrder.entries,
                         showSortMenu = showSortMenu,
                         onShowSortMenuChange = { showSortMenu = it },
-                        onSortOrderChange = { wishlistViewModel.onSortOrderChange(it) }
+                        onSortOrderChange = { wishlistViewModel.onSortOrderChange(it) },
+                        onSettings = onNavigateToSettings
                     )
                 }
                 BottomNavItem.PlayedElsewhere -> {
@@ -125,14 +126,29 @@ fun MainScreen(
                         sortOptions = PlayedElsewhereSortOrder.entries,
                         showSortMenu = showSortMenu,
                         onShowSortMenuChange = { showSortMenu = it },
-                        onSortOrderChange = { playedElsewhereViewModel.onSortOrderChange(it) }
+                        onSortOrderChange = { playedElsewhereViewModel.onSortOrderChange(it) },
+                        onSettings = onNavigateToSettings
                     )
                 }
                 BottomNavItem.Discover -> {
-                    TopAppBar(title = { LogoTitle("Discover") })
+                    TopAppBar(
+                        title = { LogoTitle("Discover") },
+                        actions = {
+                            IconButton(onClick = onNavigateToSettings) {
+                                Icon(Icons.Default.Settings, contentDescription = "Settings")
+                            }
+                        }
+                    )
                 }
                 BottomNavItem.Stats -> {
-                    TopAppBar(title = { LogoTitle("Collection Stats") })
+                    TopAppBar(
+                        title = { LogoTitle("Collection Stats") },
+                        actions = {
+                            IconButton(onClick = onNavigateToSettings) {
+                                Icon(Icons.Default.Settings, contentDescription = "Settings")
+                            }
+                        }
+                    )
                 }
             }
         },
@@ -293,7 +309,8 @@ private fun <T> SortableTopAppBar(
     sortOptions: List<T>,
     showSortMenu: Boolean,
     onShowSortMenuChange: (Boolean) -> Unit,
-    onSortOrderChange: (T) -> Unit
+    onSortOrderChange: (T) -> Unit,
+    onSettings: () -> Unit
 ) where T : Enum<T>, T : LabeledSortOrder {
     TopAppBar(
         title = { LogoTitle(title) },
@@ -305,6 +322,9 @@ private fun <T> SortableTopAppBar(
                 onExpandedChange = onShowSortMenuChange,
                 onSortSelected = onSortOrderChange
             )
+            IconButton(onClick = onSettings) {
+                Icon(Icons.Default.Settings, contentDescription = "Settings")
+            }
         }
     )
 }

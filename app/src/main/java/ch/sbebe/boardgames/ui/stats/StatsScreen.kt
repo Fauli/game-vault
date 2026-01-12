@@ -54,6 +54,7 @@ import ch.sbebe.boardgames.ui.components.PieChartSegment
 import ch.sbebe.boardgames.ui.components.PieChartWithLegend
 import ch.sbebe.boardgames.ui.components.SimpleHorizontalBarChart
 import ch.sbebe.boardgames.ui.components.SimpleLineChart
+import ch.sbebe.boardgames.ui.components.SimpleVerticalBarChart
 import ch.sbebe.boardgames.ui.components.StatCard
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -248,9 +249,9 @@ private fun StatsContentInternal(
                     }
                 }
 
-                // My Rating Distribution
+                // My Rating Distribution (1-10 scale) - vertical bar chart
                 val ratingDist = state.ratingDistribution
-                val hasRatings = ratingDist.oneStar + ratingDist.twoStar + ratingDist.threeStar + ratingDist.fourStar + ratingDist.fiveStar > 0
+                val hasRatings = ratingDist.counts.values.sum() > 0
                 if (hasRatings) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -260,15 +261,28 @@ private fun StatsContentInternal(
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(16.dp))
-                            SimpleHorizontalBarChart(
-                                items = listOf(
-                                    BarChartItem(ratingDist.fiveStar.toFloat(), "5 Stars", MaterialTheme.colorScheme.primary),
-                                    BarChartItem(ratingDist.fourStar.toFloat(), "4 Stars", MaterialTheme.colorScheme.secondary),
-                                    BarChartItem(ratingDist.threeStar.toFloat(), "3 Stars", MaterialTheme.colorScheme.tertiary),
-                                    BarChartItem(ratingDist.twoStar.toFloat(), "2 Stars", MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
-                                    BarChartItem(ratingDist.oneStar.toFloat(), "1 Star", MaterialTheme.colorScheme.error)
-                                ),
-                                barHeight = 16.dp
+                            // Color gradient from red (1) to green (10)
+                            val ratingColors = listOf(
+                                MaterialTheme.colorScheme.error,              // 1
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.8f),  // 2
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.6f),  // 3
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f), // 4
+                                MaterialTheme.colorScheme.tertiary,          // 5
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f), // 6
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f), // 7
+                                MaterialTheme.colorScheme.secondary,         // 8
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), // 9
+                                MaterialTheme.colorScheme.primary            // 10
+                            )
+                            SimpleVerticalBarChart(
+                                items = (1..10).map { rating ->
+                                    BarChartItem(
+                                        value = (ratingDist.counts[rating] ?: 0).toFloat(),
+                                        label = rating.toString(),
+                                        color = ratingColors[rating - 1]
+                                    )
+                                },
+                                height = 100.dp
                             )
                         }
                     }

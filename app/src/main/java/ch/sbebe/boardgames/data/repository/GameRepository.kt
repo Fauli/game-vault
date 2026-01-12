@@ -387,6 +387,10 @@ class GameRepository @Inject constructor(
     fun getSoloPlayableCount(): Flow<Int> = gameDao.getSoloPlayableCount()
     fun getAverageMyRating(): Flow<Double?> = gameDao.getAverageMyRating()
     fun getCountByMyRating(rating: Int): Flow<Int> = gameDao.getCountByMyRating(rating)
+
+    // Rating distribution for full 1-10 scale
+    fun getRatingDistribution() = gameDao.getRatingDistribution()
+
     fun getExpansionCount(): Flow<Int> = gameDao.getExpansionCount()
     fun getBaseGameCount(): Flow<Int> = gameDao.getBaseGameCount()
     fun getPartyGameCount(): Flow<Int> = gameDao.getPartyGameCount()

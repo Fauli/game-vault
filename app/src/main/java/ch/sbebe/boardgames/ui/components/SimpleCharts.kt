@@ -327,3 +327,93 @@ fun CompactStatCard(
         )
     }
 }
+
+/**
+ * Vertical bar chart for rating distribution.
+ * Shows labels on x-axis and count values above bars.
+ */
+@Composable
+fun SimpleVerticalBarChart(
+    items: List<BarChartItem>,
+    modifier: Modifier = Modifier,
+    height: Dp = 120.dp,
+    showZeroValues: Boolean = true
+) {
+    val maxValue = items.maxOfOrNull { it.value }?.coerceAtLeast(1f) ?: 1f
+    val displayItems = if (showZeroValues) items else items.filter { it.value > 0 }
+
+    if (displayItems.isEmpty()) {
+        Text(
+            text = "No ratings yet",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            items.forEach { item ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    // Count label above bar
+                    if (item.value > 0) {
+                        Text(
+                            text = item.value.toInt().toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = item.color
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+
+                    // Bar
+                    val barHeight = if (maxValue > 0) {
+                        ((item.value / maxValue) * (height.value - 20)).coerceAtLeast(if (item.value > 0) 8f else 2f)
+                    } else 2f
+
+                    Box(
+                        modifier = Modifier
+                            .width(20.dp)
+                            .height(barHeight.dp)
+                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                    ) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawRoundRect(
+                                color = if (item.value > 0) item.color else item.color.copy(alpha = 0.2f),
+                                size = size
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // X-axis labels
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            items.forEach { item ->
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        }
+    }
+}
