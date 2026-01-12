@@ -81,3 +81,5 @@ lint/tmp/
 *.env
 credentials.json
 secrets.xml
+release.keystore
+local.properties
