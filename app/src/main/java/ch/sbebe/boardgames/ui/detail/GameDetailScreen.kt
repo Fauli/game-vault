@@ -34,7 +34,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Add
@@ -205,21 +207,59 @@ fun GameDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (state.isNewGame) "Add Game" else "Edit Game")
+                    Text(
+                        when {
+                            state.isNewGame -> "Add Game"
+                            state.isEditing -> "Edit Game"
+                            else -> state.title.ifEmpty { "Game Details" }
+                        }
+                    )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(
+                        onClick = {
+                            if (state.isEditing && !state.isNewGame) {
+                                // Cancel edit mode - revert to view mode
+                                viewModel.exitEditMode()
+                            } else {
+                                // Navigate back
+                                onNavigateBack()
+                            }
+                        }
+                    ) {
+                        Icon(
+                            if (state.isEditing && !state.isNewGame) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = if (state.isEditing && !state.isNewGame) "Cancel" else "Back"
+                        )
                     }
                 },
                 actions = {
-                    if (!state.isNewGame) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
+                    if (state.isEditing) {
+                        // Edit mode: show save button
+                        IconButton(
+                            onClick = viewModel::save,
+                            enabled = state.isValid
+                        ) {
                             Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "Delete",
-                                tint = MaterialTheme.colorScheme.error
+                                Icons.Default.Check,
+                                contentDescription = "Save",
+                                tint = if (state.isValid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                             )
+                        }
+                    } else {
+                        // View mode: show edit button
+                        IconButton(onClick = viewModel::enterEditMode) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit")
+                        }
+                        // Delete option in view mode
+                        if (!state.isNewGame) {
+                            IconButton(onClick = { showDeleteDialog = true }) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Delete",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
@@ -236,7 +276,8 @@ fun GameDetailScreen(
             ) {
                 CircularProgressIndicator()
             }
-        } else {
+        } else if (state.isEditing) {
+            // Edit Mode Content
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1600,6 +1641,412 @@ fun GameDetailScreen(
                     ) {
                         Text("Delete Game")
                     }
+                }
+            }
+        } else {
+            // View Mode Content
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                // Hero Image
+                val imageSource = state.nicePhotoUri ?: state.localBggImagePath ?: state.bggImageUrl
+                if (imageSource != null) {
+                    AsyncImage(
+                        model = imageSource,
+                        contentDescription = "Game box art",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Title
+                    Text(
+                        text = state.title,
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+
+                    // Expansion badge
+                    if (state.isExpansion) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        MaterialTheme.colorScheme.secondaryContainer,
+                                        RoundedCornerShape(4.dp)
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Expansion",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            val parentGame = state.parentGame
+                            val parentGameName = state.parentGameName
+                            if (parentGame != null || parentGameName != null) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "for ${parentGame?.title ?: parentGameName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (parentGame != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    // Player count & Playing time row
+                    if (state.playerCountDisplay != null || state.playingTimeDisplay != null) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            state.playerCountDisplay?.let { display ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Group,
+                                        contentDescription = "Players",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = display,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                            state.playingTimeDisplay?.let { display ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Schedule,
+                                        contentDescription = "Play time",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = display,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Tags
+                    if (state.selectedTagIds.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            state.availableTags
+                                .filter { it.id in state.selectedTagIds }
+                                .forEach { tag ->
+                                    TagChip(tag = tag)
+                                }
+                        }
+                    }
+
+                    // My Rating
+                    if (state.myRating != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "My Rating: ",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = "${state.myRating}/10",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    // Played status
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = if (state.played) "Played" else "Not played yet",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    if (state.played || state.lastPlayedAt != null) {
+                                        Text(
+                                            text = "Last: ${state.lastPlayedDisplay}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                // Log Play button in view mode
+                                FilledTonalButton(onClick = viewModel::showLogPlayDialog) {
+                                    Icon(
+                                        Icons.Default.PlayArrow,
+                                        contentDescription = "Log play",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Log Play")
+                                }
+                            }
+                        }
+                    }
+
+                    // Play History
+                    if (state.playSessions.isNotEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            PlayHistorySection(
+                                playSessions = state.playSessions,
+                                totalPlays = state.totalPlayCount,
+                                onDeleteSession = viewModel::deletePlaySession,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+
+                    // BGG Info
+                    if (state.bggId != null) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "BoardGameGeek",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    state.yearPublished?.let { year ->
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "($year)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    state.bggRating?.let { rating ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                Icons.Default.Star,
+                                                contentDescription = "Rating",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(text = "%.1f".format(rating))
+                                        }
+                                    }
+                                    state.complexityLabel?.let { complexity ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                Icons.Default.Scale,
+                                                contentDescription = "Complexity",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.tertiary
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(text = complexity)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Categories & Mechanics
+                    if (state.categories.isNotEmpty() || state.mechanics.isNotEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                if (state.categories.isNotEmpty()) {
+                                    Text(
+                                        text = "Categories",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        state.categories.forEach { category ->
+                                            androidx.compose.material3.AssistChip(
+                                                onClick = { },
+                                                label = { Text(category) }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (state.categories.isNotEmpty() && state.mechanics.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                }
+                                if (state.mechanics.isNotEmpty()) {
+                                    Text(
+                                        text = "Mechanics",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        state.mechanics.forEach { mechanic ->
+                                            androidx.compose.material3.AssistChip(
+                                                onClick = { },
+                                                label = { Text(mechanic) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Description
+                    if (!state.description.isNullOrBlank()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "About This Game",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = state.description!!
+                                        .replace("&#10;", "\n")
+                                        .replace("&quot;", "\"")
+                                        .replace("&amp;", "&")
+                                        .replace("&lt;", "<")
+                                        .replace("&gt;", ">"),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    }
+
+                    // Recommendations
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "If You Like This Game",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            when {
+                                state.isGeneratingRecommendations -> {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = "Finding similar games...",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                state.recommendations.isNotEmpty() -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        state.recommendations.forEach { game ->
+                                            Text(
+                                                text = "• $game",
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                        }
+                                    }
+                                    if (state.hasAiProvider) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        TextButton(onClick = viewModel::generateRecommendations) {
+                                            Icon(
+                                                Icons.Default.AutoAwesome,
+                                                contentDescription = "Find more",
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Find More")
+                                        }
+                                    }
+                                }
+                                state.hasAiProvider && state.title.isNotBlank() -> {
+                                    FilledTonalButton(
+                                        onClick = viewModel::generateRecommendations,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(
+                                            Icons.Default.AutoAwesome,
+                                            contentDescription = "Find similar",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Find Similar Games")
+                                    }
+                                }
+                                else -> {
+                                    Text(
+                                        text = "Add an AI API key in Settings to get recommendations",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Expansions (for base games)
+                    if (!state.isExpansion && state.expansions.isNotEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Owned Expansions (${state.expansions.size})",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                state.expansions.forEach { expansion ->
+                                    OwnedExpansionRow(
+                                        expansion = expansion,
+                                        onClick = { onNavigateToGame(expansion.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Notes
+                    if (state.notes.isNotBlank()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Notes",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = state.notes,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }

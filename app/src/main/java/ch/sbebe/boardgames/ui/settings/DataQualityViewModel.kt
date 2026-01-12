@@ -43,6 +43,9 @@ data class DataQualityState(
     val isFetchingImages: Boolean = false,
     val imageProgress: Int = 0,
     val imageTotal: Int = 0,
+    val isRedownloadingImages: Boolean = false,
+    val redownloadProgress: Int = 0,
+    val redownloadTotal: Int = 0,
     val error: String? = null,
     val successMessage: String? = null
 )
@@ -239,6 +242,77 @@ class DataQualityViewModel @Inject constructor(
                     it.copy(
                         isFetchingImages = false,
                         error = "Failed to fetch images: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun redownloadAllBggImages() {
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    isRedownloadingImages = true,
+                    redownloadProgress = 0,
+                    redownloadTotal = 0,
+                    error = null
+                )
+            }
+
+            try {
+                var downloadedCount = 0
+
+                // First, handle games that have bggId but no bggImageUrl
+                // (need to fetch from BGG first)
+                val gamesNeedingBggFetch = gameRepository.getGamesWithBggIdButNoImageUrl()
+                val fetchTotal = gamesNeedingBggFetch.size
+
+                for ((index, game) in gamesNeedingBggFetch.withIndex()) {
+                    game.bggId?.let { bggId ->
+                        val details = bggRepository.getGameDetails(bggId).getOrNull()
+                        details?.imageUrl?.let { imageUrl ->
+                            // Update the bggImageUrl in database
+                            gameRepository.updateBggImageUrl(game.id, imageUrl)
+                            // Download the image
+                            gameRepository.downloadBggImage(game.id, imageUrl)?.let {
+                                downloadedCount++
+                            }
+                        }
+                    }
+                    _state.update {
+                        it.copy(
+                            redownloadProgress = index + 1,
+                            redownloadTotal = fetchTotal
+                        )
+                    }
+                }
+
+                // Then, handle games that have bggImageUrl but local file is missing
+                val redownloaded = gameRepository.redownloadAllBggImages { progress, total ->
+                    _state.update {
+                        it.copy(
+                            redownloadProgress = fetchTotal + progress,
+                            redownloadTotal = fetchTotal + total
+                        )
+                    }
+                }
+                downloadedCount += redownloaded
+
+                _state.update {
+                    it.copy(
+                        isRedownloadingImages = false,
+                        successMessage = if (downloadedCount > 0) {
+                            "Downloaded $downloadedCount image(s)"
+                        } else {
+                            "All images are already downloaded"
+                        }
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isRedownloadingImages = false,
+                        error = "Failed to re-download images: ${e.message}"
                     )
                 }
             }

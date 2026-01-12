@@ -135,7 +135,8 @@ fun DataQualityScreen(
                 // Show overview
                 DataQualityOverview(
                     state = state,
-                    onCategoryClick = { viewModel.selectCategory(it) }
+                    onCategoryClick = { viewModel.selectCategory(it) },
+                    onRedownloadImages = { viewModel.redownloadAllBggImages() }
                 )
             }
         }
@@ -145,7 +146,8 @@ fun DataQualityScreen(
 @Composable
 private fun DataQualityOverview(
     state: DataQualityState,
-    onCategoryClick: (DataQualityCategory) -> Unit
+    onCategoryClick: (DataQualityCategory) -> Unit,
+    onRedownloadImages: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -256,6 +258,113 @@ private fun DataQualityOverview(
                 description = "Games you haven't rated yet",
                 onClick = { onCategoryClick(DataQualityCategory.MISSING_RATING) }
             )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Repair Tools",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Download,
+                                contentDescription = "Re-download images",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(16.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Re-download BGG Images",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Download missing images after restore",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (state.isRedownloadingImages) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Downloading images...",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                if (state.redownloadTotal > 0) {
+                                    Text(
+                                        text = "${state.redownloadProgress} of ${state.redownloadTotal}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = {
+                                if (state.redownloadTotal > 0)
+                                    state.redownloadProgress.toFloat() / state.redownloadTotal
+                                else 0f
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Button(
+                            onClick = onRedownloadImages,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                Icons.Default.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Re-download All BGG Images")
+                        }
+                    }
+                }
+            }
         }
     }
 }

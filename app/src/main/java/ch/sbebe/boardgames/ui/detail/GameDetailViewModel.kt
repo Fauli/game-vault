@@ -47,6 +47,7 @@ data class BggSearchResultWithOwnership(
 data class GameDetailState(
     val isLoading: Boolean = true,
     val isNewGame: Boolean = false,
+    val isEditing: Boolean = false,
     val isWishlistMode: Boolean = false,
     val isPlayedElsewhereMode: Boolean = false,
     val title: String = "",
@@ -187,8 +188,10 @@ class GameDetailViewModel @Inject constructor(
         loadAvailableTags()
         _state.update { it.copy(hasAiProvider = descriptionGenerator.hasAiProvider()) }
         if (gameId == null || gameId == "new") {
-            _state.update { it.copy(isLoading = false, isNewGame = true) }
+            // New games start in edit mode
+            _state.update { it.copy(isLoading = false, isNewGame = true, isEditing = true) }
         } else {
+            // Existing games start in view mode
             loadGame(gameId)
             loadPlaySessions(gameId)
             loadGameTags(gameId)
@@ -582,6 +585,11 @@ class GameDetailViewModel @Inject constructor(
             val detailsResult = bggRepository.getGameDetails(match.searchResult.id)
             detailsResult.onSuccess { details ->
                 _state.update {
+                    // Only overwrite description if BGG has one and we don't, or BGG has a better one
+                    val newDescription = when {
+                        !details.description.isNullOrBlank() -> details.description
+                        else -> it.description // Keep existing description
+                    }
                     it.copy(
                         title = match.searchResult.name,
                         bggId = match.searchResult.id,
@@ -592,7 +600,7 @@ class GameDetailViewModel @Inject constructor(
                         yearPublished = details.yearPublished,
                         playingTime = details.playingTime,
                         weight = details.weight,
-                        description = details.description,
+                        description = newDescription,
                         categories = details.categories,
                         mechanics = details.mechanics,
                         bggImageUrl = details.imageUrl,
@@ -604,8 +612,8 @@ class GameDetailViewModel @Inject constructor(
                     )
                 }
 
-                // Auto-generate description if AI provider is available and no description from BGG
-                if (details.description.isNullOrBlank() && descriptionGenerator.hasAiProvider()) {
+                // Auto-generate description if AI provider is available and still no description
+                if (_state.value.description.isNullOrBlank() && descriptionGenerator.hasAiProvider()) {
                     generateDescription()
                 }
             }.onFailure { error ->
@@ -836,7 +844,22 @@ class GameDetailViewModel @Inject constructor(
                 }
                 // Save tags
                 saveTags(savedGameId)
-                _state.update { it.copy(isSaved = true) }
+
+                // After successful save, switch to view mode
+                if (currentState.isNewGame) {
+                    // For new games, update state to be an existing game and switch to view mode
+                    existingGame = repository.getGameById(savedGameId)
+                    _state.update {
+                        it.copy(
+                            isNewGame = false,
+                            isEditing = false,
+                            isSaved = true
+                        )
+                    }
+                } else {
+                    // For existing games, just switch to view mode
+                    _state.update { it.copy(isEditing = false) }
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(error = e.toUserMessage()) }
             }
@@ -858,6 +881,19 @@ class GameDetailViewModel @Inject constructor(
 
     fun clearError() {
         _state.update { it.copy(error = null) }
+    }
+
+    fun enterEditMode() {
+        _state.update { it.copy(isEditing = true) }
+    }
+
+    fun exitEditMode() {
+        // Reload from DB to discard unsaved changes
+        if (gameId != null && gameId != "new") {
+            loadGame(gameId)
+            loadGameTags(gameId)
+        }
+        _state.update { it.copy(isEditing = false) }
     }
 
     fun setWishlistMode(isWishlist: Boolean) {

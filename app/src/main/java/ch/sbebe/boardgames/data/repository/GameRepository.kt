@@ -469,29 +469,31 @@ class GameRepository @Inject constructor(
      */
     suspend fun downloadBggImage(gameId: String, imageUrl: String): String? {
         return try {
-            val photosDir = File(context.filesDir, "game_photos")
-            if (!photosDir.exists()) {
-                photosDir.mkdirs()
-            }
-
-            val fileName = "bgg_${gameId}.jpg"
-            val destFile = File(photosDir, fileName)
-
-            // Download the image
-            val url = java.net.URL(imageUrl)
-            url.openStream().use { input ->
-                destFile.outputStream().use { output ->
-                    input.copyTo(output)
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                val photosDir = File(context.filesDir, "game_photos")
+                if (!photosDir.exists()) {
+                    photosDir.mkdirs()
                 }
+
+                val fileName = "bgg_${gameId}.jpg"
+                val destFile = File(photosDir, fileName)
+
+                // Download the image
+                val url = java.net.URL(imageUrl)
+                url.openStream().use { input ->
+                    destFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+
+                val localUri = Uri.fromFile(destFile).toString()
+                // Update the database
+                gameDao.updateLocalBggImagePath(gameId, localUri)
+                triggerAutoBackupIfEnabled()
+
+                Log.d(TAG, "Downloaded BGG image for game $gameId to $localUri")
+                localUri
             }
-
-            val localUri = Uri.fromFile(destFile).toString()
-            // Update the database
-            gameDao.updateLocalBggImagePath(gameId, localUri)
-            triggerAutoBackupIfEnabled()
-
-            Log.d(TAG, "Downloaded BGG image for game $gameId to $localUri")
-            localUri
         } catch (e: Exception) {
             Log.e(TAG, "Failed to download BGG image for game $gameId", e)
             null
@@ -521,6 +523,92 @@ class GameRepository @Inject constructor(
             Log.e(TAG, "Error downloading missing BGG images", e)
         }
         return downloadedCount
+    }
+
+    /**
+     * Re-downloads all BGG images where the local file is missing.
+     * This is useful after restoring from backup when the image files are deleted.
+     * @param onProgress callback with (current, total) progress
+     * @return number of images successfully downloaded
+     */
+    suspend fun redownloadAllBggImages(onProgress: (Int, Int) -> Unit = { _, _ -> }): Int {
+        var downloadedCount = 0
+        var checkedCount = 0
+        var missingCount = 0
+        try {
+            val gamesWithBggUrl = gameDao.getGamesWithBggImageUrl()
+            val total = gamesWithBggUrl.size
+            Log.i(TAG, "Checking BGG images for $total games")
+
+            for ((index, entity) in gamesWithBggUrl.withIndex()) {
+                entity.bggImageUrl?.let { imageUrl ->
+                    checkedCount++
+                    // Check if local file actually exists and has content
+                    val localPath = entity.localBggImagePath
+                    val fileExists = checkLocalImageExists(localPath)
+
+                    if (!fileExists) {
+                        missingCount++
+                        Log.d(TAG, "Missing image for ${entity.title}: localPath=$localPath")
+                        val result = downloadBggImage(entity.id, imageUrl)
+                        if (result != null) {
+                            downloadedCount++
+                            Log.d(TAG, "Downloaded image for ${entity.title}")
+                        } else {
+                            Log.w(TAG, "Failed to download image for ${entity.title}")
+                        }
+                    }
+                }
+                onProgress(index + 1, total)
+            }
+
+            Log.i(TAG, "Checked $checkedCount games, $missingCount missing, re-downloaded $downloadedCount BGG image(s)")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error re-downloading BGG images", e)
+        }
+        return downloadedCount
+    }
+
+    /**
+     * Gets games that have a BGG ID but no image URL stored.
+     * These need to have the image URL fetched from BGG before downloading.
+     */
+    suspend fun getGamesWithBggIdButNoImageUrl(): List<Game> {
+        return gameDao.getGamesWithBggIdButNoImageUrl().map { it.toDomain() }
+    }
+
+    /**
+     * Checks if a local image file actually exists and has content.
+     */
+    private fun checkLocalImageExists(localPath: String?): Boolean {
+        if (localPath.isNullOrBlank()) {
+            return false
+        }
+
+        return try {
+            val file = when {
+                localPath.startsWith("file://") -> {
+                    val uri = android.net.Uri.parse(localPath)
+                    java.io.File(uri.path ?: return false)
+                }
+                localPath.startsWith("/") -> {
+                    java.io.File(localPath)
+                }
+                else -> {
+                    Log.w(TAG, "Unknown path format: $localPath")
+                    return false
+                }
+            }
+
+            val exists = file.exists() && file.length() > 0
+            if (!exists) {
+                Log.d(TAG, "File check failed: path=$localPath, exists=${file.exists()}, length=${if (file.exists()) file.length() else -1}")
+            }
+            exists
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking file: $localPath", e)
+            false
+        }
     }
 
     // Categories and mechanics methods
