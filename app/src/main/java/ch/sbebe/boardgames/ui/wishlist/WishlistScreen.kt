@@ -325,7 +325,8 @@ private fun WishlistContentInternal(
                                     }
                                     else -> false
                                 }
-                            }
+                            },
+                            positionalThreshold = { totalDistance -> totalDistance * 0.5f }
                         )
 
                         SwipeToDismissBox(

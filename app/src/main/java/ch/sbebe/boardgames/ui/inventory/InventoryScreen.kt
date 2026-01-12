@@ -138,6 +138,7 @@ fun InventoryScreen(
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showMechanicMenu by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
+    var gameToToggle by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -834,8 +835,8 @@ fun InventoryScreen(
                                 tags = tags,
                                 onClick = { onGameClick(game.id) },
                                 onTogglePlayed = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                    viewModel.togglePlayedStatus(game)
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    gameToToggle = game
                                 },
                                 onDeleteRequest = {
                                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -852,6 +853,30 @@ fun InventoryScreen(
                 }
             }
         }
+    }
+
+    // Toggle played confirmation dialog
+    gameToToggle?.let { game ->
+        AlertDialog(
+            onDismissRequest = { gameToToggle = null },
+            title = { Text(if (game.played) "Mark as Unplayed" else "Mark as Played") },
+            text = { Text("${if (game.played) "Mark" else "Mark"} \"${game.title}\" as ${if (game.played) "unplayed" else "played"}?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.togglePlayedStatus(game)
+                        gameToToggle = null
+                    }
+                ) {
+                    Text(if (game.played) "Mark Unplayed" else "Mark Played")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { gameToToggle = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     // Game suggestion dialog
@@ -922,12 +947,37 @@ fun InventoryContent(
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showMechanicMenu by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
+    var gameToToggle by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
     val listState = rememberLazyListState()
 
     // Scroll to top when filters, search query, or sort order change
     LaunchedEffect(filters, searchQuery, sortOrder) {
         listState.scrollToItem(0)
+    }
+
+    // Toggle played confirmation dialog
+    gameToToggle?.let { game ->
+        AlertDialog(
+            onDismissRequest = { gameToToggle = null },
+            title = { Text(if (game.played) "Mark as Unplayed" else "Mark as Played") },
+            text = { Text("Mark \"${game.title}\" as ${if (game.played) "unplayed" else "played"}?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.togglePlayedStatus(game)
+                        gameToToggle = null
+                    }
+                ) {
+                    Text(if (game.played) "Mark Unplayed" else "Mark Played")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { gameToToggle = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     Column(
@@ -1528,8 +1578,8 @@ fun InventoryContent(
                             tags = tags,
                             onClick = { onGameClick(game.id) },
                             onTogglePlayed = {
-                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                viewModel.togglePlayedStatus(game)
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                gameToToggle = game
                             },
                             onDeleteRequest = {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -1611,7 +1661,7 @@ private fun SwipeableGameListItem(
                 SwipeToDismissBoxValue.Settled -> false
             }
         },
-        positionalThreshold = { totalDistance -> totalDistance * 0.75f }
+        positionalThreshold = { totalDistance -> totalDistance * 0.5f }
     )
 
     SwipeToDismissBox(
