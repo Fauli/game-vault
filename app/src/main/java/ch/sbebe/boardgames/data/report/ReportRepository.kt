@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.BitmapShader
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
@@ -175,9 +176,9 @@ class ReportRepository @Inject constructor(
             height += STATS_HEIGHT + SECTION_PADDING
         }
 
-        // Personal stats section height
+        // Personal stats section height (45 for title with underline)
         if (data.personalStats != null) {
-            height += 40 + (data.personalStats.mostPlayedGames.size * 24) + SECTION_PADDING + 30
+            height += 45 + (data.personalStats.mostPlayedGames.size * 24) + SECTION_PADDING + 30
         }
 
         val inventoryRows = if (options.includeInventory && data.inventoryGames.isNotEmpty()) {
@@ -188,13 +189,13 @@ class ReportRepository @Inject constructor(
         } else 0
 
         if (inventoryRows > 0) {
-            height += 40 + inventoryRows * (THUMBNAIL_SIZE + GRID_PADDING) + SECTION_PADDING
+            height += 45 + inventoryRows * (THUMBNAIL_SIZE + GRID_PADDING) + SECTION_PADDING
             if (data.totalInventoryCount > MAX_GAMES_SHOWN) {
                 height += 30 // "...and X more" text
             }
         }
         if (wishlistRows > 0) {
-            height += 40 + wishlistRows * (THUMBNAIL_SIZE + GRID_PADDING) + SECTION_PADDING
+            height += 45 + wishlistRows * (THUMBNAIL_SIZE + GRID_PADDING) + SECTION_PADDING
             if (data.totalWishlistCount > MAX_GAMES_SHOWN) {
                 height += 30
             }
@@ -318,10 +319,12 @@ class ReportRepository @Inject constructor(
         label: String,
         paint: Paint
     ) {
-        // Background
+        // Background with subtle shadow
         paint.color = COLOR_CARD
+        paint.setShadowLayer(8f, 0f, 4f, 0x40000000)
         val rect = RectF(x, y, x + width, y + height)
         canvas.drawRoundRect(rect, 16f, 16f, paint)
+        paint.clearShadowLayer()
 
         // Value
         paint.color = COLOR_WHITE
@@ -345,13 +348,20 @@ class ReportRepository @Inject constructor(
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var currentY = yOffset
 
-        // Section title
+        // Section title with accent underline
         paint.color = COLOR_WHITE
         paint.textSize = 24f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         paint.textAlign = Paint.Align.LEFT
         canvas.drawText("Personal Stats", SECTION_PADDING.toFloat(), currentY + 28f, paint)
-        currentY += 40f
+        // Accent underline
+        val titleWidth = paint.measureText("Personal Stats")
+        paint.color = COLOR_ACCENT
+        canvas.drawRoundRect(
+            RectF(SECTION_PADDING.toFloat(), currentY + 34f, SECTION_PADDING + titleWidth, currentY + 38f),
+            2f, 2f, paint
+        )
+        currentY += 45f
 
         // Total play sessions
         paint.textSize = 16f
@@ -372,7 +382,8 @@ class ReportRepository @Inject constructor(
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             personalStats.mostPlayedGames.forEachIndexed { index, game ->
                 paint.color = COLOR_WHITE_70
-                val text = "${index + 1}. ${game.title} (${game.playCount} plays)"
+                val playWord = if (game.playCount == 1) "play" else "plays"
+                val text = "${index + 1}. ${game.title} (${game.playCount} $playWord)"
                 canvas.drawText(text, SECTION_PADDING.toFloat() + 8f, currentY, paint)
                 currentY += 24f
             }
@@ -391,13 +402,20 @@ class ReportRepository @Inject constructor(
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var currentY = yOffset
 
-        // Section title
+        // Section title with accent underline
         paint.color = COLOR_WHITE
         paint.textSize = 24f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         paint.textAlign = Paint.Align.LEFT
         canvas.drawText(title, SECTION_PADDING.toFloat(), currentY + 28f, paint)
-        currentY += 40f
+        // Accent underline
+        val titleWidth = paint.measureText(title)
+        paint.color = COLOR_ACCENT
+        canvas.drawRoundRect(
+            RectF(SECTION_PADDING.toFloat(), currentY + 34f, SECTION_PADDING + titleWidth, currentY + 38f),
+            2f, 2f, paint
+        )
+        currentY += 45f
 
         // Draw game thumbnails grid
         val thumbSize = THUMBNAIL_SIZE
@@ -440,18 +458,29 @@ class ReportRepository @Inject constructor(
         size: Float,
         paint: Paint
     ) {
+        val cornerRadius = 12f
+
         // Try to load image
         val bitmap = loadGameImage(game.imagePath, size.toInt())
 
         if (bitmap != null) {
-            // Draw the image
-            canvas.drawBitmap(bitmap, x, y, paint)
+            // Draw image with rounded corners using BitmapShader
+            val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val matrix = android.graphics.Matrix()
+            matrix.postTranslate(x, y)
+            shader.setLocalMatrix(matrix)
+
+            paint.shader = shader
+            val rect = RectF(x, y, x + size, y + size)
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, paint)
+            paint.shader = null
+
             bitmap.recycle()
         } else {
-            // Draw placeholder
+            // Draw placeholder with rounded corners
             paint.color = COLOR_CARD
             val rect = RectF(x, y, x + size, y + size)
-            canvas.drawRoundRect(rect, 8f, 8f, paint)
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, paint)
 
             // Draw first letter of title
             paint.color = COLOR_WHITE_70
@@ -464,6 +493,47 @@ class ReportRepository @Inject constructor(
                 y + size / 2 + 12f,
                 paint
             )
+        }
+    }
+
+    /**
+     * Load logo with high-quality downsampling for crisp results in PDF.
+     * Uses inSampleSize to efficiently reduce large source images.
+     */
+    private fun loadHighQualityLogo(targetSize: Int): Bitmap? {
+        return try {
+            // First, decode bounds only to calculate inSampleSize
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            BitmapFactory.decodeResource(context.resources, R.drawable.top_left_logo, options)
+
+            // Calculate inSampleSize (power of 2 for efficient decoding)
+            val sourceSize = maxOf(options.outWidth, options.outHeight)
+            var inSampleSize = 1
+            while (sourceSize / inSampleSize > targetSize * 2) {
+                inSampleSize *= 2
+            }
+
+            // Decode with inSampleSize for efficient memory use
+            val decodeOptions = BitmapFactory.Options().apply {
+                this.inSampleSize = inSampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val sampledBitmap = BitmapFactory.decodeResource(
+                context.resources,
+                R.drawable.top_left_logo,
+                decodeOptions
+            ) ?: return null
+
+            // Final scale to exact target size with high quality
+            val finalBitmap = Bitmap.createScaledBitmap(sampledBitmap, targetSize, targetSize, true)
+            if (finalBitmap != sampledBitmap) {
+                sampledBitmap.recycle()
+            }
+            finalBitmap
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -631,26 +701,26 @@ class ReportRepository @Inject constructor(
         canvas.drawRect(0f, 0f, pageWidth.toFloat(), 120f, paint)
         paint.shader = null
 
-        // Logo
-        val logoSize = 50
-        val logoBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.top_left_logo)
+        // Logo - use high quality downsampling for PDF
+        val logoSize = 70
+        val logoBitmap = loadHighQualityLogo(logoSize)
         if (logoBitmap != null) {
-            val scaledLogo = Bitmap.createScaledBitmap(logoBitmap, logoSize, logoSize, true)
-            canvas.drawBitmap(scaledLogo, margin, 35f, paint)
-            if (scaledLogo != logoBitmap) logoBitmap.recycle()
-            scaledLogo.recycle()
+            paint.isFilterBitmap = true
+            canvas.drawBitmap(logoBitmap, margin, 25f, paint)
+            paint.isFilterBitmap = false
+            logoBitmap.recycle()
         }
 
-        // Title
+        // Title - vertically centered with logo
         paint.color = COLOR_WHITE
-        paint.textSize = 24f
+        paint.textSize = 26f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         paint.textAlign = Paint.Align.LEFT
-        canvas.drawText("BOARD GAME VAULT", margin + logoSize + 15, 70f, paint)
+        canvas.drawText("BOARD GAME VAULT", margin + logoSize + 15, 65f, paint)
 
-        paint.textSize = 12f
+        paint.textSize = 13f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        canvas.drawText("Collection Report", margin + logoSize + 15, 90f, paint)
+        canvas.drawText("Collection Report", margin + logoSize + 15, 85f, paint)
 
         var yOffset = 150f
 
@@ -710,7 +780,8 @@ class ReportRepository @Inject constructor(
                 paint.textSize = 11f
                 paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
                 for ((index, game) in data.personalStats.mostPlayedGames.withIndex()) {
-                    canvas.drawText("${index + 1}. ${game.title} (${game.playCount} plays)", margin + 10f, yOffset, paint)
+                    val playWord = if (game.playCount == 1) "play" else "plays"
+                    canvas.drawText("${index + 1}. ${game.title} (${game.playCount} $playWord)", margin + 10f, yOffset, paint)
                     yOffset += 16f
                 }
             }
@@ -804,9 +875,12 @@ class ReportRepository @Inject constructor(
 
         val startY = 45f
 
+        // Balance columns: distribute games evenly between left and right
+        val leftColumnCount = (games.size + 1) / 2  // Ceiling division for slightly more on left
+
         games.forEachIndexed { index, game ->
-            val column = index / gamesPerColumn
-            val rowInColumn = index % gamesPerColumn
+            val column = if (index < leftColumnCount) 0 else 1
+            val rowInColumn = if (index < leftColumnCount) index else index - leftColumnCount
 
             val columnX = margin + column * (columnWidth + margin)
             val yOffset = startY + rowInColumn * gameHeight
@@ -909,7 +983,7 @@ class ReportRepository @Inject constructor(
             else -> null
         }
 
-        val playingTimeStr = playingTime?.let { "${it} min" }
+        val playingTimeStr = playingTime?.takeIf { it > 0 }?.let { "${it} min" }
 
         val complexityStr = weight?.let {
             when {

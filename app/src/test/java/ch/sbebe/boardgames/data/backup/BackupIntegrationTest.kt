@@ -15,10 +15,7 @@ import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.TagDao
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
-import ch.sbebe.boardgames.data.settings.SettingsRepository
 import com.google.common.truth.Truth.assertThat
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -50,7 +47,6 @@ class BackupIntegrationTest {
     private lateinit var tagDao: TagDao
     private lateinit var playSessionDao: PlaySessionDao
     private lateinit var json: Json
-    private lateinit var settingsRepository: SettingsRepository
 
     @Before
     fun setUp() {
@@ -64,10 +60,6 @@ class BackupIntegrationTest {
         json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
-        }
-        settingsRepository = mockk {
-            every { getBackupFolderUri() } returns null
-            every { isAutoBackupEnabled() } returns false
         }
     }
 
