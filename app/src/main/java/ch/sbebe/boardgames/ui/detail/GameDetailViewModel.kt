@@ -9,6 +9,7 @@ import ch.sbebe.boardgames.ai.GameDescriptionGenerator
 import ch.sbebe.boardgames.ai.GameRecommendationGenerator
 import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.bgg.BggRepository
+import ch.sbebe.boardgames.data.report.ReportRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.data.repository.TagRepository
@@ -109,7 +110,10 @@ data class GameDetailState(
     val showParentPickerDialog: Boolean = false,
     val parentPickerResults: List<Game> = emptyList(),
     val isSearchingParent: Boolean = false,
-    val isAddingExpansion: Boolean = false
+    val isAddingExpansion: Boolean = false,
+    // Share state
+    val isGeneratingShareImage: Boolean = false,
+    val shareImageUri: Uri? = null
 ) {
     val lastPlayedDisplay: String
         get() {
@@ -175,6 +179,7 @@ class GameDetailViewModel @Inject constructor(
     private val playSessionRepository: PlaySessionRepository,
     private val bggRepository: BggRepository,
     private val tagRepository: TagRepository,
+    private val reportRepository: ReportRepository,
     private val descriptionGenerator: GameDescriptionGenerator,
     private val recommendationGenerator: GameRecommendationGenerator,
     @ApplicationContext private val context: Context,
@@ -1107,5 +1112,35 @@ class GameDetailViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    // Share game as image
+    fun shareGame() {
+        val game = existingGame ?: return
+
+        _state.update { it.copy(isGeneratingShareImage = true) }
+
+        viewModelScope.launch {
+            val result = reportRepository.generateGameShareImage(game)
+            result.onSuccess { uri ->
+                _state.update {
+                    it.copy(
+                        isGeneratingShareImage = false,
+                        shareImageUri = uri
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        isGeneratingShareImage = false,
+                        error = "Failed to generate share image: ${error.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearShareUri() {
+        _state.update { it.copy(shareImageUri = null) }
     }
 }

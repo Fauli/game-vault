@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.ui.detail
 
+import android.content.Intent
 import android.net.Uri
 import kotlin.math.roundToInt
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -150,6 +152,20 @@ fun GameDetailScreen(
         }
     }
 
+    // Handle share intent when image is ready
+    LaunchedEffect(state.shareImageUri) {
+        state.shareImageUri?.let { uri ->
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, "${state.title} - shared from Board Game Vault")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "Share ${state.title}"))
+            viewModel.clearShareUri()
+        }
+    }
+
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -246,7 +262,23 @@ fun GameDetailScreen(
                             )
                         }
                     } else {
-                        // View mode: show edit button
+                        // View mode: show share, edit, and delete buttons
+                        if (!state.isNewGame) {
+                            // Share button
+                            IconButton(
+                                onClick = viewModel::shareGame,
+                                enabled = !state.isGeneratingShareImage
+                            ) {
+                                if (state.isGeneratingShareImage) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(Icons.Default.Share, contentDescription = "Share")
+                                }
+                            }
+                        }
                         IconButton(onClick = viewModel::enterEditMode) {
                             Icon(Icons.Default.Edit, contentDescription = "Edit")
                         }

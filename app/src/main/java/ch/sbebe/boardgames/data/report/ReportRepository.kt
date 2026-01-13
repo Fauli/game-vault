@@ -18,6 +18,7 @@ import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
+import ch.sbebe.boardgames.domain.model.Game
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -55,6 +56,437 @@ class ReportRepository @Inject constructor(
         private const val COLOR_WHITE_70 = 0xB3FFFFFF.toInt()
         private const val COLOR_BACKGROUND = 0xFF1A1A2E.toInt()
         private const val COLOR_CARD = 0xFF252542.toInt()
+    }
+
+    /**
+     * Generate a shareable game card image for a single game.
+     */
+    suspend fun generateGameShareImage(game: Game): Result<Uri> = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = renderGameShareCard(game)
+            val uri = saveShareImageToCache(bitmap, game.id)
+            bitmap.recycle()
+            Result.success(uri)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun renderGameShareCard(game: Game): Bitmap {
+        val cardWidth = 800
+        val margin = 32f
+        val sectionGap = 24f
+        val cornerRadius = 24f
+
+        // Use a tall canvas for long descriptions, will crop to actual content
+        val maxHeight = 2400
+        val bitmap = Bitmap.createBitmap(cardWidth, maxHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // Background gradient
+        paint.shader = LinearGradient(
+            0f, 0f, cardWidth.toFloat(), maxHeight.toFloat(),
+            COLOR_BACKGROUND, 0xFF0f3460.toInt(),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, cardWidth.toFloat(), maxHeight.toFloat(), paint)
+        paint.shader = null
+
+        var yOffset = sectionGap
+
+        // Game image (320px)
+        val imageSize = 320
+        val imagePath = game.localBggImagePath ?: game.nicePhotoUri ?: game.bggImageUrl
+        val gameBitmap = loadGameImage(imagePath, imageSize)
+
+        val imageX = (cardWidth - imageSize) / 2f
+        if (gameBitmap != null) {
+            val shader = BitmapShader(gameBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val matrix = android.graphics.Matrix()
+            matrix.postTranslate(imageX, yOffset)
+            shader.setLocalMatrix(matrix)
+
+            paint.shader = shader
+            val imageRect = RectF(imageX, yOffset, imageX + imageSize, yOffset + imageSize)
+            canvas.drawRoundRect(imageRect, 16f, 16f, paint)
+            paint.shader = null
+
+            // Subtle border
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            paint.color = 0x40FFFFFF
+            canvas.drawRoundRect(imageRect, 16f, 16f, paint)
+            paint.style = Paint.Style.FILL
+
+            gameBitmap.recycle()
+        } else {
+            paint.color = COLOR_CARD
+            val imageRect = RectF(imageX, yOffset, imageX + imageSize, yOffset + imageSize)
+            canvas.drawRoundRect(imageRect, 16f, 16f, paint)
+
+            paint.color = COLOR_WHITE_70
+            paint.textSize = 64f
+            paint.textAlign = Paint.Align.CENTER
+            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            canvas.drawText(
+                game.title.firstOrNull()?.uppercase() ?: "?",
+                cardWidth / 2f,
+                yOffset + imageSize / 2f + 24f,
+                paint
+            )
+        }
+        yOffset += imageSize + sectionGap
+
+        // Title (36sp bold) - increment BEFORE drawing to position baseline correctly
+        paint.color = COLOR_WHITE
+        paint.textSize = 36f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+
+        val titleLines = wrapText(game.title, paint, cardWidth - margin * 2)
+        for (line in titleLines.take(2)) {
+            yOffset += 40f  // Move down first, then draw
+            canvas.drawText(line, cardWidth / 2f, yOffset, paint)
+        }
+
+        // Year - proper gap after title
+        game.yearPublished?.let { year ->
+            yOffset += 28f  // Enough space below 36sp title
+            paint.color = COLOR_WHITE_70
+            paint.textSize = 16f
+            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            canvas.drawText("($year)", cardWidth / 2f, yOffset, paint)
+            yOffset += 8f
+        }
+
+        yOffset += sectionGap
+
+        // Info chips row with outlined style
+        val chips = mutableListOf<String>()
+        game.playerCountDisplay?.let { chips.add(it) }
+        game.playingTimeDisplay?.let { chips.add(it) }
+        game.complexityLabel?.let { chips.add(it) }
+
+        if (chips.isNotEmpty()) {
+            drawInfoChipsOutlined(canvas, chips, cardWidth / 2f, yOffset, paint)
+            yOffset += 44f
+        }
+
+        yOffset += sectionGap
+
+        // Ratings section
+        val hasRatings = game.bggRating != null || game.myRating != null
+        if (hasRatings) {
+            val ratingBoxWidth = 140f
+            val ratingBoxHeight = 80f
+            val ratingSpacing = 24f
+
+            val ratingsCount = listOfNotNull(game.bggRating, game.myRating).size
+            val totalWidth = ratingsCount * ratingBoxWidth + (ratingsCount - 1) * ratingSpacing
+            var ratingX = (cardWidth - totalWidth) / 2f
+
+            game.bggRating?.let { rating ->
+                drawRatingBoxImproved(
+                    canvas, ratingX, yOffset, ratingBoxWidth, ratingBoxHeight,
+                    String.format("%.1f", rating), "BGG Rating",
+                    getRatingColor(rating), paint
+                )
+                ratingX += ratingBoxWidth + ratingSpacing
+            }
+
+            game.myRating?.let { rating ->
+                drawRatingBoxImproved(
+                    canvas, ratingX, yOffset, ratingBoxWidth, ratingBoxHeight,
+                    rating.toString(), "My Rating",
+                    getMyRatingColor(rating), paint
+                )
+            }
+
+            yOffset += ratingBoxHeight
+        }
+
+        yOffset += sectionGap
+
+        // Description - FULL TEXT, left-aligned, regular weight, better line height
+        if (!game.description.isNullOrBlank()) {
+            paint.color = 0xFFB0B0B0.toInt() // Consistent gray, not opacity-based
+            paint.textSize = 16f
+            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) // Not italic
+            paint.textAlign = Paint.Align.LEFT
+
+            // No truncation - show full description
+            val descLines = wrapText(game.description, paint, cardWidth - margin * 2)
+            for (line in descLines) { // No line limit
+                canvas.drawText(line, margin, yOffset, paint)
+                yOffset += 24f // 1.5x line height for readability
+            }
+            yOffset += 16f
+        }
+
+        // Categories (smaller, muted)
+        if (game.categories.isNotEmpty()) {
+            paint.color = 0xFF808080.toInt()
+            paint.textSize = 14f
+            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            paint.textAlign = Paint.Align.CENTER
+            val categoriesText = game.categories.take(4).joinToString(" • ")
+            canvas.drawText(categoriesText, cardWidth / 2f, yOffset, paint)
+            yOffset += sectionGap
+        }
+
+        // Footer with app branding (centered)
+        yOffset += 8f
+        val footerY = yOffset
+
+        val logoSize = 28
+        val logoBitmap = loadHighQualityLogo(logoSize)
+
+        // Calculate centered position for logo + text
+        paint.textSize = 14f
+        val brandText = "Board Game Vault"
+        val textWidth = paint.measureText(brandText)
+        val totalFooterWidth = logoSize + 8f + textWidth
+        val footerStartX = (cardWidth - totalFooterWidth) / 2f
+
+        if (logoBitmap != null) {
+            canvas.drawBitmap(logoBitmap, footerStartX, footerY, paint)
+            logoBitmap.recycle()
+        }
+
+        paint.color = COLOR_WHITE_70
+        paint.textAlign = Paint.Align.LEFT
+        canvas.drawText(brandText, footerStartX + logoSize + 8f, footerY + 20f, paint)
+
+        // Crop to actual content height
+        val actualHeight = (footerY + logoSize + sectionGap).toInt()
+        val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, cardWidth, actualHeight)
+        bitmap.recycle()
+
+        // Apply rounded corners to final bitmap
+        val finalBitmap = Bitmap.createBitmap(cardWidth, actualHeight, Bitmap.Config.ARGB_8888)
+        val finalCanvas = Canvas(finalBitmap)
+        val finalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val shader = BitmapShader(croppedBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        finalPaint.shader = shader
+        finalCanvas.drawRoundRect(
+            RectF(0f, 0f, cardWidth.toFloat(), actualHeight.toFloat()),
+            cornerRadius, cornerRadius, finalPaint
+        )
+        croppedBitmap.recycle()
+
+        return finalBitmap
+    }
+
+    private fun drawInfoChipsOutlined(
+        canvas: Canvas,
+        chips: List<String>,
+        centerX: Float,
+        y: Float,
+        paint: Paint
+    ) {
+        paint.textSize = 16f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+
+        val chipPadding = 16f
+        val chipSpacing = 12f
+        val chipHeight = 36f
+
+        val chipWidths = chips.map { paint.measureText(it) + chipPadding * 2 }
+        val totalWidth = chipWidths.sum() + (chips.size - 1) * chipSpacing
+
+        var chipX = centerX - totalWidth / 2
+
+        chips.forEachIndexed { index, text ->
+            val chipWidth = chipWidths[index]
+            val chipRect = RectF(chipX, y, chipX + chipWidth, y + chipHeight)
+
+            // Outlined style - transparent fill with border
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.5f
+            paint.color = 0xFF4A4A6A.toInt()
+            canvas.drawRoundRect(chipRect, chipHeight / 2, chipHeight / 2, paint)
+
+            // Text
+            paint.style = Paint.Style.FILL
+            paint.color = COLOR_WHITE
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(text, chipX + chipWidth / 2, y + chipHeight / 2 + 6f, paint)
+
+            chipX += chipWidth + chipSpacing
+        }
+    }
+
+    private fun drawRatingBoxImproved(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        value: String,
+        label: String,
+        color: Int,
+        paint: Paint
+    ) {
+        // Background
+        paint.color = COLOR_CARD
+        paint.style = Paint.Style.FILL
+        val rect = RectF(x, y, x + width, y + height)
+        canvas.drawRoundRect(rect, 12f, 12f, paint)
+
+        // Accent bar at top - thicker (10px) with rounded ends
+        paint.color = color
+        val accentRect = RectF(x + 8f, y, x + width - 8f, y + 10f)
+        canvas.drawRoundRect(accentRect, 5f, 5f, paint)
+
+        // Value
+        paint.color = COLOR_WHITE
+        paint.textSize = 34f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(value, x + width / 2, y + height / 2 + 10f, paint)
+
+        // Label
+        paint.color = COLOR_WHITE_70
+        paint.textSize = 12f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        canvas.drawText(label, x + width / 2, y + height - 10f, paint)
+    }
+
+    private fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> {
+        val words = text.split(" ")
+        val lines = mutableListOf<String>()
+        var currentLine = ""
+
+        for (word in words) {
+            val testLine = if (currentLine.isEmpty()) word else "$currentLine $word"
+            if (paint.measureText(testLine) <= maxWidth) {
+                currentLine = testLine
+            } else {
+                if (currentLine.isNotEmpty()) lines.add(currentLine)
+                currentLine = word
+            }
+        }
+        if (currentLine.isNotEmpty()) lines.add(currentLine)
+
+        return lines
+    }
+
+    private fun drawInfoChips(
+        canvas: Canvas,
+        chips: List<String>,
+        centerX: Float,
+        y: Float,
+        paint: Paint
+    ) {
+        paint.textSize = 18f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+
+        val chipPadding = 16f
+        val chipSpacing = 12f
+        val chipHeight = 36f
+
+        // Calculate total width
+        val chipWidths = chips.map { paint.measureText(it) + chipPadding * 2 }
+        val totalWidth = chipWidths.sum() + (chips.size - 1) * chipSpacing
+
+        var chipX = centerX - totalWidth / 2
+
+        chips.forEachIndexed { index, text ->
+            val chipWidth = chipWidths[index]
+
+            // Chip background
+            paint.color = COLOR_CARD
+            val chipRect = RectF(chipX, y, chipX + chipWidth, y + chipHeight)
+            canvas.drawRoundRect(chipRect, chipHeight / 2, chipHeight / 2, paint)
+
+            // Chip text
+            paint.color = COLOR_WHITE
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(text, chipX + chipWidth / 2, y + chipHeight / 2 + 6f, paint)
+
+            chipX += chipWidth + chipSpacing
+        }
+    }
+
+    private fun drawRatingBox(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        value: String,
+        label: String,
+        color: Int,
+        paint: Paint
+    ) {
+        // Background
+        paint.color = COLOR_CARD
+        val rect = RectF(x, y, x + width, y + height)
+        canvas.drawRoundRect(rect, 12f, 12f, paint)
+
+        // Accent bar at top
+        paint.color = color
+        canvas.drawRoundRect(
+            RectF(x, y, x + width, y + 6f),
+            3f, 3f, paint
+        )
+
+        // Value
+        paint.color = COLOR_WHITE
+        paint.textSize = 32f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(value, x + width / 2, y + height / 2 + 8f, paint)
+
+        // Label
+        paint.color = COLOR_WHITE_70
+        paint.textSize = 12f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        canvas.drawText(label, x + width / 2, y + height - 10f, paint)
+    }
+
+    private fun getRatingColor(rating: Double): Int {
+        return when {
+            rating >= 8.0 -> 0xFF4CAF50.toInt() // Green
+            rating >= 7.0 -> 0xFF8BC34A.toInt() // Light green
+            rating >= 6.0 -> 0xFFFFC107.toInt() // Amber
+            rating >= 5.0 -> 0xFFFF9800.toInt() // Orange
+            else -> 0xFFF44336.toInt() // Red
+        }
+    }
+
+    private fun getMyRatingColor(rating: Int): Int {
+        return when {
+            rating >= 9 -> 0xFF4CAF50.toInt() // Green
+            rating >= 7 -> 0xFF8BC34A.toInt() // Light green
+            rating >= 5 -> 0xFFFFC107.toInt() // Amber
+            rating >= 3 -> 0xFFFF9800.toInt() // Orange
+            else -> 0xFFF44336.toInt() // Red
+        }
+    }
+
+    private fun saveShareImageToCache(bitmap: Bitmap, gameId: String): Uri {
+        val shareDir = File(context.cacheDir, "share")
+        if (shareDir.exists()) {
+            // Clean old share images
+            shareDir.listFiles()?.forEach { it.delete() }
+        } else {
+            shareDir.mkdirs()
+        }
+
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val file = File(shareDir, "game_${gameId}_$timestamp.png")
+        file.outputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
     }
 
     /**
@@ -647,13 +1079,20 @@ class ReportRepository @Inject constructor(
         document.finishPage(coverPage)
         pageNumber++
 
-        // Subsequent pages: Game details (2 columns, 10 games per column = 20 per page)
-        val allGames = mutableListOf<ReportGameData>()
-        if (options.includeInventory) allGames.addAll(data.inventoryGames)
-        if (options.includeWishlist) allGames.addAll(data.wishlistGames)
+        // Subsequent pages: Game details with separate sections (2 columns, 10 games per column = 20 per page)
+        // Create tagged game list to track which section each game belongs to
+        data class TaggedGame(val game: ReportGameData, val section: String)
 
-        val gamesPerPage = 20
-        val gameChunks = allGames.chunked(gamesPerPage)
+        val taggedGames = mutableListOf<TaggedGame>()
+        if (options.includeInventory && data.inventoryGames.isNotEmpty()) {
+            taggedGames.addAll(data.inventoryGames.map { TaggedGame(it, "My Collection") })
+        }
+        if (options.includeWishlist && data.wishlistGames.isNotEmpty()) {
+            taggedGames.addAll(data.wishlistGames.map { TaggedGame(it, "Wishlist") })
+        }
+
+        val gamesPerPage = 18  // Slightly fewer to accommodate section headers
+        val gameChunks = taggedGames.chunked(gamesPerPage)
 
         for (chunk in gameChunks) {
             val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
@@ -788,26 +1227,20 @@ class ReportRepository @Inject constructor(
             yOffset += 15f
         }
 
-        // Top games section - combine inventory and wishlist
-        val allGames = data.inventoryGames + data.wishlistGames
-        if (allGames.isNotEmpty()) {
+        // My Collection section
+        if (data.inventoryGames.isNotEmpty()) {
             paint.color = Color.BLACK
             paint.textSize = 18f
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            val sectionTitle = when {
-                data.inventoryGames.isNotEmpty() && data.wishlistGames.isNotEmpty() -> "Top Games"
-                data.inventoryGames.isNotEmpty() -> "Top Rated Games"
-                else -> "Wishlist Highlights"
-            }
-            canvas.drawText(sectionTitle, margin, yOffset, paint)
+            canvas.drawText("My Collection", margin, yOffset, paint)
             yOffset += 25f
 
             paint.textSize = 11f
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
 
-            // Show more games on the cover page (up to 20)
-            val topGames = allGames.take(20)
-            for ((index, game) in topGames.withIndex()) {
+            // Show up to 15 inventory games on cover
+            val topInventory = data.inventoryGames.take(15)
+            for ((index, game) in topInventory.withIndex()) {
                 val ratingText = buildString {
                     append("${index + 1}. ${game.title}")
                     game.myRating?.let { append(" - My: $it") }
@@ -817,12 +1250,43 @@ class ReportRepository @Inject constructor(
                 yOffset += 16f
             }
 
-            // Show "and X more" if there are more games
-            val remainingCount = (data.totalInventoryCount + data.totalWishlistCount) - topGames.size
-            if (remainingCount > 0) {
-                yOffset += 8f
+            // Show "and X more" if there are more inventory games
+            if (data.totalInventoryCount > topInventory.size) {
+                yOffset += 4f
                 paint.color = Color.GRAY
-                canvas.drawText("...and $remainingCount more games", margin, yOffset, paint)
+                canvas.drawText("...and ${data.totalInventoryCount - topInventory.size} more in collection", margin, yOffset, paint)
+                yOffset += 16f
+            }
+            yOffset += 15f
+        }
+
+        // Wishlist section
+        if (data.wishlistGames.isNotEmpty()) {
+            paint.color = Color.BLACK
+            paint.textSize = 18f
+            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            canvas.drawText("Wishlist", margin, yOffset, paint)
+            yOffset += 25f
+
+            paint.textSize = 11f
+            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+
+            // Show up to 10 wishlist games on cover (less than collection since it's secondary)
+            val topWishlist = data.wishlistGames.take(10)
+            for ((index, game) in topWishlist.withIndex()) {
+                val ratingText = buildString {
+                    append("${index + 1}. ${game.title}")
+                    game.bggRating?.let { append(" - BGG: ${String.format("%.1f", it)}") }
+                }
+                canvas.drawText(ratingText, margin, yOffset, paint)
+                yOffset += 16f
+            }
+
+            // Show "and X more" if there are more wishlist games
+            if (data.totalWishlistCount > topWishlist.size) {
+                yOffset += 4f
+                paint.color = Color.GRAY
+                canvas.drawText("...and ${data.totalWishlistCount - topWishlist.size} more on wishlist", margin, yOffset, paint)
             }
         }
 
@@ -839,20 +1303,20 @@ class ReportRepository @Inject constructor(
         )
     }
 
-    private suspend fun drawPdfGameDetailsPage(
+    private suspend fun <T> drawPdfGameDetailsPage(
         canvas: Canvas,
-        games: List<ReportGameData>,
+        taggedGames: List<T>,
         pageNumber: Int,
         totalPages: Int,
         pageWidth: Int,
         pageHeight: Int
-    ) {
+    ) where T : Any {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val margin = 20f
         val columnWidth = (pageWidth - margin * 3) / 2  // 2 columns with gap
         val imageSize = 50
         val gameHeight = 78f  // Tighter spacing
-        val gamesPerColumn = 10
+        val sectionHeaderHeight = 22f
 
         // White background
         canvas.drawColor(Color.WHITE)
@@ -873,83 +1337,78 @@ class ReportRepository @Inject constructor(
         paint.color = Color.LTGRAY
         canvas.drawRect(margin, 32f, pageWidth - margin, 33f, paint)
 
-        val startY = 45f
+        // Extract game and section info using reflection-free approach
+        // Since we're using local data class, we access properties dynamically
+        val games = taggedGames.map { tagged ->
+            val game = tagged.javaClass.getDeclaredField("game").apply { isAccessible = true }.get(tagged) as ReportGameData
+            val section = tagged.javaClass.getDeclaredField("section").apply { isAccessible = true }.get(tagged) as String
+            game to section
+        }
+
+        var startY = 45f
+        var currentSection: String? = null
 
         // Balance columns: distribute games evenly between left and right
         val leftColumnCount = (games.size + 1) / 2  // Ceiling division for slightly more on left
 
-        games.forEachIndexed { index, game ->
-            val column = if (index < leftColumnCount) 0 else 1
-            val rowInColumn = if (index < leftColumnCount) index else index - leftColumnCount
+        // Calculate left and right column games with their indices
+        val leftGames = games.take(leftColumnCount)
+        val rightGames = games.drop(leftColumnCount)
 
-            val columnX = margin + column * (columnWidth + margin)
-            val yOffset = startY + rowInColumn * gameHeight
+        // Track section headers per column
+        var leftY = startY
+        var rightY = startY
+        var leftCurrentSection: String? = null
+        var rightCurrentSection: String? = null
 
-            // Game image
-            val bitmap = loadGameImage(game.imagePath, imageSize)
-            if (bitmap != null) {
-                canvas.drawBitmap(bitmap, columnX, yOffset, paint)
-                bitmap.recycle()
-            } else {
-                // Placeholder
-                paint.color = Color.LTGRAY
-                canvas.drawRect(columnX, yOffset, columnX + imageSize, yOffset + imageSize, paint)
-                paint.color = Color.GRAY
-                paint.textSize = 16f
-                paint.textAlign = Paint.Align.CENTER
-                canvas.drawText(
-                    game.title.firstOrNull()?.uppercase() ?: "?",
-                    columnX + imageSize / 2,
-                    yOffset + imageSize / 2 + 5,
-                    paint
-                )
+        // Draw left column
+        for ((game, section) in leftGames) {
+            val columnX = margin
+
+            // Draw section header if section changes
+            if (section != leftCurrentSection) {
+                paint.color = COLOR_PRIMARY
+                paint.textSize = 12f
+                paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                paint.textAlign = Paint.Align.LEFT
+                canvas.drawText(section, columnX, leftY + 12f, paint)
+
+                // Accent underline
+                val textWidth = paint.measureText(section)
+                paint.color = COLOR_ACCENT
+                canvas.drawRect(columnX, leftY + 16f, columnX + textWidth, leftY + 18f, paint)
+
+                leftY += sectionHeaderHeight
+                leftCurrentSection = section
             }
 
-            // Game info
-            val textX = columnX + imageSize + 6
-            val maxTextWidth = columnWidth - imageSize - 10
-            paint.textAlign = Paint.Align.LEFT
+            drawGameEntry(canvas, game, columnX, leftY, imageSize, columnWidth, paint)
+            leftY += gameHeight
+        }
 
-            // Title (truncate if too long)
-            paint.color = Color.BLACK
-            paint.textSize = 10f
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            val title = truncateText(game.title, paint, maxTextWidth)
-            canvas.drawText(title, textX, yOffset + 11f, paint)
+        // Draw right column
+        for ((game, section) in rightGames) {
+            val columnX = margin + columnWidth + margin
 
-            paint.textSize = 8f
-            paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            var infoY = yOffset + 22f
+            // Draw section header if section changes
+            if (section != rightCurrentSection) {
+                paint.color = COLOR_PRIMARY
+                paint.textSize = 12f
+                paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                paint.textAlign = Paint.Align.LEFT
+                canvas.drawText(section, columnX, rightY + 12f, paint)
 
-            // Year
-            game.yearPublished?.let {
-                paint.color = Color.GRAY
-                canvas.drawText("($it)", textX, infoY, paint)
-                infoY += 10f
+                // Accent underline
+                val textWidth = paint.measureText(section)
+                paint.color = COLOR_ACCENT
+                canvas.drawRect(columnX, rightY + 16f, columnX + textWidth, rightY + 18f, paint)
+
+                rightY += sectionHeaderHeight
+                rightCurrentSection = section
             }
 
-            // Ratings
-            val ratingsText = buildString {
-                game.myRating?.let { append("My: $it") }
-                if (game.myRating != null && game.bggRating != null) append(" | ")
-                game.bggRating?.let { append("BGG: ${String.format("%.1f", it)}") }
-            }
-            if (ratingsText.isNotEmpty()) {
-                paint.color = Color.BLACK
-                canvas.drawText(ratingsText, textX, infoY, paint)
-                infoY += 10f
-            }
-
-            // Players & time on one line
-            val detailsText = buildString {
-                game.playerCount?.let { append("$it pl") }
-                if (game.playerCount != null && game.playingTime != null) append(" | ")
-                game.playingTime?.let { append(it) }
-            }
-            if (detailsText.isNotEmpty()) {
-                paint.color = Color.DKGRAY
-                canvas.drawText(detailsText, textX, infoY, paint)
-            }
+            drawGameEntry(canvas, game, columnX, rightY, imageSize, columnWidth, paint)
+            rightY += gameHeight
         }
 
         // Footer
@@ -962,6 +1421,82 @@ class ReportRepository @Inject constructor(
             pageHeight - 15f,
             paint
         )
+    }
+
+    private suspend fun drawGameEntry(
+        canvas: Canvas,
+        game: ReportGameData,
+        columnX: Float,
+        yOffset: Float,
+        imageSize: Int,
+        columnWidth: Float,
+        paint: Paint
+    ) {
+        // Game image
+        val bitmap = loadGameImage(game.imagePath, imageSize)
+        if (bitmap != null) {
+            canvas.drawBitmap(bitmap, columnX, yOffset, paint)
+            bitmap.recycle()
+        } else {
+            // Placeholder
+            paint.color = Color.LTGRAY
+            canvas.drawRect(columnX, yOffset, columnX + imageSize, yOffset + imageSize, paint)
+            paint.color = Color.GRAY
+            paint.textSize = 16f
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(
+                game.title.firstOrNull()?.uppercase() ?: "?",
+                columnX + imageSize / 2,
+                yOffset + imageSize / 2 + 5,
+                paint
+            )
+        }
+
+        // Game info
+        val textX = columnX + imageSize + 6
+        val maxTextWidth = columnWidth - imageSize - 10
+        paint.textAlign = Paint.Align.LEFT
+
+        // Title (truncate if too long)
+        paint.color = Color.BLACK
+        paint.textSize = 10f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        val title = truncateText(game.title, paint, maxTextWidth)
+        canvas.drawText(title, textX, yOffset + 11f, paint)
+
+        paint.textSize = 8f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        var infoY = yOffset + 22f
+
+        // Year
+        game.yearPublished?.let {
+            paint.color = Color.GRAY
+            canvas.drawText("($it)", textX, infoY, paint)
+            infoY += 10f
+        }
+
+        // Ratings
+        val ratingsText = buildString {
+            game.myRating?.let { append("My: $it") }
+            if (game.myRating != null && game.bggRating != null) append(" | ")
+            game.bggRating?.let { append("BGG: ${String.format("%.1f", it)}") }
+        }
+        if (ratingsText.isNotEmpty()) {
+            paint.color = Color.BLACK
+            canvas.drawText(ratingsText, textX, infoY, paint)
+            infoY += 10f
+        }
+
+        // Players & time on one line
+        val detailsText = buildString {
+            game.playerCount?.let { append("$it pl") }
+            if (game.playerCount != null && game.playingTime != null) append(" | ")
+            game.playingTime?.let { append(it) }
+        }
+        if (detailsText.isNotEmpty()) {
+            paint.color = Color.DKGRAY
+            canvas.drawText(detailsText, textX, infoY, paint)
+        }
     }
 
     private fun truncateText(text: String, paint: Paint, maxWidth: Float): String {
