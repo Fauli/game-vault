@@ -7,6 +7,43 @@ data class BggSearchResult(
     val isExpansion: Boolean = false
 )
 
+/**
+ * Enriched search result with additional metadata from BGG details API.
+ * Used for displaying richer search results with thumbnails and metadata.
+ */
+data class BggEnrichedSearchResult(
+    val id: Int,
+    val name: String,
+    val yearPublished: Int?,
+    val isExpansion: Boolean = false,
+    val thumbnailUrl: String? = null,
+    val rating: Double? = null,
+    val minPlayers: Int? = null,
+    val maxPlayers: Int? = null,
+    val playingTime: Int? = null
+) {
+    companion object {
+        fun fromSearchResult(result: BggSearchResult) = BggEnrichedSearchResult(
+            id = result.id,
+            name = result.name,
+            yearPublished = result.yearPublished,
+            isExpansion = result.isExpansion
+        )
+
+        fun fromDetails(details: BggGameDetails) = BggEnrichedSearchResult(
+            id = details.id,
+            name = details.name,
+            yearPublished = details.yearPublished,
+            isExpansion = details.isExpansion,
+            thumbnailUrl = details.thumbnailUrl,
+            rating = details.rating,
+            minPlayers = details.minPlayers,
+            maxPlayers = details.maxPlayers,
+            playingTime = details.playingTime
+        )
+    }
+}
+
 data class BggHotGame(
     val rank: Int,
     val bggId: Int,

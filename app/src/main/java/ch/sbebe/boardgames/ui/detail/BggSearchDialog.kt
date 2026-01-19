@@ -38,10 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ch.sbebe.boardgames.bgg.BggMatch
+import ch.sbebe.boardgames.R
+import ch.sbebe.boardgames.bgg.BggEnrichedMatch
+import coil.compose.AsyncImage
 
 @Composable
 fun BggSearchDialog(
@@ -49,7 +53,7 @@ fun BggSearchDialog(
     isSearching: Boolean,
     initialQuery: String,
     onSearch: (String) -> Unit,
-    onSelect: (BggMatch) -> Unit,
+    onSelect: (BggEnrichedMatch) -> Unit,
     onDismiss: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf(initialQuery) }
@@ -148,58 +152,135 @@ private fun BggSearchResultItem(
     onClick: () -> Unit
 ) {
     val match = result.match
+    val enriched = match.enrichedResult
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp)
+            .padding(vertical = 8.dp, horizontal = 4.dp)
             .alpha(if (result.existsInLibrary) 0.6f else 1f),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Top
     ) {
+        // Thumbnail image
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            if (enriched.thumbnailUrl != null) {
+                AsyncImage(
+                    model = enriched.thumbnailUrl,
+                    contentDescription = enriched.name,
+                    modifier = Modifier.size(64.dp),
+                    contentScale = ContentScale.Crop,
+                    error = painterResource(R.drawable.game_vault_icon),
+                    placeholder = painterResource(R.drawable.game_vault_icon)
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.game_vault_icon),
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        // Game info
         Column(modifier = Modifier.weight(1f)) {
+            // Title row with "In collection" badge
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = match.searchResult.name,
+                    text = enriched.name,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (result.existsInLibrary) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
                             .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             Icons.Default.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(10.dp),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = "In collection",
+                            text = "Owned",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
             }
-            match.searchResult.yearPublished?.let { year ->
+
+            // Year
+            enriched.yearPublished?.let { year ->
                 Text(
                     text = "($year)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            // Metadata row: players, time, rating
+            val metadataParts = buildList {
+                // Player count
+                if (enriched.minPlayers != null || enriched.maxPlayers != null) {
+                    val playerText = when {
+                        enriched.minPlayers == enriched.maxPlayers -> "${enriched.minPlayers}P"
+                        enriched.maxPlayers == null -> "${enriched.minPlayers}+P"
+                        enriched.minPlayers == null -> "1-${enriched.maxPlayers}P"
+                        else -> "${enriched.minPlayers}-${enriched.maxPlayers}P"
+                    }
+                    add(playerText)
+                }
+
+                // Playing time
+                enriched.playingTime?.let { time ->
+                    val timeText = when {
+                        time < 60 -> "${time}min"
+                        time == 60 -> "1h"
+                        time % 60 == 0 -> "${time / 60}h"
+                        else -> "${time / 60}h${time % 60}m"
+                    }
+                    add(timeText)
+                }
+
+                // BGG rating
+                enriched.rating?.let { rating ->
+                    if (rating > 0) {
+                        add("★ ${"%.1f".format(rating)}")
+                    }
+                }
+            }
+
+            if (metadataParts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = metadataParts.joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+
+        // Match score
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = "${(match.matchScore * 100).toInt()}%",

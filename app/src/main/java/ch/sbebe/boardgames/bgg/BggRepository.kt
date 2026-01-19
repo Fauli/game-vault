@@ -18,6 +18,14 @@ data class BggMatch(
     val matchScore: Double
 )
 
+/**
+ * Match result with enriched data (thumbnail, rating, player count, etc.)
+ */
+data class BggEnrichedMatch(
+    val enrichedResult: BggEnrichedSearchResult,
+    val matchScore: Double
+)
+
 @Serializable
 private data class CachedSearchResult(
     val id: Int,
@@ -113,6 +121,92 @@ class BggRepository @Inject constructor(
                 )
             }.sortedByDescending { it.matchScore }
         }
+    }
+
+    /**
+     * Search BGG and return enriched results with thumbnails and metadata.
+     * Uses batch fetching to minimize API calls:
+     * 1. Perform search (returns basic results)
+     * 2. Check cache for each result
+     * 3. Batch-fetch uncached details in a single API call
+     * 4. Return enriched results
+     */
+    suspend fun searchAndEnrich(query: String): Result<List<BggEnrichedMatch>> {
+        Log.d(TAG, "searchAndEnrich called with query: $query")
+
+        // First perform the regular search
+        val searchResult = searchAndMatch(query)
+
+        return searchResult.fold(
+            onSuccess = { matches ->
+                if (matches.isEmpty()) {
+                    return Result.success(emptyList())
+                }
+
+                // Take top 10 results for enrichment
+                val topMatches = matches.take(10)
+                val bggIds = topMatches.map { it.searchResult.id }
+
+                // Check cache for each result
+                val cachedDetails = mutableMapOf<Int, BggGameDetails>()
+                val uncachedIds = mutableListOf<Int>()
+
+                for (bggId in bggIds) {
+                    val cached = bggCacheDao.getCachedGameDetails(bggId)
+                    if (cached != null && !cached.isExpired()) {
+                        cachedDetails[bggId] = cached.toGameDetails()
+                    } else {
+                        uncachedIds.add(bggId)
+                    }
+                }
+
+                Log.d(TAG, "Found ${cachedDetails.size} cached, ${uncachedIds.size} need fetching")
+
+                // Batch-fetch uncached details if online
+                if (uncachedIds.isNotEmpty() && networkMonitor.isCurrentlyOnline()) {
+                    val batchResult = if (shouldUseScraper()) {
+                        // Scraper doesn't support batch fetch, fetch individually
+                        val fetchedDetails = mutableListOf<BggGameDetails>()
+                        for (id in uncachedIds) {
+                            bggScraper.getGameDetails(id).onSuccess { details ->
+                                fetchedDetails.add(details)
+                                bggCacheDao.insertGameCache(details.toCacheEntity())
+                            }
+                        }
+                        Result.success(fetchedDetails)
+                    } else {
+                        bggApi.getGameDetailsBatch(uncachedIds)
+                    }
+
+                    batchResult.onSuccess { detailsList ->
+                        for (details in detailsList) {
+                            cachedDetails[details.id] = details
+                            // Cache the fetched details
+                            bggCacheDao.insertGameCache(details.toCacheEntity())
+                        }
+                    }
+                }
+
+                // Build enriched results
+                val enrichedMatches = topMatches.map { match ->
+                    val details = cachedDetails[match.searchResult.id]
+                    val enrichedResult = if (details != null) {
+                        BggEnrichedSearchResult.fromDetails(details)
+                    } else {
+                        BggEnrichedSearchResult.fromSearchResult(match.searchResult)
+                    }
+                    BggEnrichedMatch(
+                        enrichedResult = enrichedResult,
+                        matchScore = match.matchScore
+                    )
+                }
+
+                Result.success(enrichedMatches.sortedByDescending { it.matchScore })
+            },
+            onFailure = { error ->
+                Result.failure(error)
+            }
+        )
     }
 
     suspend fun getGameDetails(bggId: Int, forceRefresh: Boolean = false): Result<BggGameDetails> {

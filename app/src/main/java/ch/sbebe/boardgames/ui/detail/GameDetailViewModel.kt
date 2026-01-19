@@ -7,7 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.ai.GameDescriptionGenerator
 import ch.sbebe.boardgames.ai.GameRecommendationGenerator
-import ch.sbebe.boardgames.bgg.BggMatch
+import ch.sbebe.boardgames.bgg.BggEnrichedMatch
+import ch.sbebe.boardgames.bgg.BggEnrichedSearchResult
 import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.report.ReportRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
@@ -40,7 +41,7 @@ data class BggExpansionInfo(
 )
 
 data class BggSearchResultWithOwnership(
-    val match: BggMatch,
+    val match: BggEnrichedMatch,
     val existsInLibrary: Boolean,
     val existingGameId: String? = null
 )
@@ -581,11 +582,11 @@ class GameDetailViewModel @Inject constructor(
         _state.update { it.copy(isSearchingBgg = true) }
 
         viewModelScope.launch {
-            val result = bggRepository.searchAndMatch(query)
+            val result = bggRepository.searchAndEnrich(query)
             result.onSuccess { matches ->
                 // Check ownership for each result
-                val resultsWithOwnership = matches.take(10).map { match ->
-                    val existingGame = repository.findByBggId(match.searchResult.id)
+                val resultsWithOwnership = matches.map { match ->
+                    val existingGame = repository.findByBggId(match.enrichedResult.id)
                     BggSearchResultWithOwnership(
                         match = match,
                         existsInLibrary = existingGame != null,
@@ -609,12 +610,12 @@ class GameDetailViewModel @Inject constructor(
         }
     }
 
-    fun selectBggGame(match: BggMatch) {
+    fun selectBggGame(match: BggEnrichedMatch) {
         viewModelScope.launch {
             _state.update { it.copy(isSearchingBgg = true) }
 
             // Fetch full details from BGG
-            val detailsResult = bggRepository.getGameDetails(match.searchResult.id)
+            val detailsResult = bggRepository.getGameDetails(match.enrichedResult.id)
             detailsResult.onSuccess { details ->
                 _state.update {
                     // Only overwrite description if BGG has one and we don't, or BGG has a better one
@@ -623,8 +624,8 @@ class GameDetailViewModel @Inject constructor(
                         else -> it.description // Keep existing description
                     }
                     it.copy(
-                        title = match.searchResult.name,
-                        bggId = match.searchResult.id,
+                        title = match.enrichedResult.name,
+                        bggId = match.enrichedResult.id,
                         bggRating = details.rating,
                         minPlayers = details.minPlayers,
                         maxPlayers = details.maxPlayers,
@@ -653,8 +654,8 @@ class GameDetailViewModel @Inject constructor(
                 // Still apply basic info even if details fetch fails
                 _state.update {
                     it.copy(
-                        title = match.searchResult.name,
-                        bggId = match.searchResult.id,
+                        title = match.enrichedResult.name,
+                        bggId = match.enrichedResult.id,
                         showBggSearchDialog = false,
                         bggSearchResults = emptyList(),
                         isSearchingBgg = false,
