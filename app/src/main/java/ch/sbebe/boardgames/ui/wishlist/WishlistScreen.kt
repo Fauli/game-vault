@@ -67,6 +67,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
+import ch.sbebe.boardgames.ui.components.StarRating
 import ch.sbebe.boardgames.ui.components.OfflineBanner
 import coil.compose.AsyncImage
 
@@ -502,6 +503,24 @@ private fun WishlistGameItem(
                 game.bggRating?.let { rating ->
                     Spacer(modifier = Modifier.height(4.dp))
                     BggRatingStars(rating = rating, starSize = 12.dp)
+                }
+
+                game.myRating?.let { rating ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StarRating(
+                            rating = rating,
+                            starSize = 12.dp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "$rating/10",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
