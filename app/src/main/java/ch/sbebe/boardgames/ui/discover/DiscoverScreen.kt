@@ -328,18 +328,7 @@ private fun GameDetailsBottomSheet(
 
                 // Rating
                 if (details?.rating != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        BggRatingStars(rating = details.rating, starSize = 16.dp)
-                        Text(
-                            text = String.format("%.1f", details.rating),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    BggRatingStars(rating = details.rating, starSize = 16.dp)
                 }
 
                 // Status badge
