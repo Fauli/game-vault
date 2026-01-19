@@ -707,11 +707,16 @@ class StatsViewModel @Inject constructor(
         viewModelScope.launch {
             playSessionRepository.getPlaysByDayOfWeek().collect { dayOfWeekCounts ->
                 val dayNames = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-                val distribution = dayOfWeekCounts.associate { count ->
+                // Build a map with all 7 days, defaulting to 0 plays
+                val countsFromDb = dayOfWeekCounts.associate { count ->
                     val dayIndex = count.dayOfWeek.toIntOrNull() ?: 0
-                    dayNames.getOrElse(dayIndex) { "?" } to count.count
+                    dayIndex to count.count
                 }
-                val favoriteDay = distribution.maxByOrNull { it.value }?.key
+                // Ensure all days are present in order
+                val distribution = dayNames.mapIndexed { index, dayName ->
+                    dayName to (countsFromDb[index] ?: 0)
+                }.toMap()
+                val favoriteDay = distribution.filter { it.value > 0 }.maxByOrNull { it.value }?.key
                 _state.value = _state.value.copy(
                     temporalPatterns = _state.value.temporalPatterns.copy(
                         playsByDayOfWeek = distribution,
