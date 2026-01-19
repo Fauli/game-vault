@@ -63,7 +63,7 @@ class ScanResultsViewModel @Inject constructor(
 
     // Determine which list to add games to
     private val isWishlist: Boolean = targetList == "wishlist"
-    private val isPlayedElsewhere: Boolean = targetList == "played-elsewhere"
+    private val isSeenElsewhere: Boolean = targetList == "seen-elsewhere"
 
     private val _state = MutableStateFlow(ScanResultsState(sessionId = sessionId))
     val state: StateFlow<ScanResultsState> = _state.asStateFlow()
@@ -265,13 +265,13 @@ class ScanResultsViewModel @Inject constructor(
                         isExpansion = details?.isExpansion ?: false,
                         parentBggId = details?.parentBggId,
                         isWishlist = isWishlist,
-                        isPlayedElsewhere = isPlayedElsewhere
+                        isSeenElsewhere = isSeenElsewhere
                     )
                 } else {
                     game = gameRepository.createGame(
                         title = detection.rawTitle,
                         isWishlist = isWishlist,
-                        isPlayedElsewhere = isPlayedElsewhere
+                        isSeenElsewhere = isSeenElsewhere
                     )
                 }
 
@@ -348,13 +348,13 @@ class ScanResultsViewModel @Inject constructor(
                             isExpansion = details?.isExpansion ?: false,
                             parentBggId = details?.parentBggId,
                             isWishlist = isWishlist,
-                            isPlayedElsewhere = isPlayedElsewhere
+                            isSeenElsewhere = isSeenElsewhere
                         )
                     } else {
                         game = gameRepository.createGame(
                             title = detection.rawTitle,
                             isWishlist = isWishlist,
-                            isPlayedElsewhere = isPlayedElsewhere
+                            isSeenElsewhere = isSeenElsewhere
                         )
                     }
 

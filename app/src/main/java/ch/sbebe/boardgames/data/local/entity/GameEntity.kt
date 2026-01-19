@@ -13,7 +13,7 @@ import java.util.UUID
         Index(value = ["normalizedTitle"]),
         Index(value = ["parentGameId"]),
         Index(value = ["isWishlist"]),
-        Index(value = ["isPlayedElsewhere"]),
+        Index(value = ["isSeenElsewhere"]),
         Index(value = ["played"]),
         Index(value = ["createdAt"]),
         Index(value = ["lastPlayedAt"])
@@ -46,7 +46,7 @@ data class GameEntity(
     val played: Boolean = false,
     val lastPlayedAt: Long? = null,
     val isWishlist: Boolean = false,
-    val isPlayedElsewhere: Boolean = false,
+    val isSeenElsewhere: Boolean = false,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
     val categoriesJson: String? = null,

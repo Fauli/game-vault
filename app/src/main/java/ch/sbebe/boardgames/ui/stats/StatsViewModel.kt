@@ -177,7 +177,7 @@ data class StatsState(
     // Section 1: Collection Overview
     val totalGames: Int = 0,
     val wishlistCount: Int = 0,
-    val playedElsewhereCount: Int = 0,
+    val seenElsewhereCount: Int = 0,
     val baseGameCount: Int = 0,
     val expansionCount: Int = 0,
     val collectionGrowthPoints: List<LineChartPoint> = emptyList(),
@@ -324,13 +324,13 @@ class StatsViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 gameRepository.getWishlistCount(),
-                gameRepository.getPlayedElsewhereCount(),
+                gameRepository.getSeenElsewhereCount(),
                 gameRepository.getBaseGameCount(),
                 gameRepository.getExpansionCount()
-            ) { wishlist, playedElsewhere, baseGames, expansions ->
+            ) { wishlist, seenElsewhere, baseGames, expansions ->
                 _state.value.copy(
                     wishlistCount = wishlist,
-                    playedElsewhereCount = playedElsewhere,
+                    seenElsewhereCount = seenElsewhere,
                     baseGameCount = baseGames,
                     expansionCount = expansions
                 )

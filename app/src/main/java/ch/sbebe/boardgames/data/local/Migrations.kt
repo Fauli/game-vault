@@ -143,3 +143,83 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
         database.execSQL("ALTER TABLE bgg_cache ADD COLUMN minAge INTEGER DEFAULT NULL")
     }
 }
+
+/**
+ * Migration from version 19 to 20.
+ * Renames isPlayedElsewhere column to isSeenElsewhere.
+ *
+ * SQLite doesn't support renaming columns directly, so we recreate the table.
+ */
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        // Create new table with isSeenElsewhere column
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS games_new (
+                id TEXT NOT NULL PRIMARY KEY,
+                title TEXT NOT NULL,
+                normalizedTitle TEXT NOT NULL,
+                bggId INTEGER,
+                bggRating REAL,
+                minPlayers INTEGER,
+                maxPlayers INTEGER,
+                bestPlayerCount INTEGER,
+                yearPublished INTEGER,
+                playingTime INTEGER,
+                minAge INTEGER,
+                weight REAL,
+                description TEXT,
+                myRating INTEGER,
+                played INTEGER NOT NULL DEFAULT 0,
+                lastPlayedAt INTEGER,
+                isWishlist INTEGER NOT NULL DEFAULT 0,
+                isSeenElsewhere INTEGER NOT NULL DEFAULT 0,
+                nicePhotoUri TEXT,
+                notes TEXT,
+                categoriesJson TEXT,
+                mechanicsJson TEXT,
+                bggImageUrl TEXT,
+                localBggImagePath TEXT,
+                isExpansion INTEGER NOT NULL DEFAULT 0,
+                parentGameId TEXT,
+                parentBggId INTEGER,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL,
+                FOREIGN KEY (parentGameId) REFERENCES games(id) ON DELETE SET NULL
+            )
+        """.trimIndent())
+
+        // Copy data from old table, mapping isPlayedElsewhere to isSeenElsewhere
+        database.execSQL("""
+            INSERT INTO games_new (
+                id, title, normalizedTitle, bggId, bggRating, minPlayers, maxPlayers,
+                bestPlayerCount, yearPublished, playingTime, minAge, weight, description,
+                myRating, played, lastPlayedAt, isWishlist, isSeenElsewhere,
+                nicePhotoUri, notes, categoriesJson, mechanicsJson, bggImageUrl,
+                localBggImagePath, isExpansion, parentGameId, parentBggId, createdAt, updatedAt
+            )
+            SELECT
+                id, title, normalizedTitle, bggId, bggRating, minPlayers, maxPlayers,
+                bestPlayerCount, yearPublished, playingTime, minAge, weight, description,
+                myRating, played, lastPlayedAt, isWishlist, isPlayedElsewhere,
+                nicePhotoUri, notes, categoriesJson, mechanicsJson, bggImageUrl,
+                localBggImagePath, isExpansion, parentGameId, parentBggId, createdAt, updatedAt
+            FROM games
+        """.trimIndent())
+
+        // Drop old table
+        database.execSQL("DROP TABLE games")
+
+        // Rename new table to original name
+        database.execSQL("ALTER TABLE games_new RENAME TO games")
+
+        // Recreate indices with new column name
+        database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_games_bggId ON games(bggId)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_games_normalizedTitle ON games(normalizedTitle)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_games_parentGameId ON games(parentGameId)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_games_isWishlist ON games(isWishlist)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_games_isSeenElsewhere ON games(isSeenElsewhere)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_games_played ON games(played)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_games_createdAt ON games(createdAt)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_games_lastPlayedAt ON games(lastPlayedAt)")
+    }
+}

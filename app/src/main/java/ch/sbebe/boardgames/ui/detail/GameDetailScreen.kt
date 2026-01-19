@@ -104,13 +104,13 @@ fun GameDetailScreen(
     onNavigateBack: () -> Unit,
     onNavigateToGame: (String) -> Unit = {},
     isWishlistMode: Boolean = false,
-    isPlayedElsewhereMode: Boolean = false,
+    isSeenElsewhereMode: Boolean = false,
     viewModel: GameDetailViewModel = hiltViewModel()
 ) {
     // Set mode in viewmodel
-    LaunchedEffect(isWishlistMode, isPlayedElsewhereMode) {
+    LaunchedEffect(isWishlistMode, isSeenElsewhereMode) {
         viewModel.setWishlistMode(isWishlistMode)
-        viewModel.setPlayedElsewhereMode(isPlayedElsewhereMode)
+        viewModel.setSeenElsewhereMode(isSeenElsewhereMode)
     }
 
     val state by viewModel.state.collectAsState()

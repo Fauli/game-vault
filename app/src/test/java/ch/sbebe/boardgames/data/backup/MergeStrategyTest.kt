@@ -43,7 +43,7 @@ class MergeStrategyTest {
             played = backup.played || existing.played,
             lastPlayedAt = maxOf(backup.lastPlayedAt ?: 0L, existing.lastPlayedAt ?: 0L).takeIf { it > 0 },
             isWishlist = backup.isWishlist || existing.isWishlist,
-            isPlayedElsewhere = backup.isPlayedElsewhere || existing.isPlayedElsewhere,
+            isSeenElsewhere = backup.isSeenElsewhere || existing.isSeenElsewhere,
             nicePhotoUri = backup.nicePhotoUri ?: existing.nicePhotoUri,
             notes = backup.notes ?: existing.notes,
             categoriesJson = backup.categoriesJson ?: existing.categoriesJson,
@@ -183,16 +183,16 @@ class MergeStrategyTest {
     }
 
     @Test
-    fun `merge should use OR logic for playedElsewhere status`() {
+    fun `merge should use OR logic for seenElsewhere status`() {
         // Arrange
-        val existing = aGameEntity(isPlayedElsewhere = true)
-        val backup = aGameBackup(isPlayedElsewhere = false)
+        val existing = aGameEntity(isSeenElsewhere = true)
+        val backup = aGameBackup(isSeenElsewhere = false)
 
         // Act
         val merged = mergeGameEntity(existing, backup)
 
         // Assert
-        assertThat(merged.isPlayedElsewhere).isTrue()
+        assertThat(merged.isSeenElsewhere).isTrue()
     }
 
     @Test

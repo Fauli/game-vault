@@ -15,15 +15,15 @@ import ch.sbebe.boardgames.ui.scan.ScanResultsScreen
 import ch.sbebe.boardgames.ui.settings.DataQualityScreen
 import ch.sbebe.boardgames.ui.settings.SettingsScreen
 import ch.sbebe.boardgames.ui.stats.StatsScreen
-import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereScreen
+import ch.sbebe.boardgames.ui.seenelsewhere.SeenElsewhereScreen
 import ch.sbebe.boardgames.ui.wishlist.WishlistScreen
 
 sealed class Screen(val route: String) {
     data object Main : Screen("main")
     data object Inventory : Screen("inventory")
-    data object GameDetail : Screen("game/{gameId}?isWishlist={isWishlist}&isPlayedElsewhere={isPlayedElsewhere}") {
-        fun createRoute(gameId: String, isWishlist: Boolean = false, isPlayedElsewhere: Boolean = false) =
-            "game/$gameId?isWishlist=$isWishlist&isPlayedElsewhere=$isPlayedElsewhere"
+    data object GameDetail : Screen("game/{gameId}?isWishlist={isWishlist}&isSeenElsewhere={isSeenElsewhere}") {
+        fun createRoute(gameId: String, isWishlist: Boolean = false, isSeenElsewhere: Boolean = false) =
+            "game/$gameId?isWishlist=$isWishlist&isSeenElsewhere=$isSeenElsewhere"
     }
     data object Camera : Screen("camera?targetList={targetList}") {
         fun createRoute(targetList: String = "inventory") = "camera?targetList=$targetList"
@@ -35,7 +35,7 @@ sealed class Screen(val route: String) {
     data object DataQuality : Screen("data-quality")
     data object Stats : Screen("stats")
     data object Wishlist : Screen("wishlist")
-    data object PlayedElsewhere : Screen("played-elsewhere")
+    data object SeenElsewhere : Screen("seen-elsewhere")
 }
 
 @Composable
@@ -62,8 +62,8 @@ fun NavGraph(
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
                 },
-                onNavigateToGameDetail = { gameId, isWishlist, isPlayedElsewhere ->
-                    navController.navigate(Screen.GameDetail.createRoute(gameId, isWishlist, isPlayedElsewhere))
+                onNavigateToGameDetail = { gameId, isWishlist, isSeenElsewhere ->
+                    navController.navigate(Screen.GameDetail.createRoute(gameId, isWishlist, isSeenElsewhere))
                 },
                 onNavigateToCamera = { targetList ->
                     navController.navigate(Screen.Camera.createRoute(targetList))
@@ -92,8 +92,8 @@ fun NavGraph(
                 onWishlistClick = {
                     navController.navigate(Screen.Wishlist.route)
                 },
-                onPlayedElsewhereClick = {
-                    navController.navigate(Screen.PlayedElsewhere.route)
+                onSeenElsewhereClick = {
+                    navController.navigate(Screen.SeenElsewhere.route)
                 }
             )
         }
@@ -108,14 +108,14 @@ fun NavGraph(
                     type = NavType.BoolType
                     defaultValue = false
                 },
-                navArgument("isPlayedElsewhere") {
+                navArgument("isSeenElsewhere") {
                     type = NavType.BoolType
                     defaultValue = false
                 }
             )
         ) { backStackEntry ->
             val isWishlist = backStackEntry.arguments?.getBoolean("isWishlist") ?: false
-            val isPlayedElsewhere = backStackEntry.arguments?.getBoolean("isPlayedElsewhere") ?: false
+            val isSeenElsewhere = backStackEntry.arguments?.getBoolean("isSeenElsewhere") ?: false
             GameDetailScreen(
                 onNavigateBack = {
                     navController.popBackStack()
@@ -124,7 +124,7 @@ fun NavGraph(
                     navController.navigate(Screen.GameDetail.createRoute(gameId))
                 },
                 isWishlistMode = isWishlist,
-                isPlayedElsewhereMode = isPlayedElsewhere
+                isSeenElsewhereMode = isSeenElsewhere
             )
         }
 
@@ -230,13 +230,13 @@ fun NavGraph(
             )
         }
 
-        composable(Screen.PlayedElsewhere.route) {
-            PlayedElsewhereScreen(
+        composable(Screen.SeenElsewhere.route) {
+            SeenElsewhereScreen(
                 onGameClick = { gameId ->
-                    navController.navigate(Screen.GameDetail.createRoute(gameId, isPlayedElsewhere = true))
+                    navController.navigate(Screen.GameDetail.createRoute(gameId, isSeenElsewhere = true))
                 },
                 onAddClick = {
-                    navController.navigate(Screen.GameDetail.createRoute("new", isPlayedElsewhere = true))
+                    navController.navigate(Screen.GameDetail.createRoute("new", isSeenElsewhere = true))
                 },
                 onNavigateBack = {
                     navController.popBackStack()

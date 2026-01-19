@@ -53,7 +53,7 @@ object GameOfDayWidgetUpdater {
             val database = AppDatabase.getInstance(context)
             val gameDao = database.gameDao()
 
-            // Get inventory games (exclude wishlist and played elsewhere)
+            // Get inventory games (exclude wishlist and seen elsewhere)
             val games = gameDao.getInventoryGamesOnce()
 
             if (games.isEmpty()) {

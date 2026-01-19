@@ -51,9 +51,9 @@ import ch.sbebe.boardgames.ui.discover.DiscoverViewModel
 import ch.sbebe.boardgames.ui.inventory.InventoryContent
 import ch.sbebe.boardgames.ui.inventory.InventoryViewModel
 import ch.sbebe.boardgames.ui.inventory.SortOrder
-import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereContent
-import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereSortOrder
-import ch.sbebe.boardgames.ui.playedelsewhere.PlayedElsewhereViewModel
+import ch.sbebe.boardgames.ui.seenelsewhere.SeenElsewhereContent
+import ch.sbebe.boardgames.ui.seenelsewhere.SeenElsewhereSortOrder
+import ch.sbebe.boardgames.ui.seenelsewhere.SeenElsewhereViewModel
 import ch.sbebe.boardgames.ui.stats.StatsContent
 import ch.sbebe.boardgames.ui.wishlist.WishlistContent
 import ch.sbebe.boardgames.ui.wishlist.WishlistSortOrder
@@ -72,7 +72,7 @@ import ch.sbebe.boardgames.ui.wishlist.WishlistViewModel
 @Composable
 fun MainScreen(
     onNavigateToSettings: () -> Unit,
-    onNavigateToGameDetail: (gameId: String, isWishlist: Boolean, isPlayedElsewhere: Boolean) -> Unit,
+    onNavigateToGameDetail: (gameId: String, isWishlist: Boolean, isSeenElsewhere: Boolean) -> Unit,
     onNavigateToCamera: (targetList: String) -> Unit
 ) {
     val tabNavController = rememberNavController()
@@ -84,13 +84,13 @@ fun MainScreen(
     // These are scoped to the NavBackStackEntry, so they persist across recompositions
     val inventoryViewModel: InventoryViewModel = hiltViewModel()
     val wishlistViewModel: WishlistViewModel = hiltViewModel()
-    val playedElsewhereViewModel: PlayedElsewhereViewModel = hiltViewModel()
+    val seenElsewhereViewModel: SeenElsewhereViewModel = hiltViewModel()
     val discoverViewModel: DiscoverViewModel = hiltViewModel()
 
     // Read state from ViewModels for TopAppBar display
     val inventorySortOrder by inventoryViewModel.sortOrder.collectAsState()
     val wishlistSortOrder by wishlistViewModel.sortOrder.collectAsState()
-    val playedElsewhereSortOrder by playedElsewhereViewModel.sortOrder.collectAsState()
+    val seenElsewhereSortOrder by seenElsewhereViewModel.sortOrder.collectAsState()
 
     // Local UI state for dropdown menus (transient, doesn't need to survive config changes)
     var showSortMenu by remember { mutableStateOf(false) }
@@ -119,14 +119,14 @@ fun MainScreen(
                         onSettings = onNavigateToSettings
                     )
                 }
-                BottomNavItem.PlayedElsewhere -> {
+                BottomNavItem.SeenElsewhere -> {
                     SortableTopAppBar(
-                        title = "Played Elsewhere",
-                        sortOrder = playedElsewhereSortOrder,
-                        sortOptions = PlayedElsewhereSortOrder.entries,
+                        title = "Seen Elsewhere",
+                        sortOrder = seenElsewhereSortOrder,
+                        sortOptions = SeenElsewhereSortOrder.entries,
                         showSortMenu = showSortMenu,
                         onShowSortMenuChange = { showSortMenu = it },
-                        onSortOrderChange = { playedElsewhereViewModel.onSortOrderChange(it) },
+                        onSortOrderChange = { seenElsewhereViewModel.onSortOrderChange(it) },
                         onSettings = onNavigateToSettings
                     )
                 }
@@ -218,7 +218,7 @@ fun MainScreen(
                         )
                     }
                 }
-                BottomNavItem.PlayedElsewhere -> {
+                BottomNavItem.SeenElsewhere -> {
                     Column(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -226,10 +226,10 @@ fun MainScreen(
                         FloatingActionButton(
                             onClick = { onNavigateToGameDetail("new", false, true) }
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = "Add played game")
+                            Icon(Icons.Default.Add, contentDescription = "Add seen game")
                         }
                         ExtendedFloatingActionButton(
-                            onClick = { onNavigateToCamera("played-elsewhere") },
+                            onClick = { onNavigateToCamera("seen-elsewhere") },
                             icon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
                             text = { Text("Scan") }
                         )
@@ -267,10 +267,10 @@ fun MainScreen(
                     viewModel = wishlistViewModel
                 )
             }
-            composable(BottomNavItem.PlayedElsewhere.route) {
-                PlayedElsewhereContent(
+            composable(BottomNavItem.SeenElsewhere.route) {
+                SeenElsewhereContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, false, true) },
-                    viewModel = playedElsewhereViewModel
+                    viewModel = seenElsewhereViewModel
                 )
             }
             composable(BottomNavItem.Discover.route) {

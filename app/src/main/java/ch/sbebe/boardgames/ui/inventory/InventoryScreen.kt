@@ -114,7 +114,7 @@ fun InventoryScreen(
     onSettingsClick: () -> Unit,
     onStatsClick: () -> Unit,
     onWishlistClick: () -> Unit,
-    onPlayedElsewhereClick: () -> Unit,
+    onSeenElsewhereClick: () -> Unit,
     viewModel: InventoryViewModel = hiltViewModel()
 ) {
     val games by viewModel.games.collectAsState()
@@ -202,8 +202,8 @@ fun InventoryScreen(
                     IconButton(onClick = onWishlistClick) {
                         Icon(Icons.Default.ShoppingCart, contentDescription = "Wishlist")
                     }
-                    IconButton(onClick = onPlayedElsewhereClick) {
-                        Icon(Icons.Default.PlayCircle, contentDescription = "Played Elsewhere")
+                    IconButton(onClick = onSeenElsewhereClick) {
+                        Icon(Icons.Default.PlayCircle, contentDescription = "Seen Elsewhere")
                     }
                     IconButton(onClick = onStatsClick) {
                         Icon(Icons.Default.BarChart, contentDescription = "Stats")

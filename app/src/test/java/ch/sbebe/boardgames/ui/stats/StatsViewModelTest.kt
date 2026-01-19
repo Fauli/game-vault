@@ -50,7 +50,7 @@ class StatsViewModelTest {
 
         // Collection overview
         every { gameRepository.getWishlistCount() } returns flowOf(5)
-        every { gameRepository.getPlayedElsewhereCount() } returns flowOf(2)
+        every { gameRepository.getSeenElsewhereCount() } returns flowOf(2)
         every { gameRepository.getBaseGameCount() } returns flowOf(8)
         every { gameRepository.getExpansionCount() } returns flowOf(2)
 
@@ -170,7 +170,7 @@ class StatsViewModelTest {
 
             val state = expectMostRecentItem()
             assertThat(state.wishlistCount).isEqualTo(5)
-            assertThat(state.playedElsewhereCount).isEqualTo(2)
+            assertThat(state.seenElsewhereCount).isEqualTo(2)
             assertThat(state.baseGameCount).isEqualTo(8)
             assertThat(state.expansionCount).isEqualTo(2)
         }

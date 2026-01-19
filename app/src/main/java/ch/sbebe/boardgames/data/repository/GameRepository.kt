@@ -93,7 +93,7 @@ class GameRepository @Inject constructor(
         title: String,
         notes: String? = null,
         isWishlist: Boolean = false,
-        isPlayedElsewhere: Boolean = false
+        isSeenElsewhere: Boolean = false
     ): Game {
         val now = System.currentTimeMillis()
         val entity = GameEntity(
@@ -102,7 +102,7 @@ class GameRepository @Inject constructor(
             normalizedTitle = Game.normalizeTitle(title),
             notes = notes,
             isWishlist = isWishlist,
-            isPlayedElsewhere = isPlayedElsewhere,
+            isSeenElsewhere = isSeenElsewhere,
             createdAt = now,
             updatedAt = now
         )
@@ -130,7 +130,7 @@ class GameRepository @Inject constructor(
         isExpansion: Boolean = false,
         parentBggId: Int? = null,
         isWishlist: Boolean = false,
-        isPlayedElsewhere: Boolean = false
+        isSeenElsewhere: Boolean = false
     ): Game {
         // Check for existing game with this BGG ID
         val existing = gameDao.getGameByBggId(bggId)
@@ -163,7 +163,7 @@ class GameRepository @Inject constructor(
             isExpansion = isExpansion,
             parentBggId = parentBggId,
             isWishlist = isWishlist,
-            isPlayedElsewhere = isPlayedElsewhere,
+            isSeenElsewhere = isSeenElsewhere,
             createdAt = now,
             updatedAt = now
         )
@@ -255,7 +255,7 @@ class GameRepository @Inject constructor(
             played = played,
             lastPlayedAt = lastPlayedAt?.let { Instant.ofEpochMilli(it) },
             isWishlist = isWishlist,
-            isPlayedElsewhere = isPlayedElsewhere,
+            isSeenElsewhere = isSeenElsewhere,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             categories = categoriesJson?.let {
@@ -295,7 +295,7 @@ class GameRepository @Inject constructor(
             played = played,
             lastPlayedAt = lastPlayedAt?.toEpochMilli(),
             isWishlist = isWishlist,
-            isPlayedElsewhere = isPlayedElsewhere,
+            isSeenElsewhere = isSeenElsewhere,
             nicePhotoUri = nicePhotoUri,
             notes = notes,
             categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
@@ -330,7 +330,7 @@ class GameRepository @Inject constructor(
         game?.let {
             gameDao.updateGame(it.copy(
                 isWishlist = false,
-                isPlayedElsewhere = false,
+                isSeenElsewhere = false,
                 updatedAt = System.currentTimeMillis()
             ))
             triggerAutoBackupIfEnabled()
@@ -342,28 +342,28 @@ class GameRepository @Inject constructor(
         game?.let {
             gameDao.updateGame(it.copy(
                 isWishlist = true,
-                isPlayedElsewhere = false,
+                isSeenElsewhere = false,
                 updatedAt = System.currentTimeMillis()
             ))
             triggerAutoBackupIfEnabled()
         }
     }
 
-    // Played elsewhere methods
-    fun getPlayedElsewhereGames(): Flow<List<Game>> {
-        return gameDao.getPlayedElsewhereGames().map { entities ->
+    // Seen elsewhere methods
+    fun getSeenElsewhereGames(): Flow<List<Game>> {
+        return gameDao.getSeenElsewhereGames().map { entities ->
             entities.map { it.toDomain() }
         }
     }
 
-    fun getPlayedElsewhereCount(): Flow<Int> = gameDao.getPlayedElsewhereCount()
+    fun getSeenElsewhereCount(): Flow<Int> = gameDao.getSeenElsewhereCount()
 
-    suspend fun moveToPlayedElsewhere(gameId: String) {
+    suspend fun moveToSeenElsewhere(gameId: String) {
         val game = gameDao.getGameById(gameId)
         game?.let {
             gameDao.updateGame(it.copy(
                 isWishlist = false,
-                isPlayedElsewhere = true,
+                isSeenElsewhere = true,
                 updatedAt = System.currentTimeMillis()
             ))
             triggerAutoBackupIfEnabled()

@@ -78,7 +78,7 @@ class BackupSerializationTest {
         assertThat(restored.played).isEqualTo(original.played)
         assertThat(restored.lastPlayedAt).isEqualTo(original.lastPlayedAt)
         assertThat(restored.isWishlist).isEqualTo(original.isWishlist)
-        assertThat(restored.isPlayedElsewhere).isEqualTo(original.isPlayedElsewhere)
+        assertThat(restored.isSeenElsewhere).isEqualTo(original.isSeenElsewhere)
         assertThat(restored.nicePhotoUri).isEqualTo(original.nicePhotoUri)
         assertThat(restored.notes).isEqualTo(original.notes)
         assertThat(restored.categoriesJson).isEqualTo(original.categoriesJson)
@@ -383,7 +383,7 @@ class BackupSerializationTest {
         assertThat(restored.tags).isEmpty() // Default for missing field
         assertThat(restored.gameTags).isEmpty()
         assertThat(restored.playSessions).isEmpty()
-        assertThat(restored.games.first().isPlayedElsewhere).isFalse() // Default
+        assertThat(restored.games.first().isSeenElsewhere).isFalse() // Default
         assertThat(restored.games.first().isExpansion).isFalse() // Default
     }
 

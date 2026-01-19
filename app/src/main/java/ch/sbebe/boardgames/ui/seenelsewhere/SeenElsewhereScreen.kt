@@ -1,4 +1,4 @@
-package ch.sbebe.boardgames.ui.playedelsewhere
+package ch.sbebe.boardgames.ui.seenelsewhere
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,13 +74,13 @@ import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayedElsewhereScreen(
+fun SeenElsewhereScreen(
     onGameClick: (String) -> Unit,
     onAddClick: () -> Unit,
     onNavigateBack: () -> Unit,
-    viewModel: PlayedElsewhereViewModel = hiltViewModel()
+    viewModel: SeenElsewhereViewModel = hiltViewModel()
 ) {
-    val playedElsewhereGames by viewModel.playedElsewhereGames.collectAsState()
+    val seenElsewhereGames by viewModel.seenElsewhereGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
@@ -113,7 +113,7 @@ fun PlayedElsewhereScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Played Elsewhere") },
+                title = { Text("Seen Elsewhere") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -128,7 +128,7 @@ fun PlayedElsewhereScreen(
                             expanded = showSortMenu,
                             onDismissRequest = { showSortMenu = false }
                         ) {
-                            PlayedElsewhereSortOrder.entries.forEach { order ->
+                            SeenElsewhereSortOrder.entries.forEach { order ->
                                 DropdownMenuItem(
                                     text = { Text(order.label) },
                                     onClick = {
@@ -153,12 +153,12 @@ fun PlayedElsewhereScreen(
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddClick) {
-                Icon(Icons.Default.Add, contentDescription = "Add played game")
+                Icon(Icons.Default.Add, contentDescription = "Add seen game")
             }
         }
     ) { paddingValues ->
-        PlayedElsewhereContentInternal(
-            playedElsewhereGames = playedElsewhereGames,
+        SeenElsewhereContentInternal(
+            seenElsewhereGames = seenElsewhereGames,
             searchQuery = searchQuery,
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onGameClick = onGameClick,
@@ -175,16 +175,16 @@ fun PlayedElsewhereScreen(
  * ViewModel owns all state - no syncing needed.
  */
 @Composable
-fun PlayedElsewhereContent(
+fun SeenElsewhereContent(
     onGameClick: (String) -> Unit,
-    viewModel: PlayedElsewhereViewModel = hiltViewModel()
+    viewModel: SeenElsewhereViewModel = hiltViewModel()
 ) {
-    val playedElsewhereGames by viewModel.playedElsewhereGames.collectAsState()
+    val seenElsewhereGames by viewModel.seenElsewhereGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
 
-    PlayedElsewhereContentInternal(
-        playedElsewhereGames = playedElsewhereGames,
+    SeenElsewhereContentInternal(
+        seenElsewhereGames = seenElsewhereGames,
         searchQuery = searchQuery,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onGameClick = onGameClick,
@@ -197,8 +197,8 @@ fun PlayedElsewhereContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlayedElsewhereContentInternal(
-    playedElsewhereGames: List<Game>,
+private fun SeenElsewhereContentInternal(
+    seenElsewhereGames: List<Game>,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onGameClick: (String) -> Unit,
@@ -272,7 +272,7 @@ private fun PlayedElsewhereContentInternal(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = { Text("Search played games...") },
+            placeholder = { Text("Search seen games...") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -284,7 +284,7 @@ private fun PlayedElsewhereContentInternal(
             singleLine = true
         )
 
-        if (playedElsewhereGames.isEmpty()) {
+        if (seenElsewhereGames.isEmpty()) {
             // Empty state
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -297,19 +297,19 @@ private fun PlayedElsewhereContentInternal(
                 ) {
                     Icon(
                         Icons.Default.PlayCircle,
-                        contentDescription = "No games played elsewhere",
+                        contentDescription = "No games seen elsewhere",
                         modifier = Modifier.size(80.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = if (searchQuery.isNotEmpty()) "No games found" else "No games played elsewhere",
+                        text = if (searchQuery.isNotEmpty()) "No games found" else "No games seen elsewhere",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (searchQuery.isNotEmpty()) "Try a different search term" else "Log games you've played at a friend's place or cafe!",
+                        text = if (searchQuery.isNotEmpty()) "Try a different search term" else "Log games you've seen at a friend's place or cafe!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
@@ -323,7 +323,7 @@ private fun PlayedElsewhereContentInternal(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(playedElsewhereGames, key = { it.id }) { game ->
+                    items(seenElsewhereGames, key = { it.id }) { game ->
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { dismissValue ->
                                 when (dismissValue) {
@@ -380,7 +380,7 @@ private fun PlayedElsewhereContentInternal(
                                 }
                             }
                         ) {
-                            PlayedElsewhereGameItem(
+                            SeenElsewhereGameItem(
                                 game = game,
                                 onClick = { onGameClick(game.id) },
                                 onMoveToInventory = { onMoveToInventory(game.id) }
@@ -398,7 +398,7 @@ private fun PlayedElsewhereContentInternal(
 }
 
 @Composable
-private fun PlayedElsewhereGameItem(
+private fun SeenElsewhereGameItem(
     game: Game,
     onClick: () -> Unit,
     onMoveToInventory: () -> Unit

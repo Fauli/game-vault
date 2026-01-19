@@ -15,6 +15,7 @@ import ch.sbebe.boardgames.data.local.MIGRATION_15_16
 import ch.sbebe.boardgames.data.local.MIGRATION_16_17
 import ch.sbebe.boardgames.data.local.MIGRATION_17_18
 import ch.sbebe.boardgames.data.local.MIGRATION_18_19
+import ch.sbebe.boardgames.data.local.MIGRATION_19_20
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.ScanDao
 import ch.sbebe.boardgames.data.local.TagDao
@@ -44,7 +45,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "boardgames.db"
         )
-            .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+            .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
             .fallbackToDestructiveMigration()
             .addCallback(SeedDatabaseCallback())
             .build()
@@ -104,7 +105,7 @@ object DatabaseModule {
                 db.execSQL(
                     """
                     INSERT INTO games (id, title, normalizedTitle, bggId, bggRating, minPlayers, maxPlayers,
-                                       myRating, played, isWishlist, isPlayedElsewhere, isExpansion,
+                                       myRating, played, isWishlist, isSeenElsewhere, isExpansion,
                                        nicePhotoUri, notes, createdAt, updatedAt)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """.trimIndent(),
@@ -119,7 +120,7 @@ object DatabaseModule {
                         game.myRating,
                         if (game.played) 1 else 0,
                         if (game.isWishlist) 1 else 0,
-                        0,  // isPlayedElsewhere = false
+                        0,  // isSeenElsewhere = false
                         0,  // isExpansion = false
                         game.nicePhotoUri,
                         game.notes,

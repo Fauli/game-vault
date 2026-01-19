@@ -1,7 +1,5 @@
 package ch.sbebe.boardgames.data.local
 
-import android.database.sqlite.SQLiteDatabase
-import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -362,5 +360,23 @@ class MigrationTest {
     fun `MIGRATION_16_17 object has correct version numbers`() {
         assertThat(MIGRATION_16_17.startVersion).isEqualTo(16)
         assertThat(MIGRATION_16_17.endVersion).isEqualTo(17)
+    }
+
+    @Test
+    fun `MIGRATION_17_18 object has correct version numbers`() {
+        assertThat(MIGRATION_17_18.startVersion).isEqualTo(17)
+        assertThat(MIGRATION_17_18.endVersion).isEqualTo(18)
+    }
+
+    @Test
+    fun `MIGRATION_18_19 object has correct version numbers`() {
+        assertThat(MIGRATION_18_19.startVersion).isEqualTo(18)
+        assertThat(MIGRATION_18_19.endVersion).isEqualTo(19)
+    }
+
+    @Test
+    fun `MIGRATION_19_20 object has correct version numbers`() {
+        assertThat(MIGRATION_19_20.startVersion).isEqualTo(19)
+        assertThat(MIGRATION_19_20.endVersion).isEqualTo(20)
     }
 }

@@ -176,7 +176,7 @@ private fun StatsContentInternal(
                     ) {
                         StatCard(
                             title = "Elsewhere",
-                            value = state.playedElsewhereCount.toString()
+                            value = state.seenElsewhereCount.toString()
                         )
                     }
                 }

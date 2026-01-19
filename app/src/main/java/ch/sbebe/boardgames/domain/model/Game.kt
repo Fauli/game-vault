@@ -20,7 +20,7 @@ data class Game(
     val played: Boolean = false,
     val lastPlayedAt: Instant? = null,
     val isWishlist: Boolean = false,
-    val isPlayedElsewhere: Boolean = false,
+    val isSeenElsewhere: Boolean = false,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
     val categories: List<String> = emptyList(),

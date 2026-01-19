@@ -44,7 +44,7 @@ class BackupRepository @Inject constructor(
 
     suspend fun exportToJson(): Result<String> = withContext(Dispatchers.IO) {
         try {
-            // Export ALL games (inventory, wishlist, played elsewhere)
+            // Export ALL games (inventory, wishlist, seen elsewhere)
             val games = gameDao.getAllGamesForBackup().first()
             val backupGames = games.map { entity ->
                 GameBackup(
@@ -65,7 +65,7 @@ class BackupRepository @Inject constructor(
                     played = entity.played,
                     lastPlayedAt = entity.lastPlayedAt,
                     isWishlist = entity.isWishlist,
-                    isPlayedElsewhere = entity.isPlayedElsewhere,
+                    isSeenElsewhere = entity.isSeenElsewhere,
                     nicePhotoUri = entity.nicePhotoUri,
                     notes = entity.notes,
                     categoriesJson = entity.categoriesJson,
@@ -272,7 +272,7 @@ class BackupRepository @Inject constructor(
             played = backup.played || existing.played,
             lastPlayedAt = maxOf(backup.lastPlayedAt ?: 0L, existing.lastPlayedAt ?: 0L).takeIf { it > 0 },
             isWishlist = backup.isWishlist || existing.isWishlist,
-            isPlayedElsewhere = backup.isPlayedElsewhere || existing.isPlayedElsewhere,
+            isSeenElsewhere = backup.isSeenElsewhere || existing.isSeenElsewhere,
             nicePhotoUri = backup.nicePhotoUri ?: existing.nicePhotoUri,
             notes = backup.notes ?: existing.notes,
             categoriesJson = backup.categoriesJson ?: existing.categoriesJson,
@@ -304,7 +304,7 @@ class BackupRepository @Inject constructor(
         played = played,
         lastPlayedAt = lastPlayedAt,
         isWishlist = isWishlist,
-        isPlayedElsewhere = isPlayedElsewhere,
+        isSeenElsewhere = isSeenElsewhere,
         nicePhotoUri = nicePhotoUri,
         notes = notes,
         categoriesJson = categoriesJson,

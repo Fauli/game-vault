@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.data.backup
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -31,7 +32,8 @@ data class GameBackup(
     val played: Boolean = false,
     val lastPlayedAt: Long? = null,
     val isWishlist: Boolean = false,
-    val isPlayedElsewhere: Boolean = false,
+    @SerialName("isPlayedElsewhere")
+    val isSeenElsewhere: Boolean = false,
     val nicePhotoUri: String? = null,
     val notes: String? = null,
     val categoriesJson: String? = null,

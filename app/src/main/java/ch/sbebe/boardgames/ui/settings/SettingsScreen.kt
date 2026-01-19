@@ -1256,8 +1256,8 @@ fun SettingsScreen(
                         description = "Track games you want to buy. They won't appear in your inventory until you move them."
                     )
                     HowToUseSection(
-                        title = "Played Elsewhere",
-                        description = "Log games you've played at friends' houses or game cafes - great for tracking what you enjoyed without owning it."
+                        title = "Seen Elsewhere",
+                        description = "Log games you've seen at friends' houses or game cafes - great for tracking what you want to try without owning it."
                     )
                     HowToUseSection(
                         title = "Stats",

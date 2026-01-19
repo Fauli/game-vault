@@ -37,9 +37,9 @@ enum class BottomNavItem(
         icon = Icons.Outlined.Bookmark,
         selectedIcon = Icons.Filled.Bookmark
     ),
-    PlayedElsewhere(
-        route = "tab/played",
-        label = "Played",
+    SeenElsewhere(
+        route = "tab/seen",
+        label = "Seen",
         icon = Icons.Outlined.People,
         selectedIcon = Icons.Filled.People
     ),

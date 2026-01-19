@@ -1,4 +1,4 @@
-package ch.sbebe.boardgames.ui.playedelsewhere
+package ch.sbebe.boardgames.ui.seenelsewhere
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import ch.sbebe.boardgames.navigation.LabeledSortOrder
 import javax.inject.Inject
 
-enum class PlayedElsewhereSortOrder(override val label: String) : LabeledSortOrder {
+enum class SeenElsewhereSortOrder(override val label: String) : LabeledSortOrder {
     RECENTLY_ADDED("Recently Added"),
     ALPHABETICAL("A-Z"),
     BGG_RATING("BGG Rating"),
@@ -24,7 +24,7 @@ enum class PlayedElsewhereSortOrder(override val label: String) : LabeledSortOrd
 }
 
 @HiltViewModel
-class PlayedElsewhereViewModel @Inject constructor(
+class SeenElsewhereViewModel @Inject constructor(
     private val repository: GameRepository,
     private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
@@ -39,18 +39,18 @@ class PlayedElsewhereViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow(PlayedElsewhereSortOrder.RECENTLY_ADDED)
-    val sortOrder: StateFlow<PlayedElsewhereSortOrder> = _sortOrder.asStateFlow()
+    private val _sortOrder = MutableStateFlow(SeenElsewhereSortOrder.RECENTLY_ADDED)
+    val sortOrder: StateFlow<SeenElsewhereSortOrder> = _sortOrder.asStateFlow()
 
-    private val allPlayedElsewhereGames = repository.getPlayedElsewhereGames()
+    private val allSeenElsewhereGames = repository.getSeenElsewhereGames()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
 
-    val playedElsewhereGames: StateFlow<List<Game>> = combine(
-        allPlayedElsewhereGames,
+    val seenElsewhereGames: StateFlow<List<Game>> = combine(
+        allSeenElsewhereGames,
         _searchQuery,
         _sortOrder
     ) { games, query, sortOrder ->
@@ -64,14 +64,14 @@ class PlayedElsewhereViewModel @Inject constructor(
         }
 
         when (sortOrder) {
-            PlayedElsewhereSortOrder.RECENTLY_ADDED -> filtered.sortedByDescending { it.createdAt }
-            PlayedElsewhereSortOrder.ALPHABETICAL -> filtered.sortedBy { it.title.lowercase() }
-            PlayedElsewhereSortOrder.BGG_RATING -> filtered.sortedWith(
+            SeenElsewhereSortOrder.RECENTLY_ADDED -> filtered.sortedByDescending { it.createdAt }
+            SeenElsewhereSortOrder.ALPHABETICAL -> filtered.sortedBy { it.title.lowercase() }
+            SeenElsewhereSortOrder.BGG_RATING -> filtered.sortedWith(
                 compareBy<Game> { it.bggRating == null }
                     .thenByDescending { it.bggRating }
                     .thenBy { it.title.lowercase() }
             )
-            PlayedElsewhereSortOrder.MY_RATING -> filtered.sortedWith(
+            SeenElsewhereSortOrder.MY_RATING -> filtered.sortedWith(
                 compareBy<Game> { it.myRating == null }
                     .thenByDescending { it.myRating }
                     .thenBy { it.title.lowercase() }
@@ -87,7 +87,7 @@ class PlayedElsewhereViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
-    fun onSortOrderChange(order: PlayedElsewhereSortOrder) {
+    fun onSortOrderChange(order: SeenElsewhereSortOrder) {
         _sortOrder.value = order
     }
 

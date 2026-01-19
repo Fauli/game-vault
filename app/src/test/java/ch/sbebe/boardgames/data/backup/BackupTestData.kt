@@ -38,7 +38,7 @@ object BackupTestData {
         played: Boolean = false,
         lastPlayedAt: Long? = null,
         isWishlist: Boolean = false,
-        isPlayedElsewhere: Boolean = false,
+        isSeenElsewhere: Boolean = false,
         nicePhotoUri: String? = null,
         notes: String? = null,
         categoriesJson: String? = null,
@@ -67,7 +67,7 @@ object BackupTestData {
         played = played,
         lastPlayedAt = lastPlayedAt,
         isWishlist = isWishlist,
-        isPlayedElsewhere = isPlayedElsewhere,
+        isSeenElsewhere = isSeenElsewhere,
         nicePhotoUri = nicePhotoUri,
         notes = notes,
         categoriesJson = categoriesJson,
@@ -101,7 +101,7 @@ object BackupTestData {
         played: Boolean = false,
         lastPlayedAt: Long? = null,
         isWishlist: Boolean = false,
-        isPlayedElsewhere: Boolean = false,
+        isSeenElsewhere: Boolean = false,
         nicePhotoUri: String? = null,
         notes: String? = null,
         categoriesJson: String? = null,
@@ -130,7 +130,7 @@ object BackupTestData {
         played = played,
         lastPlayedAt = lastPlayedAt,
         isWishlist = isWishlist,
-        isPlayedElsewhere = isPlayedElsewhere,
+        isSeenElsewhere = isSeenElsewhere,
         nicePhotoUri = nicePhotoUri,
         notes = notes,
         categoriesJson = categoriesJson,
@@ -288,7 +288,7 @@ object BackupTestData {
         played = true,
         lastPlayedAt = DEFAULT_PLAYED_AT,
         isWishlist = false,
-        isPlayedElsewhere = false,
+        isSeenElsewhere = false,
         nicePhotoUri = "file:///storage/emulated/0/Pictures/catan.jpg",
         notes = "Great with the seafarers expansion!",
         categoriesJson = "[\"Strategy\", \"Economic\"]",
@@ -332,14 +332,14 @@ object BackupTestData {
     )
 
     /**
-     * A game that was played elsewhere (e.g., at a friend's house).
+     * A game that was seen elsewhere (e.g., at a friend's house).
      */
-    fun aPlayedElsewhereGameBackup(id: String = "elsewhere-1") = aGameBackup(
+    fun aSeenElsewhereGameBackup(id: String = "elsewhere-1") = aGameBackup(
         id = id,
         title = "Wingspan",
         normalizedTitle = "wingspan",
         bggId = 266192,
-        isPlayedElsewhere = true,
+        isSeenElsewhere = true,
         played = true,
         lastPlayedAt = DEFAULT_PLAYED_AT
     )
