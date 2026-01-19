@@ -25,9 +25,11 @@ sealed class Screen(val route: String) {
         fun createRoute(gameId: String, isWishlist: Boolean = false, isPlayedElsewhere: Boolean = false) =
             "game/$gameId?isWishlist=$isWishlist&isPlayedElsewhere=$isPlayedElsewhere"
     }
-    data object Camera : Screen("camera")
-    data object ScanResults : Screen("scan-results/{sessionId}") {
-        fun createRoute(sessionId: String) = "scan-results/$sessionId"
+    data object Camera : Screen("camera?targetList={targetList}") {
+        fun createRoute(targetList: String = "inventory") = "camera?targetList=$targetList"
+    }
+    data object ScanResults : Screen("scan-results/{sessionId}?targetList={targetList}") {
+        fun createRoute(sessionId: String, targetList: String = "inventory") = "scan-results/$sessionId?targetList=$targetList"
     }
     data object Settings : Screen("settings")
     data object DataQuality : Screen("data-quality")
@@ -63,8 +65,8 @@ fun NavGraph(
                 onNavigateToGameDetail = { gameId, isWishlist, isPlayedElsewhere ->
                     navController.navigate(Screen.GameDetail.createRoute(gameId, isWishlist, isPlayedElsewhere))
                 },
-                onNavigateToCamera = {
-                    navController.navigate(Screen.Camera.route)
+                onNavigateToCamera = { targetList ->
+                    navController.navigate(Screen.Camera.createRoute(targetList))
                 }
             )
         }
@@ -79,7 +81,7 @@ fun NavGraph(
                     navController.navigate(Screen.GameDetail.createRoute("new"))
                 },
                 onScanClick = {
-                    navController.navigate(Screen.Camera.route)
+                    navController.navigate(Screen.Camera.createRoute("inventory"))
                 },
                 onSettingsClick = {
                     navController.navigate(Screen.Settings.route)
@@ -126,13 +128,22 @@ fun NavGraph(
             )
         }
 
-        composable(Screen.Camera.route) {
+        composable(
+            route = Screen.Camera.route,
+            arguments = listOf(
+                navArgument("targetList") {
+                    type = NavType.StringType
+                    defaultValue = "inventory"
+                }
+            )
+        ) { backStackEntry ->
+            val targetList = backStackEntry.arguments?.getString("targetList") ?: "inventory"
             CameraScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
                 onCaptureComplete = { sessionId ->
-                    navController.navigate(Screen.ScanResults.createRoute(sessionId)) {
+                    navController.navigate(Screen.ScanResults.createRoute(sessionId, targetList)) {
                         popUpTo(Screen.Camera.route) { inclusive = true }
                     }
                 }
@@ -144,10 +155,16 @@ fun NavGraph(
             arguments = listOf(
                 navArgument("sessionId") {
                     type = NavType.StringType
+                },
+                navArgument("targetList") {
+                    type = NavType.StringType
+                    defaultValue = "inventory"
                 }
             )
-        ) {
+        ) { backStackEntry ->
+            val targetList = backStackEntry.arguments?.getString("targetList") ?: "inventory"
             ScanResultsScreen(
+                targetList = targetList,
                 onNavigateBack = {
                     navController.popBackStack()
                 },
@@ -161,7 +178,7 @@ fun NavGraph(
                     navController.navigate(Screen.Settings.route)
                 },
                 onRetakePhoto = {
-                    navController.navigate(Screen.Camera.route) {
+                    navController.navigate(Screen.Camera.createRoute(targetList)) {
                         popUpTo(Screen.Main.route)
                     }
                 }

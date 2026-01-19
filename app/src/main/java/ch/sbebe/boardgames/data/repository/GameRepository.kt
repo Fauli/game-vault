@@ -89,13 +89,20 @@ class GameRepository @Inject constructor(
         return gameDao.getGameById(id)?.toDomain()
     }
 
-    suspend fun createGame(title: String, notes: String? = null): Game {
+    suspend fun createGame(
+        title: String,
+        notes: String? = null,
+        isWishlist: Boolean = false,
+        isPlayedElsewhere: Boolean = false
+    ): Game {
         val now = System.currentTimeMillis()
         val entity = GameEntity(
             id = UUID.randomUUID().toString(),
             title = title,
             normalizedTitle = Game.normalizeTitle(title),
             notes = notes,
+            isWishlist = isWishlist,
+            isPlayedElsewhere = isPlayedElsewhere,
             createdAt = now,
             updatedAt = now
         )
@@ -122,7 +129,8 @@ class GameRepository @Inject constructor(
         mechanics: List<String> = emptyList(),
         isExpansion: Boolean = false,
         parentBggId: Int? = null,
-        isWishlist: Boolean = false
+        isWishlist: Boolean = false,
+        isPlayedElsewhere: Boolean = false
     ): Game {
         // Check for existing game with this BGG ID
         val existing = gameDao.getGameByBggId(bggId)
@@ -155,6 +163,7 @@ class GameRepository @Inject constructor(
             isExpansion = isExpansion,
             parentBggId = parentBggId,
             isWishlist = isWishlist,
+            isPlayedElsewhere = isPlayedElsewhere,
             createdAt = now,
             updatedAt = now
         )

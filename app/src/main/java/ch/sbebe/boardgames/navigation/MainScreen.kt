@@ -73,7 +73,7 @@ import ch.sbebe.boardgames.ui.wishlist.WishlistViewModel
 fun MainScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToGameDetail: (gameId: String, isWishlist: Boolean, isPlayedElsewhere: Boolean) -> Unit,
-    onNavigateToCamera: () -> Unit
+    onNavigateToCamera: (targetList: String) -> Unit
 ) {
     val tabNavController = rememberNavController()
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -195,24 +195,44 @@ fun MainScreen(
                             Icon(Icons.Default.Add, contentDescription = "Add game")
                         }
                         ExtendedFloatingActionButton(
-                            onClick = onNavigateToCamera,
+                            onClick = { onNavigateToCamera("inventory") },
                             icon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
                             text = { Text("Scan") }
                         )
                     }
                 }
                 BottomNavItem.Wishlist -> {
-                    FloatingActionButton(
-                        onClick = { onNavigateToGameDetail("new", true, false) }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add to wishlist")
+                        FloatingActionButton(
+                            onClick = { onNavigateToGameDetail("new", true, false) }
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Add to wishlist")
+                        }
+                        ExtendedFloatingActionButton(
+                            onClick = { onNavigateToCamera("wishlist") },
+                            icon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                            text = { Text("Scan") }
+                        )
                     }
                 }
                 BottomNavItem.PlayedElsewhere -> {
-                    FloatingActionButton(
-                        onClick = { onNavigateToGameDetail("new", false, true) }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add played game")
+                        FloatingActionButton(
+                            onClick = { onNavigateToGameDetail("new", false, true) }
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Add played game")
+                        }
+                        ExtendedFloatingActionButton(
+                            onClick = { onNavigateToCamera("played-elsewhere") },
+                            icon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                            text = { Text("Scan") }
+                        )
                     }
                 }
                 BottomNavItem.Discover -> {

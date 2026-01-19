@@ -59,6 +59,11 @@ class ScanResultsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val sessionId: String = checkNotNull(savedStateHandle["sessionId"])
+    private val targetList: String = savedStateHandle["targetList"] ?: "inventory"
+
+    // Determine which list to add games to
+    private val isWishlist: Boolean = targetList == "wishlist"
+    private val isPlayedElsewhere: Boolean = targetList == "played-elsewhere"
 
     private val _state = MutableStateFlow(ScanResultsState(sessionId = sessionId))
     val state: StateFlow<ScanResultsState> = _state.asStateFlow()
@@ -258,10 +263,16 @@ class ScanResultsViewModel @Inject constructor(
                         categories = details?.categories ?: emptyList(),
                         mechanics = details?.mechanics ?: emptyList(),
                         isExpansion = details?.isExpansion ?: false,
-                        parentBggId = details?.parentBggId
+                        parentBggId = details?.parentBggId,
+                        isWishlist = isWishlist,
+                        isPlayedElsewhere = isPlayedElsewhere
                     )
                 } else {
-                    game = gameRepository.createGame(detection.rawTitle)
+                    game = gameRepository.createGame(
+                        title = detection.rawTitle,
+                        isWishlist = isWishlist,
+                        isPlayedElsewhere = isPlayedElsewhere
+                    )
                 }
 
                 scanRepository.confirmDetection(detection.id, game.id)
@@ -335,10 +346,16 @@ class ScanResultsViewModel @Inject constructor(
                             categories = details?.categories ?: emptyList(),
                             mechanics = details?.mechanics ?: emptyList(),
                             isExpansion = details?.isExpansion ?: false,
-                            parentBggId = details?.parentBggId
+                            parentBggId = details?.parentBggId,
+                            isWishlist = isWishlist,
+                            isPlayedElsewhere = isPlayedElsewhere
                         )
                     } else {
-                        game = gameRepository.createGame(detection.rawTitle)
+                        game = gameRepository.createGame(
+                            title = detection.rawTitle,
+                            isWishlist = isWishlist,
+                            isPlayedElsewhere = isPlayedElsewhere
+                        )
                     }
 
                     scanRepository.confirmDetection(detection.id, game.id)

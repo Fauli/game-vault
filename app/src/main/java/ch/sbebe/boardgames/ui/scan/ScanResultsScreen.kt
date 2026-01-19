@@ -63,6 +63,7 @@ import coil.compose.AsyncImage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanResultsScreen(
+    targetList: String = "inventory",
     onNavigateBack: () -> Unit,
     onComplete: () -> Unit,
     onNavigateToSettings: () -> Unit,
