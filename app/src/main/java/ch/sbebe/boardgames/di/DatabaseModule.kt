@@ -103,8 +103,10 @@ object DatabaseModule {
             seedGames.forEach { game ->
                 db.execSQL(
                     """
-                    INSERT INTO games (id, title, normalizedTitle, bggId, bggRating, minPlayers, maxPlayers, myRating, played, isWishlist, nicePhotoUri, notes, createdAt, updatedAt)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO games (id, title, normalizedTitle, bggId, bggRating, minPlayers, maxPlayers,
+                                       myRating, played, isWishlist, isPlayedElsewhere, isExpansion,
+                                       nicePhotoUri, notes, createdAt, updatedAt)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """.trimIndent(),
                     arrayOf(
                         game.id,
@@ -117,6 +119,8 @@ object DatabaseModule {
                         game.myRating,
                         if (game.played) 1 else 0,
                         if (game.isWishlist) 1 else 0,
+                        0,  // isPlayedElsewhere = false
+                        0,  // isExpansion = false
                         game.nicePhotoUri,
                         game.notes,
                         game.createdAt,

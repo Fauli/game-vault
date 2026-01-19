@@ -509,6 +509,10 @@ class GameDetailViewModel @Inject constructor(
                         isExpansion = true,
                         parentBggId = _state.value.bggId
                     )
+                    // Download the image
+                    details.imageUrl?.let { url ->
+                        repository.downloadBggImage(newGame.id, url)
+                    }
                     // Link to this game as parent
                     if (gameId != null && gameId != "new") {
                         repository.setParentGame(newGame.id, gameId)

@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.bgg
 
+import android.text.Html
 import android.util.Log
 import android.util.Xml
 import ch.sbebe.boardgames.data.settings.SettingsRepository
@@ -26,11 +27,12 @@ class BggApi @Inject constructor(
     }
 
     suspend fun searchGames(query: String): Result<List<BggSearchResult>> {
-        // BGG XML API v2 is public and doesn't require authentication
         return try {
             Log.d(TAG, "Searching BGG for: $query")
+            val apiKey = settingsRepository.getBggApiToken()
             val response = httpClient.get("$BASE_URL/search") {
                 header(HttpHeaders.UserAgent, USER_AGENT)
+                apiKey?.let { header("Authorization", "Bearer $it") }
                 url {
                     parameters.append("query", query)
                     parameters.append("type", "boardgame,boardgameexpansion")
@@ -56,10 +58,11 @@ class BggApi @Inject constructor(
     }
 
     suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
-        // BGG XML API v2 is public and doesn't require authentication
         return try {
+            val apiKey = settingsRepository.getBggApiToken()
             val response = httpClient.get("$BASE_URL/thing") {
                 header(HttpHeaders.UserAgent, USER_AGENT)
+                apiKey?.let { header("Authorization", "Bearer $it") }
                 url {
                     parameters.append("id", bggId.toString())
                     parameters.append("stats", "1")
@@ -85,8 +88,10 @@ class BggApi @Inject constructor(
     suspend fun getHotGames(): Result<List<BggHotGame>> {
         return try {
             Log.d(TAG, "Fetching BGG hot games")
+            val apiKey = settingsRepository.getBggApiToken()
             val response = httpClient.get("$BASE_URL/hot") {
                 header(HttpHeaders.UserAgent, USER_AGENT)
+                apiKey?.let { header("Authorization", "Bearer $it") }
                 url {
                     parameters.append("type", "boardgame")
                 }
@@ -292,7 +297,9 @@ class BggApi @Inject constructor(
                         }
                         "description" -> {
                             if (inItem) {
-                                description = parser.nextText()
+                                val rawDescription = parser.nextText()
+                                // Decode HTML entities like &mdash; &amp; etc.
+                                description = Html.fromHtml(rawDescription, Html.FROM_HTML_MODE_LEGACY).toString()
                             }
                         }
                         "average" -> {

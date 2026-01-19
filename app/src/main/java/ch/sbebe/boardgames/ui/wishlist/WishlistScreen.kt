@@ -67,6 +67,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
+import ch.sbebe.boardgames.ui.components.OfflineBanner
 import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -177,6 +178,7 @@ fun WishlistContent(
 ) {
     val wishlistGames by viewModel.wishlistGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val isOffline by viewModel.isOffline.collectAsState()
 
     WishlistContentInternal(
         wishlistGames = wishlistGames,
@@ -184,7 +186,8 @@ fun WishlistContent(
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onGameClick = onGameClick,
         onMoveToInventory = viewModel::moveToInventory,
-        onDeleteGame = viewModel::deleteGame
+        onDeleteGame = viewModel::deleteGame,
+        isOffline = isOffline
     )
 }
 
@@ -197,6 +200,7 @@ private fun WishlistContentInternal(
     onGameClick: (String) -> Unit,
     onMoveToInventory: (String) -> Unit,
     onDeleteGame: (String) -> Unit,
+    isOffline: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
@@ -253,6 +257,9 @@ private fun WishlistContentInternal(
     Column(
         modifier = modifier.fillMaxSize()
     ) {
+        // Offline banner
+        OfflineBanner(isOffline = isOffline)
+
         // Search bar
         OutlinedTextField(
             value = searchQuery,

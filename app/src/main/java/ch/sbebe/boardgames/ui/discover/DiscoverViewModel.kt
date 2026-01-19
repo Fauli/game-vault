@@ -242,7 +242,7 @@ class DiscoverViewModel @Inject constructor(
             val detailsResult = bggRepository.getGameDetails(game.bggId)
             detailsResult.onSuccess { details ->
                 // Create game as wishlist item
-                gameRepository.createGameWithBgg(
+                val newGame = gameRepository.createGameWithBgg(
                     title = details.name,
                     bggId = game.bggId,
                     bggRating = details.rating,
@@ -258,6 +258,10 @@ class DiscoverViewModel @Inject constructor(
                     mechanics = details.mechanics,
                     isWishlist = true
                 )
+                // Download the image
+                details.imageUrl?.let { url ->
+                    gameRepository.downloadBggImage(newGame.id, url)
+                }
             }.onFailure { error ->
                 _state.update { it.copy(error = "Failed to add to wishlist: ${error.message}") }
             }
@@ -372,7 +376,7 @@ class DiscoverViewModel @Inject constructor(
         _state.update { it.copy(isAddingToWishlist = true) }
 
         viewModelScope.launch {
-            gameRepository.createGameWithBgg(
+            val newGame = gameRepository.createGameWithBgg(
                 title = details.name,
                 bggId = game.bggId,
                 bggRating = details.rating,
@@ -388,6 +392,10 @@ class DiscoverViewModel @Inject constructor(
                 mechanics = details.mechanics,
                 isWishlist = true
             )
+            // Download the image
+            details.imageUrl?.let { url ->
+                gameRepository.downloadBggImage(newGame.id, url)
+            }
             _state.update {
                 it.copy(
                     isAddingToWishlist = false,

@@ -398,6 +398,7 @@ class GameRepository @Inject constructor(
     // Enhanced stats methods
     fun getSoloPlayableCount(): Flow<Int> = gameDao.getSoloPlayableCount()
     fun getAverageMyRating(): Flow<Double?> = gameDao.getAverageMyRating()
+    fun getRatedGameCount(): Flow<Int> = gameDao.getRatedGameCount()
     fun getCountByMyRating(rating: Int): Flow<Int> = gameDao.getCountByMyRating(rating)
 
     // Rating distribution for full 1-10 scale
@@ -808,5 +809,132 @@ class GameRepository @Inject constructor(
         return gameDao.getGamesMissingRating().map { entities ->
             entities.map { it.toDomain() }
         }
+    }
+
+    // ============================================
+    // ADVANCED STATS (Data Nerd Mode 🤓)
+    // ============================================
+
+    // --- Collection Age Analysis ---
+    fun getAverageGameAge(): Flow<Double?> = gameDao.getAverageGameAge()
+    fun getOldestPublishedGame(): Flow<Game?> = gameDao.getOldestPublishedGame().map { it?.toDomain() }
+    fun getNewestPublishedGame(): Flow<Game?> = gameDao.getNewestPublishedGame().map { it?.toDomain() }
+    fun getVintageGameCount(): Flow<Int> = gameDao.getVintageGameCount()
+    fun getModernClassicsCount(): Flow<Int> = gameDao.getModernClassicsCount()
+    fun getRecentGameCount(): Flow<Int> = gameDao.getRecentGameCount()
+    fun getDecadeDistribution() = gameDao.getDecadeDistribution()
+
+    // --- Sweet Spot Analysis ---
+    fun getAverageWeightOfFavorites(): Flow<Double?> = gameDao.getAverageWeightOfFavorites()
+    fun getAverageDurationOfFavorites(): Flow<Double?> = gameDao.getAverageDurationOfFavorites()
+    fun getFavoritePlayerCount() = gameDao.getFavoritePlayerCount()
+    fun getRatingWeightPairs() = gameDao.getRatingWeightPairs()
+
+    // --- Best Player Count Intelligence ---
+    fun getGamesBestAt(playerCount: Int, limit: Int = 5): Flow<List<Game>> {
+        return gameDao.getGamesBestAt(playerCount, limit).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+    fun getFlexibleGames(limit: Int = 5): Flow<List<Game>> {
+        return gameDao.getFlexibleGames(limit).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    // --- Expansion Utilization ---
+    fun getPlayedExpansionCount(): Flow<Int> = gameDao.getPlayedExpansionCount()
+    fun getUnplayedExpansions(): Flow<List<Game>> {
+        return gameDao.getUnplayedExpansions().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+    fun getOrphanExpansions(): Flow<List<Game>> {
+        return gameDao.getOrphanExpansions().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+    fun getBaseGamesWithMostExpansions(limit: Int = 5) = gameDao.getBaseGamesWithMostExpansions(limit)
+
+    // --- Quirky Stats ---
+    fun getLongestNamedGame(): Flow<Game?> = gameDao.getLongestNamedGame().map { it?.toDomain() }
+    fun getShortestNamedGame(): Flow<Game?> = gameDao.getShortestNamedGame().map { it?.toDomain() }
+    fun getMostContrarianPositive(): Flow<Game?> = gameDao.getMostContrarianPositive().map { it?.toDomain() }
+    fun getMostContrarianNegative(): Flow<Game?> = gameDao.getMostContrarianNegative().map { it?.toDomain() }
+    fun getLongestInCollection(): Flow<Game?> = gameDao.getLongestInCollection().map { it?.toDomain() }
+    fun getFastestToTable(): Flow<Game?> = gameDao.getFastestToTable().map { it?.toDomain() }
+
+    // --- Wishlist Analysis ---
+    fun getWishlistAverageBggRating(): Flow<Double?> = gameDao.getWishlistAverageBggRating()
+    fun getWishlistAverageWeight(): Flow<Double?> = gameDao.getWishlistAverageWeight()
+
+    // --- Collection Health Metrics ---
+    fun getCompleteDataCount(): Flow<Int> = gameDao.getCompleteDataCount()
+    fun getAverageRatingOfPlayed(): Flow<Double?> = gameDao.getAverageRatingOfPlayed()
+    fun getAverageRatingOfUnplayed(): Flow<Double?> = gameDao.getAverageRatingOfUnplayed()
+    fun getAverageWeightOfPlayed(): Flow<Double?> = gameDao.getAverageWeightOfPlayed()
+    fun getAverageWeightOfUnplayed(): Flow<Double?> = gameDao.getAverageWeightOfUnplayed()
+
+    /**
+     * Calculate Pearson correlation coefficient between two lists.
+     * Returns value between -1 and 1, or null if not enough data.
+     */
+    fun calculateCorrelation(pairs: List<Pair<Double, Double>>): Double? {
+        if (pairs.size < 3) return null
+
+        val n = pairs.size
+        val sumX = pairs.sumOf { it.first }
+        val sumY = pairs.sumOf { it.second }
+        val sumXY = pairs.sumOf { it.first * it.second }
+        val sumX2 = pairs.sumOf { it.first * it.first }
+        val sumY2 = pairs.sumOf { it.second * it.second }
+
+        val numerator = n * sumXY - sumX * sumY
+        val denominator = kotlin.math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY))
+
+        return if (denominator == 0.0) null else numerator / denominator
+    }
+
+    /**
+     * Calculate collection diversity stats from categories and mechanics.
+     */
+    data class DiversityStats(
+        val uniqueCategories: Int,
+        val uniqueMechanics: Int,
+        val topCategories: List<Pair<String, Int>>,
+        val topMechanics: List<Pair<String, Int>>,
+        val missingCommonCategories: List<String>
+    )
+
+    fun calculateDiversityStats(
+        categoriesAndMechanics: List<Pair<List<String>, List<String>>>
+    ): DiversityStats {
+        val categoryCounts = mutableMapOf<String, Int>()
+        val mechanicCounts = mutableMapOf<String, Int>()
+
+        categoriesAndMechanics.forEach { (categories, mechanics) ->
+            categories.forEach { cat ->
+                categoryCounts[cat] = (categoryCounts[cat] ?: 0) + 1
+            }
+            mechanics.forEach { mech ->
+                mechanicCounts[mech] = (mechanicCounts[mech] ?: 0) + 1
+            }
+        }
+
+        // Common BGG categories that are often missing
+        val commonCategories = listOf(
+            "Party Game", "Abstract Strategy", "Dexterity", "Wargame",
+            "Card Game", "Dice", "Economic", "Fantasy", "Fighting",
+            "Horror", "Science Fiction", "Puzzle", "Trivia"
+        )
+        val missingCategories = commonCategories.filter { it !in categoryCounts.keys }
+
+        return DiversityStats(
+            uniqueCategories = categoryCounts.size,
+            uniqueMechanics = mechanicCounts.size,
+            topCategories = categoryCounts.toList().sortedByDescending { it.second }.take(10),
+            topMechanics = mechanicCounts.toList().sortedByDescending { it.second }.take(10),
+            missingCommonCategories = missingCategories.take(5)
+        )
     }
 }

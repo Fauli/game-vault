@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.util.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,8 +25,16 @@ enum class PlayedElsewhereSortOrder(override val label: String) : LabeledSortOrd
 
 @HiltViewModel
 class PlayedElsewhereViewModel @Inject constructor(
-    private val repository: GameRepository
+    private val repository: GameRepository,
+    private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
+
+    val isOffline: StateFlow<Boolean> = networkMonitor.isOnline
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = true
+        )
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()

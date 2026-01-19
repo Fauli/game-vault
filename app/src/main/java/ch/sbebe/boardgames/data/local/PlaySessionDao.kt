@@ -68,9 +68,135 @@ interface PlaySessionDao {
     // Play sessions with dates for trend analysis
     @Query("SELECT playedAt FROM play_sessions ORDER BY playedAt ASC")
     fun getAllPlaySessionDates(): Flow<List<Long>>
+
+    // ============================================
+    // ADVANCED PLAY STATS (Data Nerd Mode 🤓)
+    // ============================================
+
+    // All sessions for streak calculation
+    @Query("SELECT DISTINCT date(playedAt / 1000, 'unixepoch', 'localtime') as playDate FROM play_sessions ORDER BY playDate DESC")
+    fun getDistinctPlayDates(): Flow<List<String>>
+
+    // Day of week distribution (0 = Sunday, 6 = Saturday)
+    @Query("""
+        SELECT
+            strftime('%w', playedAt / 1000, 'unixepoch', 'localtime') as dayOfWeek,
+            COUNT(*) as count
+        FROM play_sessions
+        GROUP BY dayOfWeek
+        ORDER BY dayOfWeek
+    """)
+    fun getPlaysByDayOfWeek(): Flow<List<DayOfWeekCount>>
+
+    // Monthly play counts for the past year
+    @Query("""
+        SELECT
+            strftime('%Y-%m', playedAt / 1000, 'unixepoch', 'localtime') as month,
+            COUNT(*) as count
+        FROM play_sessions
+        WHERE playedAt >= :startTimestamp
+        GROUP BY month
+        ORDER BY month ASC
+    """)
+    fun getMonthlyPlayCounts(startTimestamp: Long): Flow<List<MonthlyPlayCount>>
+
+    // Games played only once
+    @Query("""
+        SELECT gameId, COUNT(*) as playCount
+        FROM play_sessions
+        GROUP BY gameId
+        HAVING playCount = 1
+    """)
+    fun getOneAndDoneGames(): Flow<List<GamePlayCount>>
+
+    // Games with repeat plays (2+)
+    @Query("""
+        SELECT gameId, COUNT(*) as playCount
+        FROM play_sessions
+        GROUP BY gameId
+        HAVING playCount >= 2
+    """)
+    fun getRepeatPlayGames(): Flow<List<GamePlayCount>>
+
+    // Total unique games played
+    @Query("SELECT COUNT(DISTINCT gameId) FROM play_sessions")
+    fun getUniqueGamesPlayedCount(): Flow<Int>
+
+    // Most played in a single day
+    @Query("""
+        SELECT date(playedAt / 1000, 'unixepoch', 'localtime') as playDate, COUNT(*) as count
+        FROM play_sessions
+        GROUP BY playDate
+        ORDER BY count DESC
+        LIMIT 1
+    """)
+    fun getMostPlaysInSingleDay(): Flow<DatePlayCount?>
+
+    // Longest gap between plays (needs to be computed in repository from dates)
+
+    // First ever play
+    @Query("SELECT * FROM play_sessions ORDER BY playedAt ASC LIMIT 1")
+    fun getFirstEverPlay(): Flow<PlaySessionEntity?>
+
+    // Most recent play
+    @Query("SELECT * FROM play_sessions ORDER BY playedAt DESC LIMIT 1")
+    fun getMostRecentPlay(): Flow<PlaySessionEntity?>
+
+    // Play sessions with full details for analysis
+    @Query("SELECT * FROM play_sessions WHERE playedAt >= :startTimestamp ORDER BY playedAt DESC")
+    fun getPlaySessionsSince(startTimestamp: Long): Flow<List<PlaySessionEntity>>
+
+    // Total play time logged (sum of durationMinutes)
+    @Query("SELECT SUM(durationMinutes) FROM play_sessions WHERE durationMinutes IS NOT NULL")
+    fun getTotalPlayTimeLogged(): Flow<Int?>
+
+    // Average session duration
+    @Query("SELECT AVG(durationMinutes) FROM play_sessions WHERE durationMinutes IS NOT NULL")
+    fun getAverageSessionDuration(): Flow<Double?>
+
+    // --- H-Index & Player Analytics ---
+
+    // Get all games with their play counts for H-index calculation
+    @Query("""
+        SELECT gameId, COUNT(*) as playCount
+        FROM play_sessions
+        GROUP BY gameId
+        ORDER BY playCount DESC
+    """)
+    fun getAllGamePlayCounts(): Flow<List<GamePlayCount>>
+
+    // Player name analytics - extract and count players
+    @Query("SELECT players FROM play_sessions WHERE players IS NOT NULL AND players != ''")
+    fun getAllPlayerNames(): Flow<List<String>>
+
+    // Seasonal trends - plays by month
+    @Query("""
+        SELECT
+            strftime('%m', playedAt / 1000, 'unixepoch', 'localtime') as month,
+            COUNT(*) as count
+        FROM play_sessions
+        GROUP BY month
+        ORDER BY month
+    """)
+    fun getPlaysByMonth(): Flow<List<MonthlyPlayCount>>
 }
 
 data class GamePlayCount(
     val gameId: String,
     val playCount: Int
+)
+
+data class DayOfWeekCount(
+    val dayOfWeek: String,
+    val count: Int
+)
+
+data class MonthlyPlayCount(
+    val month: String,
+    val count: Int
+)
+
+data class DatePlayCount(
+    val playDate: String,
+    val count: Int
 )

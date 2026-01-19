@@ -74,13 +74,13 @@ interface GameDao {
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0")
     fun getTotalGameCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE played = 1")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 1")
     fun getPlayedGameCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM games WHERE played = 0")
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 0")
     fun getUnplayedGameCount(): Flow<Int>
 
-    @Query("SELECT AVG(bggRating) FROM games WHERE bggRating IS NOT NULL")
+    @Query("SELECT AVG(bggRating) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND bggRating IS NOT NULL")
     fun getAverageBggRating(): Flow<Double?>
 
     @Query("SELECT SUM(playingTime) FROM games WHERE playingTime IS NOT NULL")
@@ -208,6 +208,9 @@ interface GameDao {
     @Query("SELECT AVG(myRating) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL")
     fun getAverageMyRating(): Flow<Double?>
 
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL")
+    fun getRatedGameCount(): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating = :rating")
     fun getCountByMyRating(rating: Int): Flow<Int>
 
@@ -293,6 +296,169 @@ interface GameDao {
 
     @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NULL ORDER BY title ASC")
     fun getGamesMissingRating(): Flow<List<GameEntity>>
+
+    // ============================================
+    // ADVANCED STATS QUERIES (Data Nerd Mode 🤓)
+    // ============================================
+
+    // --- Collection Age Analysis ---
+    @Query("SELECT AVG(strftime('%Y', 'now') - yearPublished) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND yearPublished IS NOT NULL")
+    fun getAverageGameAge(): Flow<Double?>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND yearPublished IS NOT NULL ORDER BY yearPublished ASC LIMIT 1")
+    fun getOldestPublishedGame(): Flow<GameEntity?>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND yearPublished IS NOT NULL ORDER BY yearPublished DESC LIMIT 1")
+    fun getNewestPublishedGame(): Flow<GameEntity?>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND yearPublished IS NOT NULL AND yearPublished < 2000")
+    fun getVintageGameCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND yearPublished IS NOT NULL AND yearPublished >= 2000 AND yearPublished < 2015")
+    fun getModernClassicsCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND yearPublished IS NOT NULL AND yearPublished >= 2015")
+    fun getRecentGameCount(): Flow<Int>
+
+    // Decade distribution
+    @Query("""
+        SELECT
+            CASE
+                WHEN yearPublished < 1980 THEN 'Pre-1980'
+                WHEN yearPublished < 1990 THEN '1980s'
+                WHEN yearPublished < 2000 THEN '1990s'
+                WHEN yearPublished < 2010 THEN '2000s'
+                WHEN yearPublished < 2020 THEN '2010s'
+                ELSE '2020s'
+            END as decade,
+            COUNT(*) as count
+        FROM games
+        WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND yearPublished IS NOT NULL
+        GROUP BY decade
+        ORDER BY yearPublished ASC
+    """)
+    fun getDecadeDistribution(): Flow<List<DecadeCount>>
+
+    // --- Sweet Spot Analysis ---
+    // Average weight of highly rated games (8+)
+    @Query("SELECT AVG(weight) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating >= 8 AND weight IS NOT NULL")
+    fun getAverageWeightOfFavorites(): Flow<Double?>
+
+    // Average duration of highly rated games
+    @Query("SELECT AVG(playingTime) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating >= 8 AND playingTime IS NOT NULL")
+    fun getAverageDurationOfFavorites(): Flow<Double?>
+
+    // Most common best player count for favorites
+    @Query("""
+        SELECT bestPlayerCount, COUNT(*) as count
+        FROM games
+        WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating >= 8 AND bestPlayerCount IS NOT NULL
+        GROUP BY bestPlayerCount
+        ORDER BY count DESC
+        LIMIT 1
+    """)
+    fun getFavoritePlayerCount(): Flow<PlayerCountStat?>
+
+    // Games by rating and weight for correlation
+    @Query("SELECT myRating, weight FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND weight IS NOT NULL")
+    fun getRatingWeightPairs(): Flow<List<RatingWeightPair>>
+
+    // --- Best Player Count Intelligence ---
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND bestPlayerCount = :playerCount ORDER BY COALESCE(myRating, bggRating) DESC LIMIT :limit")
+    fun getGamesBestAt(playerCount: Int, limit: Int): Flow<List<GameEntity>>
+
+    // Flexible games (works well at multiple player counts - range >= 3)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND minPlayers IS NOT NULL AND maxPlayers IS NOT NULL AND (maxPlayers - minPlayers) >= 3 ORDER BY COALESCE(myRating, bggRating) DESC LIMIT :limit")
+    fun getFlexibleGames(limit: Int): Flow<List<GameEntity>>
+
+    // --- Expansion Utilization ---
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND isExpansion = 1 AND played = 1")
+    fun getPlayedExpansionCount(): Flow<Int>
+
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND isExpansion = 1 AND played = 0 ORDER BY createdAt ASC")
+    fun getUnplayedExpansions(): Flow<List<GameEntity>>
+
+    // Orphan expansions (expansion without parent in collection)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND isExpansion = 1 AND parentGameId IS NULL ORDER BY title ASC")
+    fun getOrphanExpansions(): Flow<List<GameEntity>>
+
+    // Base games with expansion counts
+    @Query("""
+        SELECT g.*, COUNT(e.id) as expansionCount
+        FROM games g
+        LEFT JOIN games e ON e.parentGameId = g.id
+        WHERE g.isWishlist = 0 AND g.isPlayedElsewhere = 0 AND g.isExpansion = 0
+        GROUP BY g.id
+        HAVING expansionCount > 0
+        ORDER BY expansionCount DESC
+        LIMIT :limit
+    """)
+    fun getBaseGamesWithMostExpansions(limit: Int): Flow<List<GameWithExpansionCount>>
+
+    // --- Quirky Stats ---
+    // Longest game name
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY LENGTH(title) DESC LIMIT 1")
+    fun getLongestNamedGame(): Flow<GameEntity?>
+
+    // Shortest game name
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY LENGTH(title) ASC LIMIT 1")
+    fun getShortestNamedGame(): Flow<GameEntity?>
+
+    // Most contrarian (biggest positive difference: myRating - bggRating)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL ORDER BY (myRating - bggRating) DESC LIMIT 1")
+    fun getMostContrarianPositive(): Flow<GameEntity?>
+
+    // Most contrarian negative (biggest negative difference)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND myRating IS NOT NULL AND bggRating IS NOT NULL ORDER BY (bggRating - myRating) DESC LIMIT 1")
+    fun getMostContrarianNegative(): Flow<GameEntity?>
+
+    // Longest in collection (first added)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 ORDER BY createdAt ASC LIMIT 1")
+    fun getLongestInCollection(): Flow<GameEntity?>
+
+    // Fastest to table (smallest gap between createdAt and lastPlayedAt)
+    @Query("""
+        SELECT * FROM games
+        WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND lastPlayedAt IS NOT NULL
+        ORDER BY (lastPlayedAt - createdAt) ASC
+        LIMIT 1
+    """)
+    fun getFastestToTable(): Flow<GameEntity?>
+
+    // One and done games (played = true but only logged once via play sessions)
+    // Note: This needs to be computed in the repository by joining with play_sessions
+
+    // --- Wishlist Analysis ---
+    @Query("SELECT AVG(bggRating) FROM games WHERE isWishlist = 1 AND bggRating IS NOT NULL")
+    fun getWishlistAverageBggRating(): Flow<Double?>
+
+    @Query("SELECT AVG(weight) FROM games WHERE isWishlist = 1 AND weight IS NOT NULL")
+    fun getWishlistAverageWeight(): Flow<Double?>
+
+    // --- Collection Health Metrics ---
+    // Games with all metadata filled (for data quality score)
+    @Query("""
+        SELECT COUNT(*) FROM games
+        WHERE isWishlist = 0 AND isPlayedElsewhere = 0
+        AND bggId IS NOT NULL
+        AND description IS NOT NULL AND description != ''
+        AND (nicePhotoUri IS NOT NULL OR localBggImagePath IS NOT NULL OR bggImageUrl IS NOT NULL)
+    """)
+    fun getCompleteDataCount(): Flow<Int>
+
+    // Average rating of played vs unplayed
+    @Query("SELECT AVG(bggRating) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 1 AND bggRating IS NOT NULL")
+    fun getAverageRatingOfPlayed(): Flow<Double?>
+
+    @Query("SELECT AVG(bggRating) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 0 AND bggRating IS NOT NULL")
+    fun getAverageRatingOfUnplayed(): Flow<Double?>
+
+    // Average weight of played vs unplayed
+    @Query("SELECT AVG(weight) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 1 AND weight IS NOT NULL")
+    fun getAverageWeightOfPlayed(): Flow<Double?>
+
+    @Query("SELECT AVG(weight) FROM games WHERE isWishlist = 0 AND isPlayedElsewhere = 0 AND played = 0 AND weight IS NOT NULL")
+    fun getAverageWeightOfUnplayed(): Flow<Double?>
 }
 
 data class CategoryMechanicPair(
@@ -303,4 +469,53 @@ data class CategoryMechanicPair(
 data class RatingCount(
     val myRating: Int,
     val count: Int
+)
+
+// Advanced stats data classes
+data class DecadeCount(
+    val decade: String,
+    val count: Int
+)
+
+data class PlayerCountStat(
+    val bestPlayerCount: Int,
+    val count: Int
+)
+
+data class RatingWeightPair(
+    val myRating: Int,
+    val weight: Double
+)
+
+data class GameWithExpansionCount(
+    val id: String,
+    val title: String,
+    val normalizedTitle: String,
+    val bggId: Int?,
+    val bggRating: Double?,
+    val minPlayers: Int?,
+    val maxPlayers: Int?,
+    val bestPlayerCount: Int?,
+    val yearPublished: Int?,
+    val playingTime: Int?,
+    val minAge: Int?,
+    val weight: Double?,
+    val description: String?,
+    val myRating: Int?,
+    val played: Boolean,
+    val lastPlayedAt: Long?,
+    val isWishlist: Boolean,
+    val isPlayedElsewhere: Boolean,
+    val nicePhotoUri: String?,
+    val notes: String?,
+    val categoriesJson: String?,
+    val mechanicsJson: String?,
+    val bggImageUrl: String?,
+    val localBggImagePath: String?,
+    val isExpansion: Boolean,
+    val parentGameId: String?,
+    val parentBggId: Int?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val expansionCount: Int
 )
