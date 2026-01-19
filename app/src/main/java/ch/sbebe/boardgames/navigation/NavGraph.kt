@@ -12,6 +12,7 @@ import ch.sbebe.boardgames.ui.detail.GameDetailScreen
 import ch.sbebe.boardgames.ui.inventory.InventoryScreen
 import ch.sbebe.boardgames.ui.scan.CameraScreen
 import ch.sbebe.boardgames.ui.scan.ScanResultsScreen
+import ch.sbebe.boardgames.ui.history.PlayHistoryScreen
 import ch.sbebe.boardgames.ui.settings.DataQualityScreen
 import ch.sbebe.boardgames.ui.settings.SettingsScreen
 import ch.sbebe.boardgames.ui.stats.StatsScreen
@@ -34,6 +35,7 @@ sealed class Screen(val route: String) {
     data object Settings : Screen("settings")
     data object DataQuality : Screen("data-quality")
     data object Stats : Screen("stats")
+    data object PlayHistory : Screen("play-history")
     data object Wishlist : Screen("wishlist")
     data object SeenElsewhere : Screen("seen-elsewhere")
 }
@@ -67,6 +69,9 @@ fun NavGraph(
                 },
                 onNavigateToCamera = { targetList ->
                     navController.navigate(Screen.Camera.createRoute(targetList))
+                },
+                onNavigateToPlayHistory = {
+                    navController.navigate(Screen.PlayHistory.route)
                 }
             )
         }
@@ -212,6 +217,20 @@ fun NavGraph(
             StatsScreen(
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onNavigateToPlayHistory = {
+                    navController.navigate(Screen.PlayHistory.route)
+                }
+            )
+        }
+
+        composable(Screen.PlayHistory.route) {
+            PlayHistoryScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onGameClick = { gameId ->
+                    navController.navigate(Screen.GameDetail.createRoute(gameId))
                 }
             )
         }

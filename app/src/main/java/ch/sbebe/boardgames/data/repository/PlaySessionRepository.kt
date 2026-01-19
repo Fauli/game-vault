@@ -1,8 +1,10 @@
 package ch.sbebe.boardgames.data.repository
 
 import ch.sbebe.boardgames.data.local.PlaySessionDao
+import ch.sbebe.boardgames.data.local.PlaySessionWithGame
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
 import ch.sbebe.boardgames.domain.model.PlaySession
+import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -23,6 +25,12 @@ class PlaySessionRepository @Inject constructor(
     fun getAllPlaySessions(): Flow<List<PlaySession>> {
         return playSessionDao.getAllPlaySessions().map { entities ->
             entities.map { it.toDomain() }
+        }
+    }
+
+    fun getAllPlaySessionsWithGames(): Flow<List<PlaySessionWithGameInfo>> {
+        return playSessionDao.getAllPlaySessionsWithGames().map { sessions ->
+            sessions.map { it.toDomain() }
         }
     }
 
@@ -223,6 +231,23 @@ class PlaySessionRepository @Inject constructor(
         return PlaySession(
             id = id,
             gameId = gameId,
+            playedAt = Instant.ofEpochMilli(playedAt),
+            playerCount = playerCount,
+            players = players?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),
+            winner = winner,
+            notes = notes,
+            durationMinutes = durationMinutes,
+            createdAt = Instant.ofEpochMilli(createdAt)
+        )
+    }
+
+    private fun PlaySessionWithGame.toDomain(): PlaySessionWithGameInfo {
+        return PlaySessionWithGameInfo(
+            id = id,
+            gameId = gameId,
+            gameTitle = gameTitle,
+            gameBggImageUrl = gameBggImageUrl,
+            gameLocalBggImagePath = gameLocalBggImagePath,
             playedAt = Instant.ofEpochMilli(playedAt),
             playerCount = playerCount,
             players = players?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),

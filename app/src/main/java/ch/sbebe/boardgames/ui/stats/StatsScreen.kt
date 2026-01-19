@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -70,6 +71,7 @@ import ch.sbebe.boardgames.ui.components.StatCard
 @Composable
 fun StatsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToPlayHistory: () -> Unit = {},
     viewModel: StatsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -88,6 +90,7 @@ fun StatsScreen(
     ) { paddingValues ->
         StatsContentInternal(
             state = state,
+            onNavigateToPlayHistory = onNavigateToPlayHistory,
             modifier = Modifier.padding(paddingValues)
         )
     }
@@ -98,16 +101,18 @@ fun StatsScreen(
  */
 @Composable
 fun StatsContent(
+    onNavigateToPlayHistory: () -> Unit = {},
     viewModel: StatsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
-    StatsContentInternal(state = state)
+    StatsContentInternal(state = state, onNavigateToPlayHistory = onNavigateToPlayHistory)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StatsContentInternal(
     state: StatsState,
+    onNavigateToPlayHistory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // State for badge detail dialog
@@ -469,6 +474,46 @@ private fun StatsContentInternal(
                         CompactStatCard(
                             title = "Avg Players",
                             value = state.averagePlayersPerGame?.let { "%.1f".format(it) } ?: "N/A"
+                        )
+                    }
+                }
+
+                // View All Play History button
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(onClick = onNavigateToPlayHistory),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text(
+                                text = "View All Play History",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Text(
+                            text = ">",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

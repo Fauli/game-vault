@@ -73,7 +73,8 @@ import ch.sbebe.boardgames.ui.wishlist.WishlistViewModel
 fun MainScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToGameDetail: (gameId: String, isWishlist: Boolean, isSeenElsewhere: Boolean) -> Unit,
-    onNavigateToCamera: (targetList: String) -> Unit
+    onNavigateToCamera: (targetList: String) -> Unit,
+    onNavigateToPlayHistory: () -> Unit = {}
 ) {
     val tabNavController = rememberNavController()
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -279,7 +280,7 @@ fun MainScreen(
                 )
             }
             composable(BottomNavItem.Stats.route) {
-                StatsContent()
+                StatsContent(onNavigateToPlayHistory = onNavigateToPlayHistory)
             }
         }
     }

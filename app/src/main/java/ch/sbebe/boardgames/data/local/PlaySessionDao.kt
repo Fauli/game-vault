@@ -179,6 +179,27 @@ interface PlaySessionDao {
         ORDER BY month
     """)
     fun getPlaysByMonth(): Flow<List<MonthlyPlayCount>>
+
+    // Play history with game info (for unified history view)
+    @Query("""
+        SELECT
+            ps.id,
+            ps.gameId,
+            g.title as gameTitle,
+            g.bggImageUrl as gameBggImageUrl,
+            g.localBggImagePath as gameLocalBggImagePath,
+            ps.playedAt,
+            ps.playerCount,
+            ps.players,
+            ps.winner,
+            ps.notes,
+            ps.durationMinutes,
+            ps.createdAt
+        FROM play_sessions ps
+        INNER JOIN games g ON ps.gameId = g.id
+        ORDER BY ps.playedAt DESC
+    """)
+    fun getAllPlaySessionsWithGames(): Flow<List<PlaySessionWithGame>>
 }
 
 data class GamePlayCount(
@@ -199,4 +220,19 @@ data class MonthlyPlayCount(
 data class DatePlayCount(
     val playDate: String,
     val count: Int
+)
+
+data class PlaySessionWithGame(
+    val id: String,
+    val gameId: String,
+    val gameTitle: String,
+    val gameBggImageUrl: String?,
+    val gameLocalBggImagePath: String?,
+    val playedAt: Long,
+    val playerCount: Int?,
+    val players: String?,
+    val winner: String?,
+    val notes: String?,
+    val durationMinutes: Int?,
+    val createdAt: Long
 )
