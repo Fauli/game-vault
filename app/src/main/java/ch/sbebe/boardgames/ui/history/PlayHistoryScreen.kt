@@ -70,7 +70,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
 import ch.sbebe.boardgames.ui.components.EmptyState
 import coil.compose.AsyncImage
-import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -339,8 +338,8 @@ private fun PlaySessionListItem(
         ) {
             // Game image - fallback chain: nicePhotoUri → localBggImagePath → bggImageUrl
             val imageModel = when {
-                session.gameNicePhotoUri != null -> File(session.gameNicePhotoUri.removePrefix("file://"))
-                session.gameLocalBggImagePath != null -> File(session.gameLocalBggImagePath)
+                session.gameNicePhotoUri != null -> session.gameNicePhotoUri
+                session.gameLocalBggImagePath != null -> session.gameLocalBggImagePath
                 session.gameBggImageUrl != null -> session.gameBggImageUrl
                 else -> null
             }
