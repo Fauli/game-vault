@@ -513,26 +513,27 @@ private fun SeenElsewhereGameItem(
                     }
                 }
 
-                game.bggRating?.let { rating ->
-                    Spacer(modifier = Modifier.height(4.dp))
-                    BggRatingStars(rating = rating, starSize = 12.dp)
-                }
-
-                game.myRating?.let { rating ->
+                // Ratings row - BGG and user rating on same line
+                if (game.bggRating != null || game.myRating != null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        StarRating(
-                            rating = rating,
-                            starSize = 12.dp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "$rating/10",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        game.bggRating?.let { rating ->
+                            BggRatingStars(rating = rating, starSize = 12.dp)
+                        }
+                        game.myRating?.let { rating ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StarRating(rating = rating, starSize = 12.dp)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "$rating/10",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -273,7 +274,7 @@ class BackupRepository @Inject constructor(
             lastPlayedAt = maxOf(backup.lastPlayedAt ?: 0L, existing.lastPlayedAt ?: 0L).takeIf { it > 0 },
             isWishlist = backup.isWishlist || existing.isWishlist,
             isSeenElsewhere = backup.isSeenElsewhere || existing.isSeenElsewhere,
-            nicePhotoUri = backup.nicePhotoUri ?: existing.nicePhotoUri,
+            nicePhotoUri = backup.nicePhotoUri?.takeIf { fileExistsAtUri(it) } ?: existing.nicePhotoUri,
             notes = backup.notes ?: existing.notes,
             categoriesJson = backup.categoriesJson ?: existing.categoriesJson,
             mechanicsJson = backup.mechanicsJson ?: existing.mechanicsJson,
@@ -305,7 +306,7 @@ class BackupRepository @Inject constructor(
         lastPlayedAt = lastPlayedAt,
         isWishlist = isWishlist,
         isSeenElsewhere = isSeenElsewhere,
-        nicePhotoUri = nicePhotoUri,
+        nicePhotoUri = nicePhotoUri?.takeIf { fileExistsAtUri(it) },
         notes = notes,
         categoriesJson = categoriesJson,
         mechanicsJson = mechanicsJson,
@@ -496,6 +497,24 @@ class BackupRepository @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to create backup file", e)
             null
+        }
+    }
+
+    /**
+     * Checks if a file exists at the given URI string.
+     * Used to validate nicePhotoUri during import - if the referenced file
+     * doesn't exist on this device, we clear the URI so the BGG image fallback is used.
+     */
+    private fun fileExistsAtUri(uri: String): Boolean {
+        return try {
+            val path = when {
+                uri.startsWith("file://") -> Uri.parse(uri).path
+                uri.startsWith("/") -> uri
+                else -> return false
+            }
+            path != null && File(path).let { it.exists() && it.length() > 0 }
+        } catch (e: Exception) {
+            false
         }
     }
 }

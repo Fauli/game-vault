@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ch.sbebe.boardgames.navigation.LabeledSortOrder
@@ -30,10 +31,11 @@ class WishlistViewModel @Inject constructor(
 ) : ViewModel() {
 
     val isOffline: StateFlow<Boolean> = networkMonitor.isOnline
+        .map { !it }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = true
+            initialValue = false
         )
 
     private val _searchQuery = MutableStateFlow("")

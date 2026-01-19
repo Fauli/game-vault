@@ -248,6 +248,7 @@ class PlaySessionRepository @Inject constructor(
             gameTitle = gameTitle,
             gameBggImageUrl = gameBggImageUrl,
             gameLocalBggImagePath = gameLocalBggImagePath,
+            gameNicePhotoUri = gameNicePhotoUri,
             playedAt = Instant.ofEpochMilli(playedAt),
             playerCount = playerCount,
             players = players?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),

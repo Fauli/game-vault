@@ -337,8 +337,9 @@ private fun PlaySessionListItem(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Game image
+            // Game image - fallback chain: nicePhotoUri → localBggImagePath → bggImageUrl
             val imageModel = when {
+                session.gameNicePhotoUri != null -> File(session.gameNicePhotoUri.removePrefix("file://"))
                 session.gameLocalBggImagePath != null -> File(session.gameLocalBggImagePath)
                 session.gameBggImageUrl != null -> session.gameBggImageUrl
                 else -> null

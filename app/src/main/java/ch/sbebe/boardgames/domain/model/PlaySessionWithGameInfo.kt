@@ -14,6 +14,7 @@ data class PlaySessionWithGameInfo(
     val gameTitle: String,
     val gameBggImageUrl: String?,
     val gameLocalBggImagePath: String?,
+    val gameNicePhotoUri: String?,
     val playedAt: Instant,
     val playerCount: Int?,
     val players: List<String>,
