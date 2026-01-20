@@ -1767,6 +1767,13 @@ fun GameDetailScreen(
                                         text = display,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
+                                    state.bestPlayerCount?.let { best ->
+                                        Text(
+                                            text = " (best: $best)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                             state.playingTimeDisplay?.let { display ->
