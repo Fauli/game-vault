@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import ch.sbebe.boardgames.data.local.AppDatabase
 import ch.sbebe.boardgames.data.local.BggCacheDao
 import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.LoanDao
 import ch.sbebe.boardgames.data.local.MIGRATION_11_12
 import ch.sbebe.boardgames.data.local.MIGRATION_12_13
 import ch.sbebe.boardgames.data.local.MIGRATION_13_14
@@ -16,6 +17,7 @@ import ch.sbebe.boardgames.data.local.MIGRATION_16_17
 import ch.sbebe.boardgames.data.local.MIGRATION_17_18
 import ch.sbebe.boardgames.data.local.MIGRATION_18_19
 import ch.sbebe.boardgames.data.local.MIGRATION_19_20
+import ch.sbebe.boardgames.data.local.MIGRATION_20_21
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.ScanDao
 import ch.sbebe.boardgames.data.local.TagDao
@@ -45,7 +47,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "boardgames.db"
         )
-            .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
+            .addMigrations(MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
             .fallbackToDestructiveMigration()
             .addCallback(SeedDatabaseCallback())
             .build()
@@ -160,5 +162,11 @@ object DatabaseModule {
     @Singleton
     fun provideTagDao(database: AppDatabase): TagDao {
         return database.tagDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideLoanDao(database: AppDatabase): LoanDao {
+        return database.loanDao()
     }
 }

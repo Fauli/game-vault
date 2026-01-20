@@ -223,3 +223,37 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
         database.execSQL("CREATE INDEX IF NOT EXISTS index_games_lastPlayedAt ON games(lastPlayedAt)")
     }
 }
+
+/**
+ * Migration from version 20 to 21.
+ * Adds loan tracking fields to games table and creates loans table for history.
+ */
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        // Add loan tracking columns to games table
+        database.execSQL("ALTER TABLE games ADD COLUMN lentToPersonName TEXT DEFAULT NULL")
+        database.execSQL("ALTER TABLE games ADD COLUMN lentAt INTEGER DEFAULT NULL")
+        database.execSQL("ALTER TABLE games ADD COLUMN borrowedFromPersonName TEXT DEFAULT NULL")
+        database.execSQL("ALTER TABLE games ADD COLUMN borrowedAt INTEGER DEFAULT NULL")
+
+        // Create loans table for history tracking
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS loans (
+                id TEXT NOT NULL PRIMARY KEY,
+                gameId TEXT NOT NULL,
+                loanType TEXT NOT NULL,
+                personName TEXT NOT NULL,
+                startedAt INTEGER NOT NULL,
+                returnedAt INTEGER,
+                isActive INTEGER NOT NULL DEFAULT 1,
+                notes TEXT,
+                FOREIGN KEY (gameId) REFERENCES games(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+
+        // Create indices for loans table
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_loans_gameId ON loans(gameId)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_loans_isActive ON loans(isActive)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_loans_personName ON loans(personName)")
+    }
+}

@@ -43,11 +43,13 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -93,6 +95,9 @@ import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.ui.components.LendGameDialog
+import ch.sbebe.boardgames.ui.components.LentOutBadge
+import ch.sbebe.boardgames.ui.components.ReturnBorrowedGameDialog
 import ch.sbebe.boardgames.ui.components.SelectableTagChip
 import ch.sbebe.boardgames.ui.components.TagChip
 import coil.compose.AsyncImage
@@ -216,6 +221,30 @@ fun GameDetailScreen(
                 )
             }
         )
+    }
+
+    // Lend Game Dialog
+    if (state.showLendDialog) {
+        LendGameDialog(
+            gameTitle = state.title,
+            onConfirm = viewModel::lendGame,
+            onDismiss = viewModel::hideLendDialog
+        )
+    }
+
+    // Return Borrowed Game Dialog
+    if (state.showReturnBorrowedDialog) {
+        state.borrowedFromPersonName?.let { borrowedFrom ->
+            ReturnBorrowedGameDialog(
+                gameTitle = state.title,
+                borrowedFrom = borrowedFrom,
+                onKeepAsSeenElsewhere = viewModel::returnBorrowedGameKeepSeenElsewhere,
+                onMoveToWishlist = viewModel::returnBorrowedGameMoveToWishlist,
+                onMoveToInventory = viewModel::returnBorrowedGameMoveToInventory,
+                onDelete = viewModel::returnBorrowedGameAndDelete,
+                onDismiss = viewModel::hideReturnBorrowedDialog
+            )
+        }
     }
 
     Scaffold(
@@ -2139,6 +2168,81 @@ fun GameDetailScreen(
                                     text = state.notes,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
+                            }
+                        }
+                    }
+
+                    // Loan Tracking Card (only for inventory games in view mode)
+                    if (!state.isNewGame && !state.isWishlistMode && !state.isSeenElsewhereMode) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        if (state.isLentOut) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.PersonOff,
+                                                    contentDescription = "Lent out",
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(
+                                                    text = "Lent to ${state.lentToPersonName}",
+                                                    style = MaterialTheme.typography.titleSmall
+                                                )
+                                            }
+                                            state.lentAt?.let { lentAt ->
+                                                Text(
+                                                    text = "Since ${java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").format(lentAt.atZone(java.time.ZoneId.systemDefault()))}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        } else {
+                                            Text(
+                                                text = "At Home",
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            Text(
+                                                text = "This game is in your collection",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (state.isLentOut) {
+                                        FilledTonalButton(onClick = viewModel::markLentGameReturned) {
+                                            Icon(
+                                                Icons.Default.SwapHoriz,
+                                                contentDescription = "Mark returned",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Mark Returned")
+                                        }
+                                    } else {
+                                        FilledTonalButton(onClick = viewModel::showLendDialog) {
+                                            Icon(
+                                                Icons.Default.PersonOff,
+                                                contentDescription = "Lend game",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Lend Game")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

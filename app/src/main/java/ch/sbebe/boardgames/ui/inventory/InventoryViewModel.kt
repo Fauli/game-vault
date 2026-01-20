@@ -86,6 +86,20 @@ enum class PlayedFilter(val label: String) {
     }
 }
 
+enum class LentOutFilter(val label: String) {
+    ALL("All"),
+    LENT_OUT("Lent Out"),
+    NOT_LENT("At Home");
+
+    fun matches(isLentOut: Boolean): Boolean {
+        return when (this) {
+            ALL -> true
+            LENT_OUT -> isLentOut
+            NOT_LENT -> !isLentOut
+        }
+    }
+}
+
 enum class MinAgeFilter(val label: String, val maxAge: Int?) {
     ANY("Any", null),
     AGE_3("3+", 3),
@@ -116,6 +130,7 @@ data class InventoryFilters(
     val complexity: ComplexityFilter = ComplexityFilter.ANY,
     val played: PlayedFilter = PlayedFilter.ALL,
     val minAge: MinAgeFilter = MinAgeFilter.ANY,
+    val lentOut: LentOutFilter = LentOutFilter.ALL,
     val selectedTagIds: Set<String> = emptySet(),
     val selectedCategories: Set<String> = emptySet(),
     val selectedMechanics: Set<String> = emptySet(),
@@ -127,6 +142,7 @@ data class InventoryFilters(
         complexity != ComplexityFilter.ANY,
         played != PlayedFilter.ALL,
         minAge != MinAgeFilter.ANY,
+        lentOut != LentOutFilter.ALL,
         selectedTagIds.isNotEmpty(),
         selectedCategories.isNotEmpty(),
         selectedMechanics.isNotEmpty(),
@@ -141,6 +157,8 @@ data class FilterCounts(
     val minAgeCounts: Map<MinAgeFilter, Int> = emptyMap(),
     val playedCount: Int = 0,
     val unplayedCount: Int = 0,
+    val lentOutCount: Int = 0,
+    val atHomeCount: Int = 0,
     val expansionCount: Int = 0
 )
 
@@ -252,6 +270,8 @@ class InventoryViewModel @Inject constructor(
         minAgeCountsFlow,
         repository.getCountForPlayedGames(),
         repository.getCountForUnplayedGames(),
+        repository.getLentOutCount(),
+        repository.getAtHomeCount(),
         repository.getExpansionCount()
     ) { flows ->
         FilterCounts(
@@ -261,7 +281,9 @@ class InventoryViewModel @Inject constructor(
             minAgeCounts = flows[3] as Map<MinAgeFilter, Int>,
             playedCount = flows[4] as Int,
             unplayedCount = flows[5] as Int,
-            expansionCount = flows[6] as Int
+            lentOutCount = flows[6] as Int,
+            atHomeCount = flows[7] as Int,
+            expansionCount = flows[8] as Int
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterCounts())
 
@@ -304,6 +326,7 @@ class InventoryViewModel @Inject constructor(
             val matchesComplexity = filters.complexity.matches(game.weight)
             val matchesPlayed = filters.played.matches(game.played)
             val matchesMinAge = filters.minAge.matches(game.minAge)
+            val matchesLentOut = filters.lentOut.matches(game.isLentOut)
             val matchesTags = filters.selectedTagIds.isEmpty() ||
                 tagMappings[game.id]?.any { it in filters.selectedTagIds } == true
             val matchesCategories = filters.selectedCategories.isEmpty() ||
@@ -313,7 +336,7 @@ class InventoryViewModel @Inject constructor(
             val matchesExpansion = filters.showExpansions || !game.isExpansion
 
             matchesPlayerCount && matchesPlayingTime && matchesComplexity &&
-                matchesPlayed && matchesMinAge && matchesTags && matchesCategories && matchesMechanics && matchesExpansion
+                matchesPlayed && matchesMinAge && matchesLentOut && matchesTags && matchesCategories && matchesMechanics && matchesExpansion
         }
 
         // Then sort
@@ -381,6 +404,10 @@ class InventoryViewModel @Inject constructor(
 
     fun onShowExpansionsChange(show: Boolean) {
         _filters.value = _filters.value.copy(showExpansions = show)
+    }
+
+    fun onLentOutFilterChange(filter: LentOutFilter) {
+        _filters.value = _filters.value.copy(lentOut = filter)
     }
 
     fun onTagFilterToggle(tagId: String) {
@@ -454,6 +481,18 @@ class InventoryViewModel @Inject constructor(
     fun deleteGame(gameId: String) {
         viewModelScope.launch {
             repository.deleteGame(gameId)
+        }
+    }
+
+    fun lendGame(gameId: String, personName: String) {
+        viewModelScope.launch {
+            repository.lendGame(gameId, personName)
+        }
+    }
+
+    fun markLentGameReturned(gameId: String) {
+        viewModelScope.launch {
+            repository.markLentGameReturned(gameId)
         }
     }
 }

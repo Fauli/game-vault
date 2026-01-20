@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.PersonPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,9 +23,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.sbebe.boardgames.ui.theme.Mint400
 import ch.sbebe.boardgames.ui.theme.Orange400
+import ch.sbebe.boardgames.ui.theme.Purple400
+import ch.sbebe.boardgames.ui.theme.CategoryTeal
 
 @Composable
 fun GameBadge(
@@ -53,7 +58,9 @@ fun GameBadge(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = contentColor
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -90,6 +97,42 @@ fun FavoriteBadge(modifier: Modifier = Modifier) {
         backgroundColor = MaterialTheme.colorScheme.primary,
         contentColor = Color.White,
         icon = Icons.Default.Star,
+        modifier = modifier
+    )
+}
+
+/**
+ * Badge shown for games that are currently lent out to someone.
+ * @param personName The name of the person the game is lent to
+ */
+@Composable
+fun LentOutBadge(
+    personName: String,
+    modifier: Modifier = Modifier
+) {
+    GameBadge(
+        text = "@ $personName",
+        backgroundColor = CategoryTeal,
+        contentColor = Color.White,
+        icon = Icons.Default.PersonOff,
+        modifier = modifier
+    )
+}
+
+/**
+ * Badge shown for games that are borrowed from someone.
+ * @param personName The name of the person the game is borrowed from
+ */
+@Composable
+fun BorrowedBadge(
+    personName: String,
+    modifier: Modifier = Modifier
+) {
+    GameBadge(
+        text = "From $personName",
+        backgroundColor = Purple400,
+        contentColor = Color.White,
+        icon = Icons.Default.PersonPin,
         modifier = modifier
     )
 }

@@ -6,7 +6,9 @@ import android.util.Log
 import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.local.CategoryMechanicPair
 import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.LoanDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
+import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.domain.model.Game
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,6 +30,7 @@ import javax.inject.Singleton
 @Singleton
 class GameRepository @Inject constructor(
     private val gameDao: GameDao,
+    private val loanDao: LoanDao,
     private val backupRepository: BackupRepository,
     private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context
@@ -271,6 +274,10 @@ class GameRepository @Inject constructor(
             isExpansion = isExpansion,
             parentGameId = parentGameId,
             parentBggId = parentBggId,
+            lentToPersonName = lentToPersonName,
+            lentAt = lentAt?.let { Instant.ofEpochMilli(it) },
+            borrowedFromPersonName = borrowedFromPersonName,
+            borrowedAt = borrowedAt?.let { Instant.ofEpochMilli(it) },
             createdAt = Instant.ofEpochMilli(createdAt),
             updatedAt = Instant.ofEpochMilli(updatedAt)
         )
@@ -305,6 +312,10 @@ class GameRepository @Inject constructor(
             isExpansion = isExpansion,
             parentGameId = parentGameId,
             parentBggId = parentBggId,
+            lentToPersonName = lentToPersonName,
+            lentAt = lentAt?.toEpochMilli(),
+            borrowedFromPersonName = borrowedFromPersonName,
+            borrowedAt = borrowedAt?.toEpochMilli(),
             createdAt = createdAt.toEpochMilli(),
             updatedAt = Instant.now().toEpochMilli()
         )
@@ -369,6 +380,115 @@ class GameRepository @Inject constructor(
             triggerAutoBackupIfEnabled()
         }
     }
+
+    // ============================================
+    // LOAN TRACKING METHODS
+    // ============================================
+
+    /**
+     * Mark a game as lent out to someone.
+     * Also records the loan in the history table.
+     * @param gameId The ID of the game to lend
+     * @param personName The name of the person borrowing the game
+     */
+    suspend fun lendGame(gameId: String, personName: String) {
+        val now = System.currentTimeMillis()
+        gameDao.updateLentStatus(gameId, personName, now)
+        // Record in loan history
+        loanDao.insertLoan(
+            LoanEntity(
+                gameId = gameId,
+                loanType = LoanEntity.LOAN_TYPE_LENT,
+                personName = personName,
+                startedAt = now
+            )
+        )
+        triggerAutoBackupIfEnabled()
+    }
+
+    /**
+     * Mark a lent game as returned.
+     * Also updates the loan history record.
+     * @param gameId The ID of the game being returned
+     */
+    suspend fun markLentGameReturned(gameId: String) {
+        // Mark the active loan as returned in history
+        val activeLoan = loanDao.getActiveLoanForGame(gameId)
+        activeLoan?.let {
+            loanDao.markLoanReturned(it.id, System.currentTimeMillis())
+        }
+        gameDao.updateLentStatus(gameId, null, null)
+        triggerAutoBackupIfEnabled()
+    }
+
+    /**
+     * Mark a game as borrowed from someone.
+     * Also records the loan in the history table.
+     * @param gameId The ID of the game
+     * @param personName The name of the person the game was borrowed from
+     */
+    suspend fun borrowGame(gameId: String, personName: String) {
+        val now = System.currentTimeMillis()
+        gameDao.updateBorrowedStatus(gameId, personName, now)
+        // Record in loan history
+        loanDao.insertLoan(
+            LoanEntity(
+                gameId = gameId,
+                loanType = LoanEntity.LOAN_TYPE_BORROWED,
+                personName = personName,
+                startedAt = now
+            )
+        )
+        triggerAutoBackupIfEnabled()
+    }
+
+    /**
+     * Mark a borrowed game as returned.
+     * Also updates the loan history record.
+     * @param gameId The ID of the borrowed game
+     */
+    suspend fun markBorrowedGameReturned(gameId: String) {
+        // Mark the active loan as returned in history
+        val activeLoan = loanDao.getActiveLoanForGame(gameId)
+        activeLoan?.let {
+            loanDao.markLoanReturned(it.id, System.currentTimeMillis())
+        }
+        gameDao.updateBorrowedStatus(gameId, null, null)
+        triggerAutoBackupIfEnabled()
+    }
+
+    /**
+     * Get all games that are currently lent out.
+     */
+    fun getLentOutGames(): Flow<List<Game>> {
+        return gameDao.getLentOutGames().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    /**
+     * Get the count of games currently lent out.
+     */
+    fun getLentOutCount(): Flow<Int> = gameDao.getLentOutCount()
+
+    /**
+     * Get all games that are currently borrowed.
+     */
+    fun getBorrowedGames(): Flow<List<Game>> {
+        return gameDao.getBorrowedGames().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    /**
+     * Get the count of games currently borrowed.
+     */
+    fun getBorrowedCount(): Flow<Int> = gameDao.getBorrowedCount()
+
+    /**
+     * Get the count of inventory games that are at home (not lent out).
+     */
+    fun getAtHomeCount(): Flow<Int> = gameDao.getAtHomeCount()
 
     // Stats methods
     fun getTotalGameCount(): Flow<Int> = gameDao.getTotalGameCount()

@@ -56,6 +56,12 @@ data class GameEntity(
     val isExpansion: Boolean = false,
     val parentGameId: String? = null,
     val parentBggId: Int? = null,
+    // Loan tracking - for owned games lent to others
+    val lentToPersonName: String? = null,
+    val lentAt: Long? = null,
+    // Loan tracking - for borrowed games (typically seen elsewhere)
+    val borrowedFromPersonName: String? = null,
+    val borrowedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

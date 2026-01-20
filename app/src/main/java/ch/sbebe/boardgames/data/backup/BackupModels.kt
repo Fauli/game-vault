@@ -5,12 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class BackupData(
-    val version: Int = 2,  // Bumped version for new format
+    val version: Int = 3,  // Bumped version for loan tracking
     val exportedAt: Long = System.currentTimeMillis(),
     val games: List<GameBackup>,
     val tags: List<TagBackup> = emptyList(),
     val gameTags: List<GameTagBackup> = emptyList(),
-    val playSessions: List<PlaySessionBackup> = emptyList()
+    val playSessions: List<PlaySessionBackup> = emptyList(),
+    val loans: List<LoanBackup> = emptyList()
 )
 
 @Serializable
@@ -43,6 +44,10 @@ data class GameBackup(
     val isExpansion: Boolean = false,
     val parentGameId: String? = null,
     val parentBggId: Int? = null,
+    val lentToPersonName: String? = null,
+    val lentAt: Long? = null,
+    val borrowedFromPersonName: String? = null,
+    val borrowedAt: Long? = null,
     val createdAt: Long,
     val updatedAt: Long
 )
@@ -72,4 +77,16 @@ data class PlaySessionBackup(
     val notes: String? = null,
     val durationMinutes: Int? = null,
     val createdAt: Long
+)
+
+@Serializable
+data class LoanBackup(
+    val id: String,
+    val gameId: String,
+    val loanType: String,
+    val personName: String,
+    val startedAt: Long,
+    val returnedAt: Long? = null,
+    val isActive: Boolean = true,
+    val notes: String? = null
 )

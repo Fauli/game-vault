@@ -9,6 +9,7 @@ import ch.sbebe.boardgames.data.local.entity.BggCacheEntity
 import ch.sbebe.boardgames.data.local.entity.BggSearchCacheEntity
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
+import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
 import ch.sbebe.boardgames.data.local.entity.ScanDetectionEntity
 import ch.sbebe.boardgames.data.local.entity.ScanImageEntity
@@ -25,9 +26,10 @@ import ch.sbebe.boardgames.data.local.entity.TagEntity
         BggCacheEntity::class,
         BggSearchCacheEntity::class,
         TagEntity::class,
-        GameTagCrossRef::class
+        GameTagCrossRef::class,
+        LoanEntity::class
     ],
-    version = 20,
+    version = 21,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -37,6 +39,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun scanDao(): ScanDao
     abstract fun bggCacheDao(): BggCacheDao
     abstract fun tagDao(): TagDao
+    abstract fun loanDao(): LoanDao
 
     companion object {
         @Volatile
@@ -62,7 +65,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_16_17,
                         MIGRATION_17_18,
                         MIGRATION_18_19,
-                        MIGRATION_19_20
+                        MIGRATION_19_20,
+                        MIGRATION_20_21
                     )
                     .fallbackToDestructiveMigration()
                     .build()

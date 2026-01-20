@@ -298,11 +298,12 @@ class BackupSerializationTest {
         val restored = json.decodeFromString<BackupData>(jsonString)
 
         // Assert
-        assertThat(restored.version).isEqualTo(2)
+        assertThat(restored.version).isEqualTo(3)
         assertThat(restored.games).isEmpty()
         assertThat(restored.tags).isEmpty()
         assertThat(restored.gameTags).isEmpty()
         assertThat(restored.playSessions).isEmpty()
+        assertThat(restored.loans).isEmpty()
     }
 
     @Test
@@ -319,6 +320,7 @@ class BackupSerializationTest {
         assertThat(restored.tags).hasSize(original.tags.size)
         assertThat(restored.gameTags).hasSize(original.gameTags.size)
         assertThat(restored.playSessions).hasSize(original.playSessions.size)
+        assertThat(restored.loans).hasSize(original.loans.size)
 
         // Verify game relationships are preserved
         val restoredGame = restored.games.first()
@@ -328,14 +330,14 @@ class BackupSerializationTest {
     @Test
     fun `should preserve backup version number`() {
         // Arrange
-        val original = aBackupData(version = 2)
+        val original = aBackupData(version = 3)
 
         // Act
         val jsonString = json.encodeToString(original)
         val restored = json.decodeFromString<BackupData>(jsonString)
 
         // Assert
-        assertThat(restored.version).isEqualTo(2)
+        assertThat(restored.version).isEqualTo(3)
     }
 
     @Test

@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
+import ch.sbebe.boardgames.ui.components.BorrowedBadge
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
 import ch.sbebe.boardgames.ui.components.StarRating
 import ch.sbebe.boardgames.ui.components.OfflineBanner
@@ -510,6 +511,11 @@ private fun SeenElsewhereGameItem(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+
+                    // Show borrowed badge if game is borrowed from someone
+                    game.borrowedFromPersonName?.let { personName ->
+                        BorrowedBadge(personName = personName)
                     }
                 }
 

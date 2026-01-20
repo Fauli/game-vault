@@ -5,9 +5,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import ch.sbebe.boardgames.data.local.GameDao
+import ch.sbebe.boardgames.data.local.LoanDao
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.TagDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
+import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
 import ch.sbebe.boardgames.data.local.entity.TagEntity
@@ -30,6 +32,7 @@ class BackupRepository @Inject constructor(
     private val gameDao: GameDao,
     private val tagDao: TagDao,
     private val playSessionDao: PlaySessionDao,
+    private val loanDao: LoanDao,
     private val json: Json,
     private val settingsRepository: SettingsRepository
 ) {
@@ -37,7 +40,7 @@ class BackupRepository @Inject constructor(
         private const val TAG = "BackupRepository"
         private const val BACKUP_FILE_NAME = "gamevault_backup.json"
         private const val BACKUP_DEBOUNCE_MS = 30_000L  // 30 seconds
-        private const val CURRENT_BACKUP_VERSION = 2
+        private const val CURRENT_BACKUP_VERSION = 3
     }
 
     private val backupMutex = Mutex()
@@ -76,6 +79,10 @@ class BackupRepository @Inject constructor(
                     isExpansion = entity.isExpansion,
                     parentGameId = entity.parentGameId,
                     parentBggId = entity.parentBggId,
+                    lentToPersonName = entity.lentToPersonName,
+                    lentAt = entity.lentAt,
+                    borrowedFromPersonName = entity.borrowedFromPersonName,
+                    borrowedAt = entity.borrowedAt,
                     createdAt = entity.createdAt,
                     updatedAt = entity.updatedAt
                 )
@@ -117,12 +124,28 @@ class BackupRepository @Inject constructor(
                 )
             }
 
+            // Export loans history
+            val loans = loanDao.getAllLoans().first()
+            val backupLoans = loans.map { entity ->
+                LoanBackup(
+                    id = entity.id,
+                    gameId = entity.gameId,
+                    loanType = entity.loanType,
+                    personName = entity.personName,
+                    startedAt = entity.startedAt,
+                    returnedAt = entity.returnedAt,
+                    isActive = entity.isActive,
+                    notes = entity.notes
+                )
+            }
+
             val backup = BackupData(
                 version = CURRENT_BACKUP_VERSION,
                 games = backupGames,
                 tags = backupTags,
                 gameTags = backupGameTags,
-                playSessions = backupPlaySessions
+                playSessions = backupPlaySessions,
+                loans = backupLoans
             )
             val jsonString = json.encodeToString(backup)
             Result.success(jsonString)
@@ -242,7 +265,21 @@ class BackupRepository @Inject constructor(
                 }
             }
 
-            Log.d(TAG, "Import complete: games=$gamesImported/$gamesSkipped/$gamesUpdated, tags=$tagsImported, gameTags=$gameTagsImported, playSessions=$playSessionsImported")
+            // Import loans history
+            var loansImported = 0
+            for (loanBackup in backup.loans) {
+                // Check if the game exists
+                val gameExists = gameDao.getGameById(loanBackup.gameId) != null
+                if (gameExists) {
+                    val existingLoan = loanDao.getLoanById(loanBackup.id)
+                    if (existingLoan == null) {
+                        loanDao.insertLoan(loanBackup.toEntity())
+                        loansImported++
+                    }
+                }
+            }
+
+            Log.d(TAG, "Import complete: games=$gamesImported/$gamesSkipped/$gamesUpdated, tags=$tagsImported, gameTags=$gameTagsImported, playSessions=$playSessionsImported, loans=$loansImported")
 
             Result.success(ImportResult(
                 imported = gamesImported,
@@ -250,7 +287,8 @@ class BackupRepository @Inject constructor(
                 updated = gamesUpdated,
                 tagsImported = tagsImported,
                 gameTagsImported = gameTagsImported,
-                playSessionsImported = playSessionsImported
+                playSessionsImported = playSessionsImported,
+                loansImported = loansImported
             ))
         } catch (e: Exception) {
             Result.failure(e)
@@ -283,6 +321,10 @@ class BackupRepository @Inject constructor(
             isExpansion = backup.isExpansion || existing.isExpansion,
             parentGameId = backup.parentGameId ?: existing.parentGameId,
             parentBggId = backup.parentBggId ?: existing.parentBggId,
+            lentToPersonName = backup.lentToPersonName ?: existing.lentToPersonName,
+            lentAt = backup.lentAt ?: existing.lentAt,
+            borrowedFromPersonName = backup.borrowedFromPersonName ?: existing.borrowedFromPersonName,
+            borrowedAt = backup.borrowedAt ?: existing.borrowedAt,
             updatedAt = System.currentTimeMillis()
         )
     }
@@ -315,6 +357,10 @@ class BackupRepository @Inject constructor(
         isExpansion = isExpansion,
         parentGameId = parentGameId,
         parentBggId = parentBggId,
+        lentToPersonName = lentToPersonName,
+        lentAt = lentAt,
+        borrowedFromPersonName = borrowedFromPersonName,
+        borrowedAt = borrowedAt,
         createdAt = createdAt,
         updatedAt = updatedAt
     )
@@ -336,6 +382,17 @@ class BackupRepository @Inject constructor(
         notes = notes,
         durationMinutes = durationMinutes,
         createdAt = createdAt
+    )
+
+    private fun LoanBackup.toEntity() = LoanEntity(
+        id = id,
+        gameId = gameId,
+        loanType = loanType,
+        personName = personName,
+        startedAt = startedAt,
+        returnedAt = returnedAt,
+        isActive = isActive,
+        notes = notes
     )
 
     // Auto-backup methods
@@ -374,7 +431,7 @@ class BackupRepository @Inject constructor(
                 settingsRepository.setLastBackupTimestamp(now)
 
                 val backup = json.decodeFromString<BackupData>(jsonString)
-                Log.d(TAG, "Auto-backup completed: ${backup.games.size} games, ${backup.tags.size} tags, ${backup.playSessions.size} play sessions")
+                Log.d(TAG, "Auto-backup completed: ${backup.games.size} games, ${backup.tags.size} tags, ${backup.playSessions.size} play sessions, ${backup.loans.size} loans")
                 Result.success(backup.games.size)
             } catch (e: Exception) {
                 Log.e(TAG, "Auto-backup failed", e)
@@ -537,5 +594,6 @@ data class ImportResult(
     val updated: Int,
     val tagsImported: Int = 0,
     val gameTagsImported: Int = 0,
-    val playSessionsImported: Int = 0
+    val playSessionsImported: Int = 0,
+    val loansImported: Int = 0
 )

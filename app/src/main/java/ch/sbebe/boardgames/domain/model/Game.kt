@@ -30,9 +30,25 @@ data class Game(
     val isExpansion: Boolean = false,
     val parentGameId: String? = null,
     val parentBggId: Int? = null,
+    // Loan tracking - for owned games lent to others
+    val lentToPersonName: String? = null,
+    val lentAt: Instant? = null,
+    // Loan tracking - for borrowed games (typically seen elsewhere)
+    val borrowedFromPersonName: String? = null,
+    val borrowedAt: Instant? = null,
     val createdAt: Instant,
     val updatedAt: Instant
 ) {
+    /**
+     * Whether this game is currently lent out to someone.
+     */
+    val isLentOut: Boolean get() = lentToPersonName != null
+
+    /**
+     * Whether this game is currently borrowed from someone.
+     */
+    val isBorrowed: Boolean get() = borrowedFromPersonName != null
+
     /**
      * Returns a formatted string for player count display.
      * Examples: "2-4 players", "1 player", "2+ players"

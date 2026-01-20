@@ -114,8 +114,18 @@ data class GameDetailState(
     val isAddingExpansion: Boolean = false,
     // Share state
     val isGeneratingShareImage: Boolean = false,
-    val shareImageUri: Uri? = null
+    val shareImageUri: Uri? = null,
+    // Loan tracking state
+    val lentToPersonName: String? = null,
+    val lentAt: java.time.Instant? = null,
+    val borrowedFromPersonName: String? = null,
+    val borrowedAt: java.time.Instant? = null,
+    val showLendDialog: Boolean = false,
+    val showReturnBorrowedDialog: Boolean = false
 ) {
+    val isLentOut: Boolean get() = lentToPersonName != null
+    val isBorrowed: Boolean get() = borrowedFromPersonName != null
+
     val lastPlayedDisplay: String
         get() {
             if (lastPlayedAt == null) return "Never"
@@ -326,7 +336,11 @@ class GameDetailViewModel @Inject constructor(
                             localBggImagePath = game.localBggImagePath,
                             isExpansion = game.isExpansion,
                             parentBggId = game.parentBggId,
-                            parentGameId = game.parentGameId
+                            parentGameId = game.parentGameId,
+                            lentToPersonName = game.lentToPersonName,
+                            lentAt = game.lentAt,
+                            borrowedFromPersonName = game.borrowedFromPersonName,
+                            borrowedAt = game.borrowedAt
                         )
                     }
                     // Load parent game info if this is an expansion
@@ -1147,5 +1161,171 @@ class GameDetailViewModel @Inject constructor(
 
     fun clearShareUri() {
         _state.update { it.copy(shareImageUri = null) }
+    }
+
+    // Loan tracking methods
+    fun showLendDialog() {
+        _state.update { it.copy(showLendDialog = true) }
+    }
+
+    fun hideLendDialog() {
+        _state.update { it.copy(showLendDialog = false) }
+    }
+
+    fun lendGame(personName: String) {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            val now = java.time.Instant.now()
+            repository.lendGame(gameId, personName)
+            _state.update {
+                it.copy(
+                    lentToPersonName = personName,
+                    lentAt = now,
+                    showLendDialog = false
+                )
+            }
+            // Update existingGame to reflect the change
+            existingGame = existingGame?.copy(
+                lentToPersonName = personName,
+                lentAt = now
+            )
+        }
+    }
+
+    fun markLentGameReturned() {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            repository.markLentGameReturned(gameId)
+            _state.update {
+                it.copy(
+                    lentToPersonName = null,
+                    lentAt = null
+                )
+            }
+            existingGame = existingGame?.copy(
+                lentToPersonName = null,
+                lentAt = null
+            )
+        }
+    }
+
+    fun showReturnBorrowedDialog() {
+        _state.update { it.copy(showReturnBorrowedDialog = true) }
+    }
+
+    fun hideReturnBorrowedDialog() {
+        _state.update { it.copy(showReturnBorrowedDialog = false) }
+    }
+
+    /**
+     * Return a borrowed game and keep it in Seen Elsewhere.
+     */
+    fun returnBorrowedGameKeepSeenElsewhere() {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            repository.markBorrowedGameReturned(gameId)
+            _state.update {
+                it.copy(
+                    borrowedFromPersonName = null,
+                    borrowedAt = null,
+                    showReturnBorrowedDialog = false
+                )
+            }
+            existingGame = existingGame?.copy(
+                borrowedFromPersonName = null,
+                borrowedAt = null
+            )
+        }
+    }
+
+    /**
+     * Return a borrowed game and move it to the wishlist.
+     */
+    fun returnBorrowedGameMoveToWishlist() {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            repository.markBorrowedGameReturned(gameId)
+            repository.moveToWishlist(gameId)
+            _state.update {
+                it.copy(
+                    borrowedFromPersonName = null,
+                    borrowedAt = null,
+                    isSeenElsewhereMode = false,
+                    isWishlistMode = true,
+                    showReturnBorrowedDialog = false
+                )
+            }
+            existingGame = existingGame?.copy(
+                borrowedFromPersonName = null,
+                borrowedAt = null,
+                isSeenElsewhere = false,
+                isWishlist = true
+            )
+        }
+    }
+
+    /**
+     * Return a borrowed game and move it to the inventory (user bought it).
+     */
+    fun returnBorrowedGameMoveToInventory() {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            repository.markBorrowedGameReturned(gameId)
+            repository.moveToInventory(gameId)
+            _state.update {
+                it.copy(
+                    borrowedFromPersonName = null,
+                    borrowedAt = null,
+                    isSeenElsewhereMode = false,
+                    isWishlistMode = false,
+                    showReturnBorrowedDialog = false
+                )
+            }
+            existingGame = existingGame?.copy(
+                borrowedFromPersonName = null,
+                borrowedAt = null,
+                isSeenElsewhere = false,
+                isWishlist = false
+            )
+        }
+    }
+
+    /**
+     * Return a borrowed game and delete it from the collection.
+     */
+    fun returnBorrowedGameAndDelete() {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            repository.markBorrowedGameReturned(gameId)
+            repository.deleteGame(gameId)
+            _state.update {
+                it.copy(showReturnBorrowedDialog = false)
+            }
+        }
+    }
+
+    fun borrowGame(personName: String) {
+        if (gameId == null || gameId == "new") return
+
+        viewModelScope.launch {
+            val now = java.time.Instant.now()
+            repository.borrowGame(gameId, personName)
+            _state.update {
+                it.copy(
+                    borrowedFromPersonName = personName,
+                    borrowedAt = now
+                )
+            }
+            existingGame = existingGame?.copy(
+                borrowedFromPersonName = personName,
+                borrowedAt = now
+            )
+        }
     }
 }

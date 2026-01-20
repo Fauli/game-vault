@@ -2,6 +2,7 @@ package ch.sbebe.boardgames.data.backup
 
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
+import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
 import ch.sbebe.boardgames.data.local.entity.TagEntity
 import java.util.UUID
@@ -48,6 +49,10 @@ object BackupTestData {
         isExpansion: Boolean = false,
         parentGameId: String? = null,
         parentBggId: Int? = null,
+        lentToPersonName: String? = null,
+        lentAt: Long? = null,
+        borrowedFromPersonName: String? = null,
+        borrowedAt: Long? = null,
         createdAt: Long = DEFAULT_CREATED_AT,
         updatedAt: Long = DEFAULT_UPDATED_AT
     ) = GameBackup(
@@ -77,6 +82,10 @@ object BackupTestData {
         isExpansion = isExpansion,
         parentGameId = parentGameId,
         parentBggId = parentBggId,
+        lentToPersonName = lentToPersonName,
+        lentAt = lentAt,
+        borrowedFromPersonName = borrowedFromPersonName,
+        borrowedAt = borrowedAt,
         createdAt = createdAt,
         updatedAt = updatedAt
     )
@@ -111,6 +120,10 @@ object BackupTestData {
         isExpansion: Boolean = false,
         parentGameId: String? = null,
         parentBggId: Int? = null,
+        lentToPersonName: String? = null,
+        lentAt: Long? = null,
+        borrowedFromPersonName: String? = null,
+        borrowedAt: Long? = null,
         createdAt: Long = DEFAULT_CREATED_AT,
         updatedAt: Long = DEFAULT_UPDATED_AT
     ) = GameEntity(
@@ -140,6 +153,10 @@ object BackupTestData {
         isExpansion = isExpansion,
         parentGameId = parentGameId,
         parentBggId = parentBggId,
+        lentToPersonName = lentToPersonName,
+        lentAt = lentAt,
+        borrowedFromPersonName = borrowedFromPersonName,
+        borrowedAt = borrowedAt,
         createdAt = createdAt,
         updatedAt = updatedAt
     )
@@ -247,22 +264,70 @@ object BackupTestData {
     )
 
     /**
+     * Creates a LoanBackup with sensible defaults.
+     */
+    fun aLoanBackup(
+        id: String = UUID.randomUUID().toString(),
+        gameId: String,
+        loanType: String = LoanEntity.LOAN_TYPE_LENT,
+        personName: String = "John",
+        startedAt: Long = DEFAULT_CREATED_AT,
+        returnedAt: Long? = null,
+        isActive: Boolean = true,
+        notes: String? = null
+    ) = LoanBackup(
+        id = id,
+        gameId = gameId,
+        loanType = loanType,
+        personName = personName,
+        startedAt = startedAt,
+        returnedAt = returnedAt,
+        isActive = isActive,
+        notes = notes
+    )
+
+    /**
+     * Creates a LoanEntity with sensible defaults.
+     */
+    fun aLoanEntity(
+        id: String = UUID.randomUUID().toString(),
+        gameId: String,
+        loanType: String = LoanEntity.LOAN_TYPE_LENT,
+        personName: String = "John",
+        startedAt: Long = DEFAULT_CREATED_AT,
+        returnedAt: Long? = null,
+        isActive: Boolean = true,
+        notes: String? = null
+    ) = LoanEntity(
+        id = id,
+        gameId = gameId,
+        loanType = loanType,
+        personName = personName,
+        startedAt = startedAt,
+        returnedAt = returnedAt,
+        isActive = isActive,
+        notes = notes
+    )
+
+    /**
      * Creates a complete BackupData with optional components.
      */
     fun aBackupData(
-        version: Int = 2,
+        version: Int = 3,
         exportedAt: Long = System.currentTimeMillis(),
         games: List<GameBackup> = emptyList(),
         tags: List<TagBackup> = emptyList(),
         gameTags: List<GameTagBackup> = emptyList(),
-        playSessions: List<PlaySessionBackup> = emptyList()
+        playSessions: List<PlaySessionBackup> = emptyList(),
+        loans: List<LoanBackup> = emptyList()
     ) = BackupData(
         version = version,
         exportedAt = exportedAt,
         games = games,
         tags = tags,
         gameTags = gameTags,
-        playSessions = playSessions
+        playSessions = playSessions,
+        loans = loans
     )
 
     // Pre-built test scenarios
@@ -357,7 +422,7 @@ object BackupTestData {
     )
 
     /**
-     * Creates a comprehensive backup with multiple games, tags, and relationships.
+     * Creates a comprehensive backup with multiple games, tags, relationships, and loans.
      */
     fun aComprehensiveBackup(): BackupData {
         val game1Id = "game-1"
@@ -381,7 +446,35 @@ object BackupTestData {
             playSessions = listOf(
                 aPlaySessionBackup(gameId = game1Id, playerCount = 4, winner = "Alice"),
                 aPlaySessionBackup(gameId = game1Id, playerCount = 3, winner = "Bob")
+            ),
+            loans = listOf(
+                aLoanBackup(gameId = game1Id, personName = "Alice", loanType = LoanEntity.LOAN_TYPE_LENT)
             )
         )
     }
+
+    /**
+     * A game that is currently lent out.
+     */
+    fun aLentOutGameBackup(id: String = "lent-1") = aGameBackup(
+        id = id,
+        title = "Lent Game",
+        normalizedTitle = "lent game",
+        bggId = 12345,
+        lentToPersonName = "Bob",
+        lentAt = DEFAULT_CREATED_AT
+    )
+
+    /**
+     * A game that was borrowed from someone.
+     */
+    fun aBorrowedGameBackup(id: String = "borrowed-1") = aGameBackup(
+        id = id,
+        title = "Borrowed Game",
+        normalizedTitle = "borrowed game",
+        bggId = 54321,
+        isSeenElsewhere = true,
+        borrowedFromPersonName = "Alice",
+        borrowedAt = DEFAULT_CREATED_AT
+    )
 }

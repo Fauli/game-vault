@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.AlertDialog
@@ -98,6 +99,8 @@ import ch.sbebe.boardgames.domain.model.Tag
 import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
+import ch.sbebe.boardgames.ui.components.LendGameDialog
+import ch.sbebe.boardgames.ui.theme.CategoryTeal
 import ch.sbebe.boardgames.ui.components.OfflineBanner
 import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
@@ -137,8 +140,10 @@ fun InventoryScreen(
     var showTagMenu by remember { mutableStateOf(false) }
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showMechanicMenu by remember { mutableStateOf(false) }
+    var showLentOutMenu by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var gameToToggle by remember { mutableStateOf<Game?>(null) }
+    var gameToLend by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -596,6 +601,72 @@ fun InventoryScreen(
                     }
                 }
 
+                // Lent Out filter (only show if there are lent out games)
+                if (filterCounts.lentOutCount > 0) {
+                    item {
+                        Box {
+                            FilterChip(
+                                selected = filters.lentOut != LentOutFilter.ALL,
+                                onClick = { showLentOutMenu = true },
+                                label = {
+                                    Text(
+                                        if (filters.lentOut != LentOutFilter.ALL)
+                                            filters.lentOut.label
+                                        else
+                                            "Lent Out"
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.PersonOff,
+                                        contentDescription = "Lent Out",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                trailingIcon = if (filters.lentOut != LentOutFilter.ALL) {
+                                    {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Clear filter",
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { viewModel.onLentOutFilterChange(LentOutFilter.ALL) }
+                                        )
+                                    }
+                                } else null
+                            )
+                            DropdownMenu(
+                                expanded = showLentOutMenu,
+                                onDismissRequest = { showLentOutMenu = false }
+                            ) {
+                                LentOutFilter.entries.filter { it != LentOutFilter.ALL }.forEach { filter ->
+                                    val gameCount = when (filter) {
+                                        LentOutFilter.LENT_OUT -> filterCounts.lentOutCount
+                                        LentOutFilter.NOT_LENT -> filterCounts.atHomeCount
+                                        else -> 0
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("${filter.label} ($gameCount)") },
+                                        onClick = {
+                                            viewModel.onLentOutFilterChange(filter)
+                                            showLentOutMenu = false
+                                        },
+                                        trailingIcon = {
+                                            if (filters.lentOut == filter) {
+                                                Icon(
+                                                    Icons.Default.Check,
+                                                    contentDescription = "Selected",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Tag filter
                 if (allTags.isNotEmpty()) {
                     item {
@@ -915,6 +986,18 @@ fun InventoryScreen(
             }
         )
     }
+
+    // Lend game dialog
+    gameToLend?.let { game ->
+        LendGameDialog(
+            gameTitle = game.title,
+            onConfirm = { personName ->
+                viewModel.lendGame(game.id, personName)
+                gameToLend = null
+            },
+            onDismiss = { gameToLend = null }
+        )
+    }
 }
 
 /**
@@ -946,14 +1029,28 @@ fun InventoryContent(
     var showTagMenu by remember { mutableStateOf(false) }
     var showCategoryMenu by remember { mutableStateOf(false) }
     var showMechanicMenu by remember { mutableStateOf(false) }
+    var showLentOutMenu by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var gameToToggle by remember { mutableStateOf<Game?>(null) }
+    var gameToLend by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
     val listState = rememberLazyListState()
 
     // Scroll to top when filters, search query, or sort order change
     LaunchedEffect(filters, searchQuery, sortOrder) {
         listState.scrollToItem(0)
+    }
+
+    // Lend game dialog
+    gameToLend?.let { game ->
+        LendGameDialog(
+            gameTitle = game.title,
+            onConfirm = { personName ->
+                viewModel.lendGame(game.id, personName)
+                gameToLend = null
+            },
+            onDismiss = { gameToLend = null }
+        )
     }
 
     // Toggle played confirmation dialog
@@ -1334,6 +1431,72 @@ fun InventoryContent(
                                     }
                                 }
                             )
+                        }
+                    }
+                }
+            }
+
+            // Lent Out filter (only show if there are lent out games)
+            if (filterCounts.lentOutCount > 0) {
+                item {
+                    Box {
+                        FilterChip(
+                            selected = filters.lentOut != LentOutFilter.ALL,
+                            onClick = { showLentOutMenu = true },
+                            label = {
+                                Text(
+                                    if (filters.lentOut != LentOutFilter.ALL)
+                                        filters.lentOut.label
+                                    else
+                                        "Lent Out"
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.PersonOff,
+                                    contentDescription = "Lent Out",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = if (filters.lentOut != LentOutFilter.ALL) {
+                                {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear filter",
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { viewModel.onLentOutFilterChange(LentOutFilter.ALL) }
+                                    )
+                                }
+                            } else null
+                        )
+                        DropdownMenu(
+                            expanded = showLentOutMenu,
+                            onDismissRequest = { showLentOutMenu = false }
+                        ) {
+                            LentOutFilter.entries.filter { it != LentOutFilter.ALL }.forEach { filter ->
+                                val gameCount = when (filter) {
+                                    LentOutFilter.LENT_OUT -> filterCounts.lentOutCount
+                                    LentOutFilter.NOT_LENT -> filterCounts.atHomeCount
+                                    else -> 0
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("${filter.label} ($gameCount)") },
+                                    onClick = {
+                                        viewModel.onLentOutFilterChange(filter)
+                                        showLentOutMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (filters.lentOut == filter) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -1845,21 +2008,36 @@ private fun GameListItem(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Star rating row
-                game.myRating?.let { rating ->
+                // Star rating row + lent out info
+                if (game.myRating != null || game.lentToPersonName != null) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        StarRating(
-                            rating = rating,
-                            starSize = 14.dp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "$rating/10",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        // Rating
+                        game.myRating?.let { rating ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StarRating(
+                                    rating = rating,
+                                    starSize = 14.dp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "$rating/10",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        // Lent out info (right after rating)
+                        game.lentToPersonName?.let { personName ->
+                            Text(
+                                text = "@ $personName",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CategoryTeal
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                 }

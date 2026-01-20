@@ -459,6 +459,35 @@ interface GameDao {
 
     @Query("SELECT AVG(weight) FROM games WHERE isWishlist = 0 AND isSeenElsewhere = 0 AND played = 0 AND weight IS NOT NULL")
     fun getAverageWeightOfUnplayed(): Flow<Double?>
+
+    // ============================================
+    // LOAN TRACKING QUERIES
+    // ============================================
+
+    // Lent out games (owned games currently lent to someone)
+    @Query("SELECT * FROM games WHERE isWishlist = 0 AND isSeenElsewhere = 0 AND lentToPersonName IS NOT NULL ORDER BY title ASC")
+    fun getLentOutGames(): Flow<List<GameEntity>>
+
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isSeenElsewhere = 0 AND lentToPersonName IS NOT NULL")
+    fun getLentOutCount(): Flow<Int>
+
+    // Borrowed games (typically in seen elsewhere, borrowed from someone)
+    @Query("SELECT * FROM games WHERE borrowedFromPersonName IS NOT NULL ORDER BY title ASC")
+    fun getBorrowedGames(): Flow<List<GameEntity>>
+
+    @Query("SELECT COUNT(*) FROM games WHERE borrowedFromPersonName IS NOT NULL")
+    fun getBorrowedCount(): Flow<Int>
+
+    // At home games (inventory games not lent out)
+    @Query("SELECT COUNT(*) FROM games WHERE isWishlist = 0 AND isSeenElsewhere = 0 AND lentToPersonName IS NULL")
+    fun getAtHomeCount(): Flow<Int>
+
+    // Update loan status
+    @Query("UPDATE games SET lentToPersonName = :personName, lentAt = :lentAt, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateLentStatus(gameId: String, personName: String?, lentAt: Long?, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE games SET borrowedFromPersonName = :personName, borrowedAt = :borrowedAt, updatedAt = :updatedAt WHERE id = :gameId")
+    suspend fun updateBorrowedStatus(gameId: String, personName: String?, borrowedAt: Long?, updatedAt: Long = System.currentTimeMillis())
 }
 
 data class CategoryMechanicPair(
