@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
 data class LogPlayInput(
+    val sessionId: String?, // Non-null when editing an existing session
     val playerCount: Int?,
     val players: String,
     val winner: String,
@@ -52,17 +53,28 @@ data class LogPlayInput(
     val durationMinutes: Int?
 )
 
+data class PlaySessionEditData(
+    val id: String,
+    val playerCount: Int?,
+    val players: List<String>,
+    val winner: String?,
+    val notes: String?,
+    val durationMinutes: Int?
+)
+
 @Composable
 fun LogPlayDialog(
     gameTitle: String,
+    existingSession: PlaySessionEditData? = null,
     onDismiss: () -> Unit,
     onConfirm: (LogPlayInput) -> Unit
 ) {
-    var playerCount by remember { mutableIntStateOf(2) }
-    var players by remember { mutableStateOf("") }
-    var winner by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var durationText by remember { mutableStateOf("") }
+    val isEditMode = existingSession != null
+    var playerCount by remember { mutableIntStateOf(existingSession?.playerCount ?: 2) }
+    var players by remember { mutableStateOf(existingSession?.players?.joinToString(", ") ?: "") }
+    var winner by remember { mutableStateOf(existingSession?.winner ?: "") }
+    var notes by remember { mutableStateOf(existingSession?.notes ?: "") }
+    var durationText by remember { mutableStateOf(existingSession?.durationMinutes?.toString() ?: "") }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -78,7 +90,7 @@ fun LogPlayDialog(
             ) {
                 // Header
                 Text(
-                    text = "Log Play",
+                    text = if (isEditMode) "Edit Play" else "Log Play",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -249,6 +261,7 @@ fun LogPlayDialog(
                         onClick = {
                             onConfirm(
                                 LogPlayInput(
+                                    sessionId = existingSession?.id,
                                     playerCount = playerCount,
                                     players = players.trim(),
                                     winner = winner.trim(),
@@ -259,7 +272,7 @@ fun LogPlayDialog(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Log Play")
+                        Text(if (isEditMode) "Save" else "Log Play")
                     }
                 }
             }

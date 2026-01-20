@@ -210,11 +210,23 @@ fun GameDetailScreen(
 
     // Log Play Dialog
     if (state.showLogPlayDialog) {
+        val editData = state.sessionToEdit?.let { session ->
+            PlaySessionEditData(
+                id = session.id,
+                playerCount = session.playerCount,
+                players = session.players,
+                winner = session.winner,
+                notes = session.notes,
+                durationMinutes = session.durationMinutes
+            )
+        }
         LogPlayDialog(
             gameTitle = state.title,
+            existingSession = editData,
             onDismiss = viewModel::hideLogPlayDialog,
             onConfirm = { input ->
                 viewModel.logPlay(
+                    sessionId = input.sessionId,
                     playerCount = input.playerCount,
                     players = input.players,
                     winner = input.winner,
@@ -930,6 +942,7 @@ fun GameDetailScreen(
                         PlayHistorySection(
                             playSessions = state.playSessions,
                             totalPlays = state.totalPlayCount,
+                            onEditSession = viewModel::startEditSession,
                             onDeleteSession = viewModel::deletePlaySession,
                             modifier = Modifier.padding(16.dp)
                         )
@@ -1403,6 +1416,7 @@ fun GameDetailScreen(
                             PlayHistorySection(
                                 playSessions = state.playSessions,
                                 totalPlays = state.totalPlayCount,
+                                onEditSession = viewModel::startEditSession,
                                 onDeleteSession = viewModel::deletePlaySession,
                                 modifier = Modifier.padding(16.dp)
                             )

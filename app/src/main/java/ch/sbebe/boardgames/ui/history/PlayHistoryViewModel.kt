@@ -3,6 +3,7 @@ package ch.sbebe.boardgames.ui.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
+import ch.sbebe.boardgames.domain.model.PlaySession
 import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
 import ch.sbebe.boardgames.navigation.LabeledSortOrder
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +30,8 @@ data class PlayHistoryState(
     val sessions: List<PlaySessionWithGameInfo> = emptyList(),
     val searchQuery: String = "",
     val sortOrder: PlayHistorySortOrder = PlayHistorySortOrder.DATE_NEWEST,
-    val sessionToDelete: PlaySessionWithGameInfo? = null
+    val sessionToDelete: PlaySessionWithGameInfo? = null,
+    val sessionToEdit: PlaySessionWithGameInfo? = null
 )
 
 @HiltViewModel
@@ -45,6 +47,9 @@ class PlayHistoryViewModel @Inject constructor(
 
     private val _sessionToDelete = MutableStateFlow<PlaySessionWithGameInfo?>(null)
     val sessionToDelete: StateFlow<PlaySessionWithGameInfo?> = _sessionToDelete.asStateFlow()
+
+    private val _sessionToEdit = MutableStateFlow<PlaySessionWithGameInfo?>(null)
+    val sessionToEdit: StateFlow<PlaySessionWithGameInfo?> = _sessionToEdit.asStateFlow()
 
     @OptIn(FlowPreview::class)
     private val debouncedSearchQuery = _searchQuery
@@ -111,6 +116,46 @@ class PlayHistoryViewModel @Inject constructor(
                 playSessionRepository.deletePlaySession(session.id)
                 _sessionToDelete.value = null
             }
+        }
+    }
+
+    fun startEditSession(session: PlaySessionWithGameInfo) {
+        _sessionToEdit.value = session
+    }
+
+    fun cancelEditSession() {
+        _sessionToEdit.value = null
+    }
+
+    fun updatePlaySession(
+        sessionId: String?,
+        playerCount: Int?,
+        players: String,
+        winner: String,
+        notes: String,
+        durationMinutes: Int?
+    ) {
+        val sessionInfo = _sessionToEdit.value ?: return
+        if (sessionId == null) return
+
+        viewModelScope.launch {
+            val playerList = players.split(",")
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+
+            val updatedSession = PlaySession(
+                id = sessionId,
+                gameId = sessionInfo.gameId,
+                playedAt = sessionInfo.playedAt,
+                playerCount = playerCount,
+                players = playerList,
+                winner = winner.ifBlank { null },
+                notes = notes.ifBlank { null },
+                durationMinutes = durationMinutes,
+                createdAt = sessionInfo.createdAt
+            )
+            playSessionRepository.updatePlaySession(updatedSession)
+            _sessionToEdit.value = null
         }
     }
 }

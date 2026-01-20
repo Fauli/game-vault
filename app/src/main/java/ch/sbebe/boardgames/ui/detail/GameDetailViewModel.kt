@@ -88,6 +88,7 @@ data class GameDetailState(
     val playSessions: List<PlaySession> = emptyList(),
     val totalPlayCount: Int = 0,
     val showLogPlayDialog: Boolean = false,
+    val sessionToEdit: PlaySession? = null,
     // Tag state
     val availableTags: List<Tag> = emptyList(),
     val selectedTagIds: Set<String> = emptySet(),
@@ -961,10 +962,15 @@ class GameDetailViewModel @Inject constructor(
     }
 
     fun hideLogPlayDialog() {
-        _state.update { it.copy(showLogPlayDialog = false) }
+        _state.update { it.copy(showLogPlayDialog = false, sessionToEdit = null) }
+    }
+
+    fun startEditSession(session: PlaySession) {
+        _state.update { it.copy(sessionToEdit = session, showLogPlayDialog = true) }
     }
 
     fun logPlay(
+        sessionId: String?,
         playerCount: Int?,
         players: String,
         winner: String,
@@ -979,40 +985,61 @@ class GameDetailViewModel @Inject constructor(
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
 
-                playSessionRepository.createPlaySession(
-                    gameId = gameId,
-                    playerCount = playerCount,
-                    players = playerList,
-                    winner = winner.ifBlank { null },
-                    notes = notes.ifBlank { null },
-                    durationMinutes = durationMinutes
-                )
-
-                // Update lastPlayedAt and played status
-                val now = java.time.Instant.now()
-                _state.update {
-                    it.copy(
-                        showLogPlayDialog = false,
-                        played = true,
-                        lastPlayedAt = now
+                if (sessionId != null) {
+                    // Update existing session
+                    val existingSession = _state.value.sessionToEdit
+                    if (existingSession != null) {
+                        val updatedSession = existingSession.copy(
+                            playerCount = playerCount,
+                            players = playerList,
+                            winner = winner.ifBlank { null },
+                            notes = notes.ifBlank { null },
+                            durationMinutes = durationMinutes
+                        )
+                        playSessionRepository.updatePlaySession(updatedSession)
+                    }
+                } else {
+                    // Create new session
+                    playSessionRepository.createPlaySession(
+                        gameId = gameId,
+                        playerCount = playerCount,
+                        players = playerList,
+                        winner = winner.ifBlank { null },
+                        notes = notes.ifBlank { null },
+                        durationMinutes = durationMinutes
                     )
-                }
 
-                // Also update the game in the database
-                existingGame?.let { game ->
-                    repository.updateGame(
-                        game.copy(
+                    // Update lastPlayedAt and played status for new plays only
+                    val now = java.time.Instant.now()
+                    existingGame?.let { game ->
+                        repository.updateGame(
+                            game.copy(
+                                played = true,
+                                lastPlayedAt = now
+                            )
+                        )
+                        existingGame = game.copy(played = true, lastPlayedAt = now)
+                    }
+                    _state.update {
+                        it.copy(
                             played = true,
                             lastPlayedAt = now
                         )
+                    }
+                }
+
+                _state.update {
+                    it.copy(
+                        showLogPlayDialog = false,
+                        sessionToEdit = null
                     )
-                    existingGame = game.copy(played = true, lastPlayedAt = now)
                 }
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
                         showLogPlayDialog = false,
-                        error = "Failed to log play: ${e.message}"
+                        sessionToEdit = null,
+                        error = "Failed to ${if (sessionId != null) "update" else "log"} play: ${e.message}"
                     )
                 }
             }

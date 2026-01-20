@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Group
@@ -69,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
 import ch.sbebe.boardgames.ui.components.EmptyState
+import ch.sbebe.boardgames.ui.detail.LogPlayDialog
+import ch.sbebe.boardgames.ui.detail.PlaySessionEditData
 import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,6 +86,7 @@ fun PlayHistoryScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
     val sessionToDelete by viewModel.sessionToDelete.collectAsState()
+    val sessionToEdit by viewModel.sessionToEdit.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     val view = LocalView.current
@@ -215,6 +219,10 @@ fun PlayHistoryScreen(
                             SwipeablePlaySessionItem(
                                 session = session,
                                 onClick = { onGameClick(session.gameId) },
+                                onEditRequest = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    viewModel.startEditSession(session)
+                                },
                                 onDeleteRequest = {
                                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                     viewModel.requestDeleteSession(session)
@@ -247,6 +255,33 @@ fun PlayHistoryScreen(
             }
         )
     }
+
+    // Edit dialog
+    sessionToEdit?.let { session ->
+        val editData = PlaySessionEditData(
+            id = session.id,
+            playerCount = session.playerCount,
+            players = session.players,
+            winner = session.winner,
+            notes = session.notes,
+            durationMinutes = session.durationMinutes
+        )
+        LogPlayDialog(
+            gameTitle = session.gameTitle,
+            existingSession = editData,
+            onDismiss = { viewModel.cancelEditSession() },
+            onConfirm = { input ->
+                viewModel.updatePlaySession(
+                    sessionId = input.sessionId,
+                    playerCount = input.playerCount,
+                    players = input.players,
+                    winner = input.winner,
+                    notes = input.notes,
+                    durationMinutes = input.durationMinutes
+                )
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -254,11 +289,16 @@ fun PlayHistoryScreen(
 private fun SwipeablePlaySessionItem(
     session: PlaySessionWithGameInfo,
     onClick: () -> Unit,
+    onEditRequest: () -> Unit,
     onDeleteRequest: () -> Unit
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
             when (dismissValue) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    onEditRequest()
+                    false // Reset swipe state (dialog handles editing)
+                }
                 SwipeToDismissBoxValue.EndToStart -> {
                     onDeleteRequest()
                     false // Reset swipe state (dialog handles deletion)
@@ -271,11 +311,12 @@ private fun SwipeablePlaySessionItem(
 
     SwipeToDismissBox(
         state = dismissState,
-        enableDismissFromStartToEnd = false,
+        enableDismissFromStartToEnd = true,
         backgroundContent = {
             val direction = dismissState.dismissDirection
             val color by animateColorAsState(
                 when (direction) {
+                    SwipeToDismissBoxValue.StartToEnd -> Color(0xFF2196F3) // Blue for edit
                     SwipeToDismissBoxValue.EndToStart -> Color(0xFFF44336) // Red for delete
                     else -> Color.Transparent
                 },
@@ -287,24 +328,47 @@ private fun SwipeablePlaySessionItem(
                     .fillMaxSize()
                     .background(color, RoundedCornerShape(12.dp))
                     .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd
+                contentAlignment = when (direction) {
+                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                    else -> Alignment.CenterEnd
+                }
             ) {
-                if (direction == SwipeToDismissBoxValue.EndToStart) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            "Delete",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = "Delete",
-                            tint = Color.White
-                        )
+                when (direction) {
+                    SwipeToDismissBoxValue.StartToEnd -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Edit",
+                                tint = Color.White
+                            )
+                            Text(
+                                "Edit",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
                     }
+                    SwipeToDismissBoxValue.EndToStart -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Delete",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Delete",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                    else -> {}
                 }
             }
         }

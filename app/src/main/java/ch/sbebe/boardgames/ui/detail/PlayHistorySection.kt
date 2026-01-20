@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -41,6 +42,7 @@ import ch.sbebe.boardgames.domain.model.PlaySession
 fun PlayHistorySection(
     playSessions: List<PlaySession>,
     totalPlays: Int,
+    onEditSession: (PlaySession) -> Unit,
     onDeleteSession: (PlaySession) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -96,6 +98,7 @@ fun PlayHistorySection(
                     playSessions.forEach { session ->
                         PlaySessionItem(
                             session = session,
+                            onEdit = { onEditSession(session) },
                             onDelete = { onDeleteSession(session) }
                         )
                     }
@@ -108,6 +111,7 @@ fun PlayHistorySection(
 @Composable
 private fun PlaySessionItem(
     session: PlaySession,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
@@ -215,17 +219,30 @@ private fun PlaySessionItem(
                 }
             }
 
-            // Delete button
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete play",
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                    modifier = Modifier.size(18.dp)
-                )
+            // Action buttons
+            Row {
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit play",
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete play",
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
