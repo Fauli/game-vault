@@ -121,7 +121,8 @@ data class GameDetailState(
     val borrowedFromPersonName: String? = null,
     val borrowedAt: java.time.Instant? = null,
     val showLendDialog: Boolean = false,
-    val showReturnBorrowedDialog: Boolean = false
+    val showReturnBorrowedDialog: Boolean = false,
+    val showBorrowDialog: Boolean = false
 ) {
     val isLentOut: Boolean get() = lentToPersonName != null
     val isBorrowed: Boolean get() = borrowedFromPersonName != null
@@ -1219,6 +1220,14 @@ class GameDetailViewModel @Inject constructor(
         _state.update { it.copy(showReturnBorrowedDialog = false) }
     }
 
+    fun showBorrowDialog() {
+        _state.update { it.copy(showBorrowDialog = true) }
+    }
+
+    fun hideBorrowDialog() {
+        _state.update { it.copy(showBorrowDialog = false) }
+    }
+
     /**
      * Return a borrowed game and keep it in Seen Elsewhere.
      */
@@ -1319,7 +1328,8 @@ class GameDetailViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     borrowedFromPersonName = personName,
-                    borrowedAt = now
+                    borrowedAt = now,
+                    showBorrowDialog = false
                 )
             }
             existingGame = existingGame?.copy(

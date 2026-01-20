@@ -24,6 +24,20 @@ enum class SeenElsewhereSortOrder(override val label: String) : LabeledSortOrder
     MY_RATING("My Rating")
 }
 
+enum class BorrowedFilter(val label: String) {
+    ALL("All Games"),
+    BORROWED("Borrowed"),
+    NOT_BORROWED("Not Borrowed");
+
+    fun matches(isBorrowed: Boolean): Boolean {
+        return when (this) {
+            ALL -> true
+            BORROWED -> isBorrowed
+            NOT_BORROWED -> !isBorrowed
+        }
+    }
+}
+
 @HiltViewModel
 class SeenElsewhereViewModel @Inject constructor(
     private val repository: GameRepository,
@@ -44,6 +58,9 @@ class SeenElsewhereViewModel @Inject constructor(
     private val _sortOrder = MutableStateFlow(SeenElsewhereSortOrder.RECENTLY_ADDED)
     val sortOrder: StateFlow<SeenElsewhereSortOrder> = _sortOrder.asStateFlow()
 
+    private val _borrowedFilter = MutableStateFlow(BorrowedFilter.ALL)
+    val borrowedFilter: StateFlow<BorrowedFilter> = _borrowedFilter.asStateFlow()
+
     private val allSeenElsewhereGames = repository.getSeenElsewhereGames()
         .stateIn(
             scope = viewModelScope,
@@ -54,15 +71,15 @@ class SeenElsewhereViewModel @Inject constructor(
     val seenElsewhereGames: StateFlow<List<Game>> = combine(
         allSeenElsewhereGames,
         _searchQuery,
-        _sortOrder
-    ) { games, query, sortOrder ->
-        val filtered = if (query.isBlank()) {
-            games
-        } else {
-            games.filter { game ->
+        _sortOrder,
+        _borrowedFilter
+    ) { games, query, sortOrder, borrowedFilter ->
+        val filtered = games.filter { game ->
+            val matchesQuery = query.isBlank() ||
                 game.title.contains(query, ignoreCase = true) ||
-                    game.normalizedTitle.contains(query.lowercase())
-            }
+                game.normalizedTitle.contains(query.lowercase())
+            val matchesBorrowed = borrowedFilter.matches(game.isBorrowed)
+            matchesQuery && matchesBorrowed
         }
 
         when (sortOrder) {
@@ -91,6 +108,10 @@ class SeenElsewhereViewModel @Inject constructor(
 
     fun onSortOrderChange(order: SeenElsewhereSortOrder) {
         _sortOrder.value = order
+    }
+
+    fun onBorrowedFilterChange(filter: BorrowedFilter) {
+        _borrowedFilter.value = filter
     }
 
     fun moveToInventory(gameId: String) {

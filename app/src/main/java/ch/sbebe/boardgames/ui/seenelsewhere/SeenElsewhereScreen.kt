@@ -32,7 +32,10 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -84,8 +87,10 @@ fun SeenElsewhereScreen(
     val seenElsewhereGames by viewModel.seenElsewhereGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
+    val borrowedFilter by viewModel.borrowedFilter.collectAsState()
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var showSortMenu by remember { mutableStateOf(false) }
+    var showBorrowedFilterMenu by remember { mutableStateOf(false) }
 
     // Delete confirmation dialog
     gameToDelete?.let { game ->
@@ -121,6 +126,43 @@ fun SeenElsewhereScreen(
                     }
                 },
                 actions = {
+                    // Borrowed filter dropdown
+                    Box {
+                        IconButton(onClick = { showBorrowedFilterMenu = true }) {
+                            Icon(
+                                Icons.Default.SwapHoriz,
+                                contentDescription = "Filter by borrowed status",
+                                tint = if (borrowedFilter != BorrowedFilter.ALL)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showBorrowedFilterMenu,
+                            onDismissRequest = { showBorrowedFilterMenu = false }
+                        ) {
+                            BorrowedFilter.entries.forEach { filter ->
+                                DropdownMenuItem(
+                                    text = { Text(filter.label) },
+                                    onClick = {
+                                        viewModel.onBorrowedFilterChange(filter)
+                                        showBorrowedFilterMenu = false
+                                    },
+                                    trailingIcon = {
+                                        if (borrowedFilter == filter) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    // Sort dropdown
                     Box {
                         IconButton(onClick = { showSortMenu = true }) {
                             Icon(Icons.Default.FilterList, contentDescription = "Sort")
@@ -182,12 +224,15 @@ fun SeenElsewhereContent(
 ) {
     val seenElsewhereGames by viewModel.seenElsewhereGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val borrowedFilter by viewModel.borrowedFilter.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
 
     SeenElsewhereContentInternal(
         seenElsewhereGames = seenElsewhereGames,
         searchQuery = searchQuery,
+        borrowedFilter = borrowedFilter,
         onSearchQueryChange = viewModel::onSearchQueryChange,
+        onBorrowedFilterChange = viewModel::onBorrowedFilterChange,
         onGameClick = onGameClick,
         onMoveToInventory = viewModel::moveToInventory,
         onMoveToWishlist = viewModel::moveToWishlist,
@@ -201,7 +246,9 @@ fun SeenElsewhereContent(
 private fun SeenElsewhereContentInternal(
     seenElsewhereGames: List<Game>,
     searchQuery: String,
+    borrowedFilter: BorrowedFilter = BorrowedFilter.ALL,
     onSearchQueryChange: (String) -> Unit,
+    onBorrowedFilterChange: (BorrowedFilter) -> Unit = {},
     onGameClick: (String) -> Unit,
     onMoveToInventory: (String) -> Unit,
     onMoveToWishlist: (String) -> Unit,
@@ -211,6 +258,7 @@ private fun SeenElsewhereContentInternal(
 ) {
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var gameToMoveToWishlist by remember { mutableStateOf<Game?>(null) }
+    var showBorrowedFilterMenu by remember { mutableStateOf(false) }
 
     // Delete confirmation dialog
     gameToDelete?.let { game ->
@@ -284,6 +332,57 @@ private fun SeenElsewhereContentInternal(
             },
             singleLine = true
         )
+
+        // Borrowed filter chip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box {
+                FilledTonalButton(
+                    onClick = { showBorrowedFilterMenu = true },
+                    colors = if (borrowedFilter != BorrowedFilter.ALL)
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    else
+                        ButtonDefaults.filledTonalButtonColors()
+                ) {
+                    Icon(
+                        Icons.Default.SwapHoriz,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(borrowedFilter.label)
+                }
+                DropdownMenu(
+                    expanded = showBorrowedFilterMenu,
+                    onDismissRequest = { showBorrowedFilterMenu = false }
+                ) {
+                    BorrowedFilter.entries.forEach { filter ->
+                        DropdownMenuItem(
+                            text = { Text(filter.label) },
+                            onClick = {
+                                onBorrowedFilterChange(filter)
+                                showBorrowedFilterMenu = false
+                            },
+                            trailingIcon = {
+                                if (borrowedFilter == filter) {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
 
         if (seenElsewhereGames.isEmpty()) {
             // Empty state

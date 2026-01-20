@@ -95,6 +95,8 @@ import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.ui.components.BorrowGameDialog
+import ch.sbebe.boardgames.ui.components.BorrowedBadge
 import ch.sbebe.boardgames.ui.components.LendGameDialog
 import ch.sbebe.boardgames.ui.components.LentOutBadge
 import ch.sbebe.boardgames.ui.components.ReturnBorrowedGameDialog
@@ -245,6 +247,15 @@ fun GameDetailScreen(
                 onDismiss = viewModel::hideReturnBorrowedDialog
             )
         }
+    }
+
+    // Borrow Game Dialog
+    if (state.showBorrowDialog) {
+        BorrowGameDialog(
+            gameTitle = state.title,
+            onConfirm = viewModel::borrowGame,
+            onDismiss = viewModel::hideBorrowDialog
+        )
     }
 
     Scaffold(
@@ -2240,6 +2251,72 @@ fun GameDetailScreen(
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text("Lend Game")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Borrow Tracking Card (only for seen elsewhere games in view mode)
+                    if (!state.isNewGame && state.isSeenElsewhereMode) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        if (state.isBorrowed) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                BorrowedBadge(personName = state.borrowedFromPersonName ?: "")
+                                            }
+                                            state.borrowedAt?.let { borrowedAt ->
+                                                Text(
+                                                    text = "Since ${java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").format(borrowedAt.atZone(java.time.ZoneId.systemDefault()))}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        } else {
+                                            Text(
+                                                text = "Seen Elsewhere",
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            Text(
+                                                text = "Mark as borrowed to track who has it",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (state.isBorrowed) {
+                                        FilledTonalButton(onClick = viewModel::showReturnBorrowedDialog) {
+                                            Icon(
+                                                Icons.Default.SwapHoriz,
+                                                contentDescription = "Return borrowed game",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Return")
+                                        }
+                                    } else {
+                                        FilledTonalButton(onClick = viewModel::showBorrowDialog) {
+                                            Icon(
+                                                Icons.Default.SwapHoriz,
+                                                contentDescription = "Mark as borrowed",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Mark as Borrowed")
                                         }
                                     }
                                 }

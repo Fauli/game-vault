@@ -21,6 +21,57 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
+ * Dialog for marking a game as borrowed from someone.
+ * @param gameTitle The title of the game being borrowed
+ * @param onConfirm Called with the person's name when the user confirms
+ * @param onDismiss Called when the user dismisses the dialog
+ */
+@Composable
+fun BorrowGameDialog(
+    gameTitle: String,
+    onConfirm: (personName: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var personName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Mark as Borrowed") },
+        text = {
+            Column {
+                Text(
+                    text = "Who did you borrow \"$gameTitle\" from?",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = personName,
+                    onValueChange = { personName = it },
+                    label = { Text("Person's name") },
+                    placeholder = { Text("Enter name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(personName.trim()) },
+                enabled = personName.isNotBlank()
+            ) {
+                Text("Confirm")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+/**
  * Dialog for lending a game to someone.
  * @param gameTitle The title of the game being lent
  * @param onConfirm Called with the person's name when the user confirms
