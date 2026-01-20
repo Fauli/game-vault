@@ -88,6 +88,7 @@ fun SeenElsewhereScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
     val borrowedFilter by viewModel.borrowedFilter.collectAsState()
+    val hasBorrowedGames by viewModel.hasBorrowedGames.collectAsState()
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showBorrowedFilterMenu by remember { mutableStateOf(false) }
@@ -126,39 +127,41 @@ fun SeenElsewhereScreen(
                     }
                 },
                 actions = {
-                    // Borrowed filter dropdown
-                    Box {
-                        IconButton(onClick = { showBorrowedFilterMenu = true }) {
-                            Icon(
-                                Icons.Default.SwapHoriz,
-                                contentDescription = "Filter by borrowed status",
-                                tint = if (borrowedFilter != BorrowedFilter.ALL)
-                                    MaterialTheme.colorScheme.primary
-                                else
-                                    MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showBorrowedFilterMenu,
-                            onDismissRequest = { showBorrowedFilterMenu = false }
-                        ) {
-                            BorrowedFilter.entries.forEach { filter ->
-                                DropdownMenuItem(
-                                    text = { Text(filter.label) },
-                                    onClick = {
-                                        viewModel.onBorrowedFilterChange(filter)
-                                        showBorrowedFilterMenu = false
-                                    },
-                                    trailingIcon = {
-                                        if (borrowedFilter == filter) {
-                                            Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
+                    // Borrowed filter dropdown (only show if there are borrowed games)
+                    if (hasBorrowedGames) {
+                        Box {
+                            IconButton(onClick = { showBorrowedFilterMenu = true }) {
+                                Icon(
+                                    Icons.Default.SwapHoriz,
+                                    contentDescription = "Filter by borrowed status",
+                                    tint = if (borrowedFilter != BorrowedFilter.ALL)
+                                        MaterialTheme.colorScheme.primary
+                                    else
+                                        MaterialTheme.colorScheme.onSurface
                                 )
+                            }
+                            DropdownMenu(
+                                expanded = showBorrowedFilterMenu,
+                                onDismissRequest = { showBorrowedFilterMenu = false }
+                            ) {
+                                BorrowedFilter.entries.forEach { filter ->
+                                    DropdownMenuItem(
+                                        text = { Text(filter.label) },
+                                        onClick = {
+                                            viewModel.onBorrowedFilterChange(filter)
+                                            showBorrowedFilterMenu = false
+                                        },
+                                        trailingIcon = {
+                                            if (borrowedFilter == filter) {
+                                                Icon(
+                                                    Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -225,12 +228,14 @@ fun SeenElsewhereContent(
     val seenElsewhereGames by viewModel.seenElsewhereGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val borrowedFilter by viewModel.borrowedFilter.collectAsState()
+    val hasBorrowedGames by viewModel.hasBorrowedGames.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
 
     SeenElsewhereContentInternal(
         seenElsewhereGames = seenElsewhereGames,
         searchQuery = searchQuery,
         borrowedFilter = borrowedFilter,
+        hasBorrowedGames = hasBorrowedGames,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onBorrowedFilterChange = viewModel::onBorrowedFilterChange,
         onGameClick = onGameClick,
@@ -247,6 +252,7 @@ private fun SeenElsewhereContentInternal(
     seenElsewhereGames: List<Game>,
     searchQuery: String,
     borrowedFilter: BorrowedFilter = BorrowedFilter.ALL,
+    hasBorrowedGames: Boolean = false,
     onSearchQueryChange: (String) -> Unit,
     onBorrowedFilterChange: (BorrowedFilter) -> Unit = {},
     onGameClick: (String) -> Unit,
@@ -333,52 +339,54 @@ private fun SeenElsewhereContentInternal(
             singleLine = true
         )
 
-        // Borrowed filter chip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box {
-                FilledTonalButton(
-                    onClick = { showBorrowedFilterMenu = true },
-                    colors = if (borrowedFilter != BorrowedFilter.ALL)
-                        ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
+        // Borrowed filter chip (only show if there are borrowed games)
+        if (hasBorrowedGames) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box {
+                    FilledTonalButton(
+                        onClick = { showBorrowedFilterMenu = true },
+                        colors = if (borrowedFilter != BorrowedFilter.ALL)
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        else
+                            ButtonDefaults.filledTonalButtonColors()
+                    ) {
+                        Icon(
+                            Icons.Default.SwapHoriz,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
-                    else
-                        ButtonDefaults.filledTonalButtonColors()
-                ) {
-                    Icon(
-                        Icons.Default.SwapHoriz,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(borrowedFilter.label)
-                }
-                DropdownMenu(
-                    expanded = showBorrowedFilterMenu,
-                    onDismissRequest = { showBorrowedFilterMenu = false }
-                ) {
-                    BorrowedFilter.entries.forEach { filter ->
-                        DropdownMenuItem(
-                            text = { Text(filter.label) },
-                            onClick = {
-                                onBorrowedFilterChange(filter)
-                                showBorrowedFilterMenu = false
-                            },
-                            trailingIcon = {
-                                if (borrowedFilter == filter) {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(borrowedFilter.label)
+                    }
+                    DropdownMenu(
+                        expanded = showBorrowedFilterMenu,
+                        onDismissRequest = { showBorrowedFilterMenu = false }
+                    ) {
+                        BorrowedFilter.entries.forEach { filter ->
+                            DropdownMenuItem(
+                                text = { Text(filter.label) },
+                                onClick = {
+                                    onBorrowedFilterChange(filter)
+                                    showBorrowedFilterMenu = false
+                                },
+                                trailingIcon = {
+                                    if (borrowedFilter == filter) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }

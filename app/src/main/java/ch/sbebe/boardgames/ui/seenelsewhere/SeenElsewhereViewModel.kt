@@ -68,6 +68,14 @@ class SeenElsewhereViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    val hasBorrowedGames: StateFlow<Boolean> = allSeenElsewhereGames
+        .map { games -> games.any { it.isBorrowed } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
     val seenElsewhereGames: StateFlow<List<Game>> = combine(
         allSeenElsewhereGames,
         _searchQuery,

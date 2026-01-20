@@ -869,56 +869,11 @@ fun GameDetailScreen(
                 }
 
                 // Tags section
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.Label,
-                                    contentDescription = "Tags",
-                                    modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Tags",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                            }
-                            TextButton(onClick = viewModel::showTagPicker) {
-                                Text(if (state.selectedTagIds.isEmpty()) "Add Tags" else "Edit")
-                            }
-                        }
-
-                        if (state.selectedTagIds.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                state.availableTags
-                                    .filter { it.id in state.selectedTagIds }
-                                    .forEach { tag ->
-                                        TagChip(tag = tag)
-                                    }
-                            }
-                        } else {
-                            Text(
-                                text = "No tags added",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+                TagsSectionCard(
+                    selectedTagIds = state.selectedTagIds,
+                    availableTags = state.availableTags,
+                    onEditTags = viewModel::showTagPicker
+                )
 
                 // Tag Picker Dialog
                 if (state.showTagPicker) {
@@ -952,107 +907,20 @@ fun GameDetailScreen(
                 }
 
                 // Rating section
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Text(
-                            text = "My Rating",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            (1..10).forEach { rating ->
-                                val isSelected = state.myRating == rating
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isSelected)
-                                                MaterialTheme.colorScheme.primary
-                                            else
-                                                MaterialTheme.colorScheme.surfaceVariant
-                                        )
-                                        .clickable { viewModel.onRatingChange(rating) }
-                                ) {
-                                    Text(
-                                        text = rating.toString(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (isSelected)
-                                            MaterialTheme.colorScheme.onPrimary
-                                        else
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        if (state.myRating != null) {
-                            TextButton(
-                                onClick = { viewModel.onRatingChange(null) }
-                            ) {
-                                Text("Clear rating")
-                            }
-                        }
-                    }
-                }
+                MyRatingCard(
+                    myRating = state.myRating,
+                    onRatingChange = viewModel::onRatingChange
+                )
 
                 // Played toggle and Log Play
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Played",
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Switch(
-                                checked = state.played,
-                                onCheckedChange = viewModel::onPlayedChange
-                            )
-                        }
-                        if (state.played || state.lastPlayedAt != null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Last played: ${state.lastPlayedDisplay}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Log Play button (only for existing games)
-                        if (!state.isNewGame) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            FilledTonalButton(
-                                onClick = viewModel::showLogPlayDialog,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(
-                                    Icons.Default.PlayArrow,
-                                    contentDescription = "Log play",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Log Play")
-                            }
-                        }
-                    }
-                }
+                PlayedStatusCardEditMode(
+                    played = state.played,
+                    lastPlayedDisplay = state.lastPlayedDisplay,
+                    lastPlayedAt = state.lastPlayedAt,
+                    isNewGame = state.isNewGame,
+                    onPlayedChange = viewModel::onPlayedChange,
+                    onLogPlay = viewModel::showLogPlayDialog
+                )
 
                 // Play History Section (only for existing games)
                 if (!state.isNewGame) {
@@ -1068,371 +936,39 @@ fun GameDetailScreen(
                     }
                 }
 
-                // BGG info (read-only) - Enhanced with all data
-                if (state.bggId != null) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "BoardGameGeek Info",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                state.yearPublished?.let { year ->
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "($year)",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Stats row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                // BGG Rating
-                                state.bggRating?.let { rating ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Star,
-                                            contentDescription = "BGG rating",
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "%.1f".format(rating),
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                }
-
-                                // Playing time
-                                state.playingTimeDisplay?.let { time ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Schedule,
-                                            contentDescription = "Play time",
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.secondary
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = time,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                }
-
-                                // Complexity
-                                state.complexityLabel?.let { complexity ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Scale,
-                                            contentDescription = "Complexity",
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.tertiary
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = complexity,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Weight value
-                            state.weight?.let { w ->
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Complexity: %.2f / 5".format(w),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "BGG ID: ${state.bggId}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+                // BGG info (read-only)
+                BggInfoCard(
+                    bggId = state.bggId,
+                    yearPublished = state.yearPublished,
+                    bggRating = state.bggRating,
+                    playingTimeDisplay = state.playingTimeDisplay,
+                    complexityLabel = state.complexityLabel,
+                    weight = state.weight
+                )
 
                 // Categories & Mechanics section
-                if (state.categories.isNotEmpty() || state.mechanics.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            if (state.categories.isNotEmpty()) {
-                                Text(
-                                    text = "Categories",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    state.categories.forEach { category ->
-                                        androidx.compose.material3.AssistChip(
-                                            onClick = { },
-                                            label = { Text(category) }
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (state.categories.isNotEmpty() && state.mechanics.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                            }
-
-                            if (state.mechanics.isNotEmpty()) {
-                                Text(
-                                    text = "Mechanics",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    state.mechanics.forEach { mechanic ->
-                                        androidx.compose.material3.AssistChip(
-                                            onClick = { },
-                                            label = { Text(mechanic) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                CategoriesMechanicsCard(
+                    categories = state.categories,
+                    mechanics = state.mechanics
+                )
 
                 // About This Game - Description section
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Text(
-                            text = "About This Game",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        when {
-                            state.isGeneratingDescription -> {
-                                // Loading state
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = "Generating description...",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            !state.description.isNullOrBlank() -> {
-                                // Show existing description
-                                Text(
-                                    text = state.description!!
-                                        .replace("&#10;", "\n")
-                                        .replace("&quot;", "\"")
-                                        .replace("&amp;", "&")
-                                        .replace("&lt;", "<")
-                                        .replace("&gt;", ">"),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                // Option to regenerate
-                                if (state.hasAiProvider && state.title.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    TextButton(
-                                        onClick = viewModel::generateDescription
-                                    ) {
-                                        Icon(
-                                            Icons.Default.AutoAwesome,
-                                            contentDescription = "Regenerate",
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Regenerate")
-                                    }
-                                }
-                            }
-                            state.hasAiProvider && state.title.isNotBlank() -> {
-                                // No description - show generate button
-                                Text(
-                                    text = "No description yet",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                FilledTonalButton(
-                                    onClick = viewModel::generateDescription,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(
-                                        Icons.Default.AutoAwesome,
-                                        contentDescription = "Generate",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Generate Description")
-                                }
-                            }
-                            else -> {
-                                // No AI provider or no title
-                                Text(
-                                    text = if (state.title.isBlank()) {
-                                        "Add a game title to generate a description"
-                                    } else {
-                                        "Add an AI API key in Settings to generate descriptions"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+                DescriptionCardEditMode(
+                    description = state.description,
+                    isGeneratingDescription = state.isGeneratingDescription,
+                    hasAiProvider = state.hasAiProvider,
+                    title = state.title,
+                    onGenerateDescription = viewModel::generateDescription
+                )
 
                 // Similar Games - Recommendations section
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Text(
-                            text = "If You Like This Game",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        when {
-                            state.isGeneratingRecommendations -> {
-                                // Loading state
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = "Finding similar games...",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            state.recommendations.isNotEmpty() -> {
-                                // Show recommendations
-                                Text(
-                                    text = "You might also like:",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    state.recommendations.forEach { game ->
-                                        Text(
-                                            text = "• $game",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                                // Option to regenerate
-                                if (state.hasAiProvider && state.title.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    TextButton(
-                                        onClick = viewModel::generateRecommendations
-                                    ) {
-                                        Icon(
-                                            Icons.Default.AutoAwesome,
-                                            contentDescription = "Find more",
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Find More")
-                                    }
-                                }
-                            }
-                            state.hasAiProvider && state.title.isNotBlank() -> {
-                                // No recommendations - show generate button
-                                Text(
-                                    text = "Discover similar board games",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                FilledTonalButton(
-                                    onClick = viewModel::generateRecommendations,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(
-                                        Icons.Default.AutoAwesome,
-                                        contentDescription = "Find similar",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Find Similar Games")
-                                }
-                            }
-                            else -> {
-                                // No AI provider or no title
-                                Text(
-                                    text = if (state.title.isBlank()) {
-                                        "Add a game title to find similar games"
-                                    } else {
-                                        "Add an AI API key in Settings to get recommendations"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+                RecommendationsCardEditMode(
+                    recommendations = state.recommendations,
+                    isGeneratingRecommendations = state.isGeneratingRecommendations,
+                    hasAiProvider = state.hasAiProvider,
+                    title = state.title,
+                    onGenerateRecommendations = viewModel::generateRecommendations
+                )
 
                 // Expansions section (for base games with BGG data)
                 if (!state.isExpansion && (state.bggExpansions.isNotEmpty() || state.isLoadingBggExpansions)) {
@@ -1841,107 +1377,25 @@ fun GameDetailScreen(
                     }
 
                     // Tags
-                    if (state.selectedTagIds.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            state.availableTags
-                                .filter { it.id in state.selectedTagIds }
-                                .forEach { tag ->
-                                    TagChip(tag = tag)
-                                }
-                        }
-                    }
+                    TagsDisplayCard(
+                        selectedTagIds = state.selectedTagIds,
+                        availableTags = state.availableTags
+                    )
 
                     // My Rating (interactive in view mode)
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "My Rating",
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                (1..10).forEach { rating ->
-                                    val isSelected = state.myRating == rating
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isSelected)
-                                                    MaterialTheme.colorScheme.primary
-                                                else
-                                                    MaterialTheme.colorScheme.surfaceVariant
-                                            )
-                                            .clickable {
-                                                viewModel.onRatingChange(rating)
-                                                viewModel.saveRatingOnly()
-                                            }
-                                    ) {
-                                        Text(
-                                            text = rating.toString(),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (isSelected)
-                                                MaterialTheme.colorScheme.onPrimary
-                                            else
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                            if (state.myRating != null) {
-                                TextButton(
-                                    onClick = {
-                                        viewModel.onRatingChange(null)
-                                        viewModel.saveRatingOnly()
-                                    }
-                                ) {
-                                    Text("Clear rating")
-                                }
-                            }
-                        }
-                    }
+                    MyRatingCardViewMode(
+                        myRating = state.myRating,
+                        onRatingChange = viewModel::onRatingChange,
+                        onSaveRating = viewModel::saveRatingOnly
+                    )
 
                     // Played status
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = if (state.played) "Played" else "Not played yet",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    if (state.played || state.lastPlayedAt != null) {
-                                        Text(
-                                            text = "Last: ${state.lastPlayedDisplay}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                // Log Play button in view mode
-                                FilledTonalButton(onClick = viewModel::showLogPlayDialog) {
-                                    Icon(
-                                        Icons.Default.PlayArrow,
-                                        contentDescription = "Log play",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Log Play")
-                                }
-                            }
-                        }
-                    }
+                    PlayedStatusCardViewMode(
+                        played = state.played,
+                        lastPlayedDisplay = state.lastPlayedDisplay,
+                        lastPlayedAt = state.lastPlayedAt,
+                        onLogPlay = viewModel::showLogPlayDialog
+                    )
 
                     // Play History
                     if (state.playSessions.isNotEmpty()) {
@@ -1956,196 +1410,34 @@ fun GameDetailScreen(
                     }
 
                     // BGG Info
-                    if (state.bggId != null) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "BoardGameGeek",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    state.yearPublished?.let { year ->
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "($year)",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    state.bggRating?.let { rating ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Default.Star,
-                                                contentDescription = "Rating",
-                                                modifier = Modifier.size(16.dp),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(text = "%.1f".format(rating))
-                                        }
-                                    }
-                                    state.complexityLabel?.let { complexity ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Default.Scale,
-                                                contentDescription = "Complexity",
-                                                modifier = Modifier.size(16.dp),
-                                                tint = MaterialTheme.colorScheme.tertiary
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(text = complexity)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    BggInfoCard(
+                        bggId = state.bggId,
+                        yearPublished = state.yearPublished,
+                        bggRating = state.bggRating,
+                        playingTimeDisplay = null,
+                        complexityLabel = state.complexityLabel,
+                        weight = null
+                    )
 
                     // Categories & Mechanics
-                    if (state.categories.isNotEmpty() || state.mechanics.isNotEmpty()) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                if (state.categories.isNotEmpty()) {
-                                    Text(
-                                        text = "Categories",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        state.categories.forEach { category ->
-                                            androidx.compose.material3.AssistChip(
-                                                onClick = { },
-                                                label = { Text(category) }
-                                            )
-                                        }
-                                    }
-                                }
-                                if (state.categories.isNotEmpty() && state.mechanics.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                }
-                                if (state.mechanics.isNotEmpty()) {
-                                    Text(
-                                        text = "Mechanics",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        state.mechanics.forEach { mechanic ->
-                                            androidx.compose.material3.AssistChip(
-                                                onClick = { },
-                                                label = { Text(mechanic) }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    CategoriesMechanicsCard(
+                        categories = state.categories,
+                        mechanics = state.mechanics
+                    )
 
                     // Description
-                    if (!state.description.isNullOrBlank()) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "About This Game",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = state.description!!
-                                        .replace("&#10;", "\n")
-                                        .replace("&quot;", "\"")
-                                        .replace("&amp;", "&")
-                                        .replace("&lt;", "<")
-                                        .replace("&gt;", ">"),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                    }
+                    DescriptionCardViewMode(
+                        description = state.description
+                    )
 
                     // Recommendations
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "If You Like This Game",
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            when {
-                                state.isGeneratingRecommendations -> {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(20.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = "Finding similar games...",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                state.recommendations.isNotEmpty() -> {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        state.recommendations.forEach { game ->
-                                            Text(
-                                                text = "• $game",
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                        }
-                                    }
-                                    if (state.hasAiProvider) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        TextButton(onClick = viewModel::generateRecommendations) {
-                                            Icon(
-                                                Icons.Default.AutoAwesome,
-                                                contentDescription = "Find more",
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Find More")
-                                        }
-                                    }
-                                }
-                                state.hasAiProvider && state.title.isNotBlank() -> {
-                                    FilledTonalButton(
-                                        onClick = viewModel::generateRecommendations,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(
-                                            Icons.Default.AutoAwesome,
-                                            contentDescription = "Find similar",
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Find Similar Games")
-                                    }
-                                }
-                                else -> {
-                                    Text(
-                                        text = "Add an AI API key in Settings to get recommendations",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    RecommendationsCardViewMode(
+                        recommendations = state.recommendations,
+                        isGeneratingRecommendations = state.isGeneratingRecommendations,
+                        hasAiProvider = state.hasAiProvider,
+                        title = state.title,
+                        onGenerateRecommendations = viewModel::generateRecommendations
+                    )
 
                     // Expansions (for base games)
                     if (!state.isExpansion && state.expansions.isNotEmpty()) {
@@ -2167,21 +1459,7 @@ fun GameDetailScreen(
                     }
 
                     // Notes
-                    if (state.notes.isNotBlank()) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "Notes",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = state.notes,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                    }
+                    NotesDisplayCard(notes = state.notes)
 
                     // Loan Tracking Card (only for inventory games in view mode)
                     if (!state.isNewGame && !state.isWishlistMode && !state.isSeenElsewhereMode) {
@@ -2191,67 +1469,65 @@ fun GameDetailScreen(
                                     .fillMaxWidth()
                                     .padding(16.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        if (state.isLentOut) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.PersonOff,
-                                                    contentDescription = "Lent out",
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
-                                                Text(
-                                                    text = "Lent to ${state.lentToPersonName}",
-                                                    style = MaterialTheme.typography.titleSmall
-                                                )
-                                            }
-                                            state.lentAt?.let { lentAt ->
-                                                Text(
-                                                    text = "Since ${java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").format(lentAt.atZone(java.time.ZoneId.systemDefault()))}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        } else {
-                                            Text(
-                                                text = "At Home",
-                                                style = MaterialTheme.typography.titleSmall
-                                            )
-                                            Text(
-                                                text = "This game is in your collection",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                if (state.isLentOut) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.PersonOff,
+                                            contentDescription = "Lent out",
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            text = "Lent to ${state.lentToPersonName}",
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
                                     }
-                                    if (state.isLentOut) {
-                                        FilledTonalButton(onClick = viewModel::markLentGameReturned) {
-                                            Icon(
-                                                Icons.Default.SwapHoriz,
-                                                contentDescription = "Mark returned",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Mark Returned")
-                                        }
-                                    } else {
-                                        FilledTonalButton(onClick = viewModel::showLendDialog) {
-                                            Icon(
-                                                Icons.Default.PersonOff,
-                                                contentDescription = "Lend game",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Lend Game")
-                                        }
+                                    state.lentAt?.let { lentAt ->
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Since ${java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").format(lentAt.atZone(java.time.ZoneId.systemDefault()))}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    FilledTonalButton(
+                                        onClick = viewModel::markLentGameReturned,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(
+                                            Icons.Default.SwapHoriz,
+                                            contentDescription = "Mark returned",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Mark Returned")
+                                    }
+                                } else {
+                                    Text(
+                                        text = "At Home",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = "This game is in your collection",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    FilledTonalButton(
+                                        onClick = viewModel::showLendDialog,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(
+                                            Icons.Default.PersonOff,
+                                            contentDescription = "Lend game",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Lend Game")
                                     }
                                 }
                             }
@@ -2266,58 +1542,51 @@ fun GameDetailScreen(
                                     .fillMaxWidth()
                                     .padding(16.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        if (state.isBorrowed) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                BorrowedBadge(personName = state.borrowedFromPersonName ?: "")
-                                            }
-                                            state.borrowedAt?.let { borrowedAt ->
-                                                Text(
-                                                    text = "Since ${java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").format(borrowedAt.atZone(java.time.ZoneId.systemDefault()))}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        } else {
-                                            Text(
-                                                text = "Seen Elsewhere",
-                                                style = MaterialTheme.typography.titleSmall
-                                            )
-                                            Text(
-                                                text = "Mark as borrowed to track who has it",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                if (state.isBorrowed) {
+                                    BorrowedBadge(personName = state.borrowedFromPersonName ?: "")
+                                    state.borrowedAt?.let { borrowedAt ->
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Since ${java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy").format(borrowedAt.atZone(java.time.ZoneId.systemDefault()))}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    if (state.isBorrowed) {
-                                        FilledTonalButton(onClick = viewModel::showReturnBorrowedDialog) {
-                                            Icon(
-                                                Icons.Default.SwapHoriz,
-                                                contentDescription = "Return borrowed game",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Return")
-                                        }
-                                    } else {
-                                        FilledTonalButton(onClick = viewModel::showBorrowDialog) {
-                                            Icon(
-                                                Icons.Default.SwapHoriz,
-                                                contentDescription = "Mark as borrowed",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Mark as Borrowed")
-                                        }
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    FilledTonalButton(
+                                        onClick = viewModel::showReturnBorrowedDialog,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(
+                                            Icons.Default.SwapHoriz,
+                                            contentDescription = "Return borrowed game",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Return Game")
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Seen Elsewhere",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = "Track who you borrowed this game from",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    FilledTonalButton(
+                                        onClick = viewModel::showBorrowDialog,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(
+                                            Icons.Default.SwapHoriz,
+                                            contentDescription = "Mark as borrowed",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Borrow Game")
                                     }
                                 }
                             }
