@@ -7,11 +7,13 @@ import android.util.Log
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.LoanDao
 import ch.sbebe.boardgames.data.local.PlaySessionDao
+import ch.sbebe.boardgames.data.local.PlaySessionImageDao
 import ch.sbebe.boardgames.data.local.TagDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
+import ch.sbebe.boardgames.data.local.entity.PlaySessionImageEntity
 import ch.sbebe.boardgames.data.local.entity.TagEntity
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,6 +25,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,6 +39,7 @@ class BackupRepository @Inject constructor(
     private val gameDao: GameDao,
     private val tagDao: TagDao,
     private val playSessionDao: PlaySessionDao,
+    private val playSessionImageDao: PlaySessionImageDao,
     private val loanDao: LoanDao,
     private val json: Json,
     private val settingsRepository: SettingsRepository
@@ -40,7 +48,8 @@ class BackupRepository @Inject constructor(
         private const val TAG = "BackupRepository"
         private const val BACKUP_FILE_NAME = "gamevault_backup.json"
         private const val BACKUP_DEBOUNCE_MS = 30_000L  // 30 seconds
-        private const val CURRENT_BACKUP_VERSION = 3
+        private const val CURRENT_BACKUP_VERSION = 4
+        private const val SESSION_PHOTOS_DIR = "session_photos"
     }
 
     private val backupMutex = Mutex()
@@ -124,6 +133,17 @@ class BackupRepository @Inject constructor(
                 )
             }
 
+            // Export play session images
+            val playSessionImages = playSessionImageDao.getAllImages()
+            val backupPlaySessionImages = playSessionImages.map { entity ->
+                PlaySessionImageBackup(
+                    id = entity.id,
+                    playSessionId = entity.playSessionId,
+                    imageUri = entity.imageUri,
+                    createdAt = entity.createdAt
+                )
+            }
+
             // Export loans history
             val loans = loanDao.getAllLoans().first()
             val backupLoans = loans.map { entity ->
@@ -145,6 +165,7 @@ class BackupRepository @Inject constructor(
                 tags = backupTags,
                 gameTags = backupGameTags,
                 playSessions = backupPlaySessions,
+                playSessionImages = backupPlaySessionImages,
                 loans = backupLoans
             )
             val jsonString = json.encodeToString(backup)
@@ -265,6 +286,21 @@ class BackupRepository @Inject constructor(
                 }
             }
 
+            // Import play session images
+            var playSessionImagesImported = 0
+            for (imageBackup in backup.playSessionImages) {
+                // Check if the play session exists and file exists
+                val sessionExists = playSessionDao.getPlaySessionById(imageBackup.playSessionId) != null
+                if (sessionExists && fileExistsAtUri(imageBackup.imageUri)) {
+                    try {
+                        playSessionImageDao.insertImage(imageBackup.toEntity())
+                        playSessionImagesImported++
+                    } catch (e: Exception) {
+                        // Ignore duplicates
+                    }
+                }
+            }
+
             // Import loans history
             var loansImported = 0
             for (loanBackup in backup.loans) {
@@ -279,7 +315,7 @@ class BackupRepository @Inject constructor(
                 }
             }
 
-            Log.d(TAG, "Import complete: games=$gamesImported/$gamesSkipped/$gamesUpdated, tags=$tagsImported, gameTags=$gameTagsImported, playSessions=$playSessionsImported, loans=$loansImported")
+            Log.d(TAG, "Import complete: games=$gamesImported/$gamesSkipped/$gamesUpdated, tags=$tagsImported, gameTags=$gameTagsImported, playSessions=$playSessionsImported, playSessionImages=$playSessionImagesImported, loans=$loansImported")
 
             Result.success(ImportResult(
                 imported = gamesImported,
@@ -288,6 +324,7 @@ class BackupRepository @Inject constructor(
                 tagsImported = tagsImported,
                 gameTagsImported = gameTagsImported,
                 playSessionsImported = playSessionsImported,
+                playSessionImagesImported = playSessionImagesImported,
                 loansImported = loansImported
             ))
         } catch (e: Exception) {
@@ -395,6 +432,13 @@ class BackupRepository @Inject constructor(
         notes = notes
     )
 
+    private fun PlaySessionImageBackup.toEntity() = PlaySessionImageEntity(
+        id = id,
+        playSessionId = playSessionId,
+        imageUri = imageUri,
+        createdAt = createdAt
+    )
+
     // Auto-backup methods
     suspend fun autoBackupToFolder(): Result<Int> = withContext(Dispatchers.IO) {
         backupMutex.withLock {
@@ -431,7 +475,7 @@ class BackupRepository @Inject constructor(
                 settingsRepository.setLastBackupTimestamp(now)
 
                 val backup = json.decodeFromString<BackupData>(jsonString)
-                Log.d(TAG, "Auto-backup completed: ${backup.games.size} games, ${backup.tags.size} tags, ${backup.playSessions.size} play sessions, ${backup.loans.size} loans")
+                Log.d(TAG, "Auto-backup completed: ${backup.games.size} games, ${backup.tags.size} tags, ${backup.playSessions.size} play sessions, ${backup.playSessionImages.size} session images, ${backup.loans.size} loans")
                 Result.success(backup.games.size)
             } catch (e: Exception) {
                 Log.e(TAG, "Auto-backup failed", e)
@@ -574,6 +618,292 @@ class BackupRepository @Inject constructor(
             false
         }
     }
+
+    // ============================================
+    // ZIP EXPORT/IMPORT WITH IMAGES
+    // ============================================
+
+    /**
+     * Get the estimated size of a backup with images.
+     * Returns total size in bytes and image count.
+     */
+    suspend fun getBackupWithImagesSize(): Pair<Long, Int> = withContext(Dispatchers.IO) {
+        var totalSize = 0L
+        var imageCount = 0
+
+        // Add JSON backup size estimate (rough)
+        val jsonResult = exportToJson()
+        if (jsonResult.isSuccess) {
+            totalSize += jsonResult.getOrThrow().toByteArray().size
+        }
+
+        // Add session photos
+        val photosDir = File(context.filesDir, SESSION_PHOTOS_DIR)
+        if (photosDir.exists()) {
+            photosDir.listFiles()?.forEach { file ->
+                if (file.isFile) {
+                    totalSize += file.length()
+                    imageCount++
+                }
+            }
+        }
+
+        // Add game photos
+        val gamePhotosDir = File(context.filesDir, "game_photos")
+        if (gamePhotosDir.exists()) {
+            gamePhotosDir.listFiles()?.forEach { file ->
+                if (file.isFile && file.name.startsWith("game_")) {
+                    totalSize += file.length()
+                    imageCount++
+                }
+            }
+        }
+
+        Pair(totalSize, imageCount)
+    }
+
+    /**
+     * Export a full backup as a ZIP file containing JSON data and all images.
+     */
+    suspend fun exportToZip(uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            // Get JSON backup data
+            val jsonResult = exportToJson()
+            if (jsonResult.isFailure) {
+                return@withContext Result.failure(jsonResult.exceptionOrNull()!!)
+            }
+            val jsonString = jsonResult.getOrThrow()
+
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                ZipOutputStream(output).use { zipOut ->
+                    // Add JSON backup file
+                    zipOut.putNextEntry(ZipEntry("backup.json"))
+                    zipOut.write(jsonString.toByteArray())
+                    zipOut.closeEntry()
+
+                    // Add session photos
+                    val photosDir = File(context.filesDir, SESSION_PHOTOS_DIR)
+                    if (photosDir.exists()) {
+                        photosDir.listFiles()?.forEach { file ->
+                            if (file.isFile) {
+                                zipOut.putNextEntry(ZipEntry("$SESSION_PHOTOS_DIR/${file.name}"))
+                                FileInputStream(file).use { input ->
+                                    input.copyTo(zipOut)
+                                }
+                                zipOut.closeEntry()
+                            }
+                        }
+                    }
+
+                    // Add game photos (nice photos and downloaded BGG images)
+                    val gamePhotosDir = File(context.filesDir, "game_photos")
+                    if (gamePhotosDir.exists()) {
+                        gamePhotosDir.listFiles()?.forEach { file ->
+                            if (file.isFile) {
+                                zipOut.putNextEntry(ZipEntry("game_photos/${file.name}"))
+                                FileInputStream(file).use { input ->
+                                    input.copyTo(zipOut)
+                                }
+                                zipOut.closeEntry()
+                            }
+                        }
+                    }
+                }
+            } ?: return@withContext Result.failure(Exception("Could not open file for writing"))
+
+            val backup = json.decodeFromString<BackupData>(jsonString)
+            val imageCount = backup.playSessionImages.size
+            Log.d(TAG, "ZIP export completed: ${backup.games.size} games, $imageCount session images")
+            Result.success(backup.games.size)
+        } catch (e: Exception) {
+            Log.e(TAG, "ZIP export failed", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Import a full backup from a ZIP file containing JSON data and images.
+     */
+    suspend fun importFromZip(uri: Uri, mergeStrategy: MergeStrategy = MergeStrategy.SKIP_EXISTING): Result<ImportResult> = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                ZipInputStream(input).use { zipIn ->
+                    var jsonString: String? = null
+                    val extractedFiles = mutableListOf<String>()
+
+                    var entry = zipIn.nextEntry
+                    while (entry != null) {
+                        when {
+                            entry.name == "backup.json" -> {
+                                // Read JSON backup
+                                jsonString = zipIn.bufferedReader().readText()
+                            }
+                            entry.name.startsWith("$SESSION_PHOTOS_DIR/") -> {
+                                // Extract session photo
+                                val fileName = entry.name.substringAfterLast("/")
+                                val photosDir = File(context.filesDir, SESSION_PHOTOS_DIR)
+                                if (!photosDir.exists()) photosDir.mkdirs()
+                                val destFile = File(photosDir, fileName)
+                                FileOutputStream(destFile).use { output ->
+                                    zipIn.copyTo(output)
+                                }
+                                extractedFiles.add(entry.name)
+                            }
+                            entry.name.startsWith("game_photos/") -> {
+                                // Extract game photo
+                                val fileName = entry.name.substringAfterLast("/")
+                                val photosDir = File(context.filesDir, "game_photos")
+                                if (!photosDir.exists()) photosDir.mkdirs()
+                                val destFile = File(photosDir, fileName)
+                                FileOutputStream(destFile).use { output ->
+                                    zipIn.copyTo(output)
+                                }
+                                extractedFiles.add(entry.name)
+                            }
+                        }
+                        zipIn.closeEntry()
+                        entry = zipIn.nextEntry
+                    }
+
+                    if (jsonString == null) {
+                        return@withContext Result.failure(Exception("No backup.json found in ZIP file"))
+                    }
+
+                    Log.d(TAG, "ZIP import: extracted ${extractedFiles.size} image files")
+
+                    // Now import the JSON data - images are already in place
+                    val backup = json.decodeFromString<BackupData>(jsonString)
+                    importBackupData(backup, mergeStrategy)
+                }
+            } ?: return@withContext Result.failure(Exception("Could not open file for reading"))
+        } catch (e: Exception) {
+            Log.e(TAG, "ZIP import failed", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Internal method to import backup data (used by both JSON and ZIP import).
+     */
+    private suspend fun importBackupData(backup: BackupData, mergeStrategy: MergeStrategy): Result<ImportResult> {
+        var gamesImported = 0
+        var gamesSkipped = 0
+        var gamesUpdated = 0
+
+        // Import games
+        for (gameBackup in backup.games) {
+            val existingByBggId = gameBackup.bggId?.let { gameDao.getGameByBggId(it) }
+            val existingByTitle = gameDao.getGameByNormalizedTitle(gameBackup.normalizedTitle)
+            val existing = existingByBggId ?: existingByTitle
+
+            when {
+                existing == null -> {
+                    gameDao.insertGame(gameBackup.toEntity())
+                    gamesImported++
+                }
+                mergeStrategy == MergeStrategy.SKIP_EXISTING -> {
+                    gamesSkipped++
+                }
+                mergeStrategy == MergeStrategy.OVERWRITE -> {
+                    gameDao.updateGame(gameBackup.toEntity().copy(id = existing.id))
+                    gamesUpdated++
+                }
+                mergeStrategy == MergeStrategy.MERGE -> {
+                    val merged = mergeGameEntity(existing, gameBackup)
+                    gameDao.updateGame(merged)
+                    gamesUpdated++
+                }
+            }
+        }
+
+        // Import tags
+        var tagsImported = 0
+        for (tagBackup in backup.tags) {
+            val existingTag = tagDao.getTagByName(tagBackup.name)
+            if (existingTag == null) {
+                tagDao.insertTag(tagBackup.toEntity())
+                tagsImported++
+            }
+        }
+
+        // Import game-tag relationships
+        val tagIdMap = mutableMapOf<String, String>()
+        for (tagBackup in backup.tags) {
+            val existingTag = tagDao.getTagByName(tagBackup.name)
+            if (existingTag != null) {
+                tagIdMap[tagBackup.id] = existingTag.id
+            }
+        }
+
+        var gameTagsImported = 0
+        for (gameTagBackup in backup.gameTags) {
+            val actualTagId = tagIdMap[gameTagBackup.tagId] ?: gameTagBackup.tagId
+            val gameExists = gameDao.getGameById(gameTagBackup.gameId) != null
+            val tagExists = tagDao.getTagById(actualTagId) != null
+
+            if (gameExists && tagExists) {
+                try {
+                    tagDao.addTagToGame(GameTagCrossRef(gameTagBackup.gameId, actualTagId))
+                    gameTagsImported++
+                } catch (e: Exception) {
+                    // Ignore duplicates
+                }
+            }
+        }
+
+        // Import play sessions
+        var playSessionsImported = 0
+        for (playSessionBackup in backup.playSessions) {
+            val gameExists = gameDao.getGameById(playSessionBackup.gameId) != null
+            if (gameExists) {
+                val existingSession = playSessionDao.getPlaySessionById(playSessionBackup.id)
+                if (existingSession == null) {
+                    playSessionDao.insertPlaySession(playSessionBackup.toEntity())
+                    playSessionsImported++
+                }
+            }
+        }
+
+        // Import play session images
+        var playSessionImagesImported = 0
+        for (imageBackup in backup.playSessionImages) {
+            val sessionExists = playSessionDao.getPlaySessionById(imageBackup.playSessionId) != null
+            if (sessionExists && fileExistsAtUri(imageBackup.imageUri)) {
+                try {
+                    playSessionImageDao.insertImage(imageBackup.toEntity())
+                    playSessionImagesImported++
+                } catch (e: Exception) {
+                    // Ignore duplicates
+                }
+            }
+        }
+
+        // Import loans
+        var loansImported = 0
+        for (loanBackup in backup.loans) {
+            val gameExists = gameDao.getGameById(loanBackup.gameId) != null
+            if (gameExists) {
+                val existingLoan = loanDao.getLoanById(loanBackup.id)
+                if (existingLoan == null) {
+                    loanDao.insertLoan(loanBackup.toEntity())
+                    loansImported++
+                }
+            }
+        }
+
+        Log.d(TAG, "Import complete: games=$gamesImported/$gamesSkipped/$gamesUpdated, tags=$tagsImported, gameTags=$gameTagsImported, playSessions=$playSessionsImported, playSessionImages=$playSessionImagesImported, loans=$loansImported")
+
+        return Result.success(ImportResult(
+            imported = gamesImported,
+            skipped = gamesSkipped,
+            updated = gamesUpdated,
+            tagsImported = tagsImported,
+            gameTagsImported = gameTagsImported,
+            playSessionsImported = playSessionsImported,
+            playSessionImagesImported = playSessionImagesImported,
+            loansImported = loansImported
+        ))
+    }
 }
 
 data class BackupFileInfo(
@@ -595,5 +925,6 @@ data class ImportResult(
     val tagsImported: Int = 0,
     val gameTagsImported: Int = 0,
     val playSessionsImported: Int = 0,
+    val playSessionImagesImported: Int = 0,
     val loansImported: Int = 0
 )

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,16 +38,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ch.sbebe.boardgames.domain.model.PlaySession
+import ch.sbebe.boardgames.ui.components.FullScreenPhotoViewer
+import ch.sbebe.boardgames.ui.components.PhotoThumbnailRow
 
 @Composable
 fun PlayHistorySection(
     playSessions: List<PlaySession>,
+    sessionImages: Map<String, List<SessionImageData>> = emptyMap(),
     totalPlays: Int,
     onEditSession: (PlaySession) -> Unit,
     onDeleteSession: (PlaySession) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var isExpanded by remember { mutableStateOf(true) }
+    var showPhotoViewer by remember { mutableStateOf(false) }
+    var photoViewerImages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var photoViewerIndex by remember { mutableIntStateOf(0) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Header
@@ -96,23 +103,42 @@ fun PlayHistorySection(
                     )
                 } else {
                     playSessions.forEach { session ->
+                        val images = sessionImages[session.id]?.map { it.imageUri } ?: emptyList()
                         PlaySessionItem(
                             session = session,
+                            images = images,
                             onEdit = { onEditSession(session) },
-                            onDelete = { onDeleteSession(session) }
+                            onDelete = { onDeleteSession(session) },
+                            onImageClick = { index ->
+                                photoViewerImages = images
+                                photoViewerIndex = index
+                                showPhotoViewer = true
+                            }
                         )
                     }
                 }
             }
         }
     }
+
+    // Full screen photo viewer
+    if (showPhotoViewer && photoViewerImages.isNotEmpty()) {
+        FullScreenPhotoViewer(
+            images = photoViewerImages,
+            initialIndex = photoViewerIndex,
+            onDismiss = { showPhotoViewer = false },
+            onDelete = null // Read-only view from history
+        )
+    }
 }
 
 @Composable
 private fun PlaySessionItem(
     session: PlaySession,
+    images: List<String>,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onImageClick: (index: Int) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -215,6 +241,18 @@ private fun PlaySessionItem(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                    )
+                }
+
+                // Photos
+                if (images.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PhotoThumbnailRow(
+                        images = images,
+                        maxVisible = 3,
+                        thumbnailSize = 40.dp,
+                        onImageClick = onImageClick,
+                        onAddClick = null // Read-only in history view
                     )
                 }
             }

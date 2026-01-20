@@ -477,4 +477,47 @@ object BackupTestData {
         borrowedFromPersonName = "Alice",
         borrowedAt = DEFAULT_CREATED_AT
     )
+
+    /**
+     * Creates a PlaySessionImageBackup with sensible defaults.
+     */
+    fun aPlaySessionImageBackup(
+        id: String = UUID.randomUUID().toString(),
+        playSessionId: String,
+        imageUri: String = "file:///data/user/0/ch.sbebe.boardgames/files/session_photos/$id.jpg",
+        createdAt: Long = DEFAULT_CREATED_AT
+    ) = PlaySessionImageBackup(
+        id = id,
+        playSessionId = playSessionId,
+        imageUri = imageUri,
+        createdAt = createdAt
+    )
+
+    /**
+     * Creates a comprehensive backup with play session images (version 4).
+     */
+    fun aComprehensiveBackupWithImages(): BackupData {
+        val game1Id = "game-1"
+        val session1Id = "session-1"
+        val session2Id = "session-2"
+        val tag1Id = "tag-1"
+
+        return BackupData(
+            version = 4,
+            exportedAt = System.currentTimeMillis(),
+            games = listOf(aFullyPopulatedGameBackup(id = game1Id)),
+            tags = listOf(aTagBackup(id = tag1Id, name = "Favorites")),
+            gameTags = listOf(aGameTagBackup(gameId = game1Id, tagId = tag1Id)),
+            playSessions = listOf(
+                aPlaySessionBackup(id = session1Id, gameId = game1Id, playerCount = 4),
+                aPlaySessionBackup(id = session2Id, gameId = game1Id, playerCount = 3)
+            ),
+            playSessionImages = listOf(
+                aPlaySessionImageBackup(id = "img-1", playSessionId = session1Id),
+                aPlaySessionImageBackup(id = "img-2", playSessionId = session1Id),
+                aPlaySessionImageBackup(id = "img-3", playSessionId = session2Id)
+            ),
+            loans = emptyList()
+        )
+    }
 }

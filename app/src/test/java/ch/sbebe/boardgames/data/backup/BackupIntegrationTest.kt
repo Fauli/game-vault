@@ -8,12 +8,15 @@ import ch.sbebe.boardgames.data.backup.BackupTestData.aGameEntity
 import ch.sbebe.boardgames.data.backup.BackupTestData.aGameTagBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aPlaySessionBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aPlaySessionEntity
+import ch.sbebe.boardgames.data.backup.BackupTestData.aPlaySessionImageBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aTagBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aTagEntity
 import ch.sbebe.boardgames.data.local.AppDatabase
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.PlaySessionDao
+import ch.sbebe.boardgames.data.local.PlaySessionImageDao
 import ch.sbebe.boardgames.data.local.TagDao
+import ch.sbebe.boardgames.data.local.entity.PlaySessionImageEntity
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
@@ -46,6 +49,7 @@ class BackupIntegrationTest {
     private lateinit var gameDao: GameDao
     private lateinit var tagDao: TagDao
     private lateinit var playSessionDao: PlaySessionDao
+    private lateinit var playSessionImageDao: PlaySessionImageDao
     private lateinit var json: Json
 
     @Before
@@ -57,6 +61,7 @@ class BackupIntegrationTest {
         gameDao = database.gameDao()
         tagDao = database.tagDao()
         playSessionDao = database.playSessionDao()
+        playSessionImageDao = database.playSessionImageDao()
         json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
@@ -581,7 +586,183 @@ class BackupIntegrationTest {
         assertThat(gameTags).isEmpty()
     }
 
+    // ==================== Play Session Image Tests ====================
+
+    @Test
+    fun `should export play session images`() = runTest {
+        // Arrange
+        val game = aGameEntity(id = "game-1", title = "Catan")
+        gameDao.insertGame(game)
+
+        val session = aPlaySessionEntity(id = "session-1", gameId = "game-1")
+        playSessionDao.insertPlaySession(session)
+
+        val image1 = PlaySessionImageEntity(
+            id = "img-1",
+            playSessionId = "session-1",
+            imageUri = "file:///data/app/photos/img-1.jpg"
+        )
+        val image2 = PlaySessionImageEntity(
+            id = "img-2",
+            playSessionId = "session-1",
+            imageUri = "file:///data/app/photos/img-2.jpg"
+        )
+        playSessionImageDao.insertImage(image1)
+        playSessionImageDao.insertImage(image2)
+
+        // Act
+        val images = playSessionImageDao.getAllImages()
+        val backup = BackupData(
+            version = 4,
+            games = gameDao.getAllGames().first().map { it.toBackup() },
+            playSessions = playSessionDao.getAllPlaySessions().first().map { it.toBackup() },
+            playSessionImages = images.map { it.toBackup() }
+        )
+        val jsonString = json.encodeToString(backup)
+        val restored = json.decodeFromString<BackupData>(jsonString)
+
+        // Assert
+        assertThat(restored.playSessionImages).hasSize(2)
+        assertThat(restored.playSessionImages.map { it.id }).containsExactly("img-1", "img-2")
+    }
+
+    @Test
+    fun `should import play session images`() = runTest {
+        // Arrange
+        val gameId = "game-1"
+        val sessionId = "session-1"
+        val backup = BackupData(
+            version = 4,
+            games = listOf(aGameBackup(id = gameId, title = "Catan")),
+            playSessions = listOf(aPlaySessionBackup(id = sessionId, gameId = gameId)),
+            playSessionImages = listOf(
+                aPlaySessionImageBackup(id = "img-1", playSessionId = sessionId),
+                aPlaySessionImageBackup(id = "img-2", playSessionId = sessionId)
+            )
+        )
+
+        // Act
+        val parsedBackup = json.decodeFromString<BackupData>(json.encodeToString(backup))
+
+        for (gameBackup in parsedBackup.games) {
+            gameDao.insertGame(gameBackup.toEntity())
+        }
+        for (sessionBackup in parsedBackup.playSessions) {
+            playSessionDao.insertPlaySession(sessionBackup.toEntity())
+        }
+        for (imageBackup in parsedBackup.playSessionImages) {
+            playSessionImageDao.insertImage(imageBackup.toEntity())
+        }
+
+        // Assert
+        val images = playSessionImageDao.getImagesForSessionOnce(sessionId)
+        assertThat(images).hasSize(2)
+        assertThat(images.map { it.id }).containsExactly("img-1", "img-2")
+    }
+
+    @Test
+    fun `should handle orphaned play session images gracefully`() = runTest {
+        // Arrange - backup with images but missing session
+        val backup = BackupData(
+            version = 4,
+            games = listOf(aGameBackup(id = "game-1", title = "Catan")),
+            playSessions = emptyList(), // No sessions!
+            playSessionImages = listOf(
+                aPlaySessionImageBackup(id = "img-1", playSessionId = "non-existent-session")
+            )
+        )
+
+        // Act
+        val parsedBackup = json.decodeFromString<BackupData>(json.encodeToString(backup))
+
+        for (gameBackup in parsedBackup.games) {
+            gameDao.insertGame(gameBackup.toEntity())
+        }
+
+        for (imageBackup in parsedBackup.playSessionImages) {
+            // Check if session exists before inserting image
+            val sessionExists = playSessionDao.getPlaySessionById(imageBackup.playSessionId) != null
+            if (sessionExists) {
+                playSessionImageDao.insertImage(imageBackup.toEntity())
+            }
+        }
+
+        // Assert - no images imported (session doesn't exist)
+        val images = playSessionImageDao.getAllImages()
+        assertThat(images).isEmpty()
+    }
+
+    @Test
+    fun `should perform complete round-trip with play session images`() = runTest {
+        // Arrange - create complete database state with images
+        val game = aGameEntity(id = "game-1", title = "Catan", bggId = 13, myRating = 8)
+        val session = aPlaySessionEntity(id = "session-1", gameId = "game-1", playerCount = 4)
+        val image1 = PlaySessionImageEntity(
+            id = "img-1",
+            playSessionId = "session-1",
+            imageUri = "file:///data/app/photos/img-1.jpg"
+        )
+        val image2 = PlaySessionImageEntity(
+            id = "img-2",
+            playSessionId = "session-1",
+            imageUri = "file:///data/app/photos/img-2.jpg"
+        )
+
+        gameDao.insertGame(game)
+        playSessionDao.insertPlaySession(session)
+        playSessionImageDao.insertImage(image1)
+        playSessionImageDao.insertImage(image2)
+
+        // Export
+        val backup = BackupData(
+            version = 4,
+            games = gameDao.getAllGames().first().map { it.toBackup() },
+            playSessions = playSessionDao.getAllPlaySessions().first().map { it.toBackup() },
+            playSessionImages = playSessionImageDao.getAllImages().map { it.toBackup() }
+        )
+        val jsonString = json.encodeToString(backup)
+
+        // Clear database
+        database.clearAllTables()
+        assertThat(playSessionImageDao.getAllImages()).isEmpty()
+
+        // Import
+        val parsedBackup = json.decodeFromString<BackupData>(jsonString)
+
+        for (gameBackup in parsedBackup.games) {
+            gameDao.insertGame(gameBackup.toEntity())
+        }
+        for (sessionBackup in parsedBackup.playSessions) {
+            playSessionDao.insertPlaySession(sessionBackup.toEntity())
+        }
+        for (imageBackup in parsedBackup.playSessionImages) {
+            playSessionImageDao.insertImage(imageBackup.toEntity())
+        }
+
+        // Assert - all data restored
+        val restoredImages = playSessionImageDao.getImagesForSessionOnce("session-1")
+        assertThat(restoredImages).hasSize(2)
+        assertThat(restoredImages.map { it.imageUri }).containsExactly(
+            "file:///data/app/photos/img-1.jpg",
+            "file:///data/app/photos/img-2.jpg"
+        )
+    }
+
     // ==================== Helper Extensions ====================
+
+    private fun PlaySessionImageEntity.toBackup() = PlaySessionImageBackup(
+        id = id,
+        playSessionId = playSessionId,
+        imageUri = imageUri,
+        createdAt = createdAt
+    )
+
+    private fun PlaySessionImageBackup.toEntity() = PlaySessionImageEntity(
+        id = id,
+        playSessionId = playSessionId,
+        imageUri = imageUri,
+        createdAt = createdAt
+    )
 
     private fun ch.sbebe.boardgames.data.local.entity.GameEntity.toBackup() = GameBackup(
         id = id,

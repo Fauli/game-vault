@@ -127,10 +127,22 @@ fun SettingsScreen(
         uri?.let { viewModel.exportToFile(it) }
     }
 
+    val zipExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        uri?.let { viewModel.exportToZip(it) }
+    }
+
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri?.let { viewModel.importFromFile(it) }
+    }
+
+    val zipImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importFromZip(it) }
     }
 
     // Auto-backup folder picker
@@ -167,6 +179,18 @@ fun SettingsScreen(
             snackbarHostState.showSnackbar("Exported $count games")
             viewModel.clearExportSuccess()
         }
+    }
+
+    LaunchedEffect(state.zipExportSuccess) {
+        state.zipExportSuccess?.let { count ->
+            snackbarHostState.showSnackbar("Exported $count games with photos")
+            viewModel.clearZipExportSuccess()
+        }
+    }
+
+    // Load backup size info when screen is shown
+    LaunchedEffect(Unit) {
+        viewModel.loadBackupWithImagesSize()
     }
 
     LaunchedEffect(state.importResult) {
@@ -738,7 +762,7 @@ fun SettingsScreen(
                             onClick = {
                                 importLauncher.launch(arrayOf("application/json"))
                             },
-                            enabled = !state.isExporting && !state.isImporting,
+                            enabled = !state.isExporting && !state.isImporting && !state.isExportingZip,
                             modifier = Modifier.weight(1f)
                         ) {
                             if (state.isImporting) {
@@ -757,13 +781,47 @@ fun SettingsScreen(
                             Text("Import")
                         }
                     }
+
+                    // Export with Photos button
+                    if (state.backupWithImagesCount > 0) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        val sizeDisplay = when {
+                            state.backupWithImagesSizeBytes < 1024 -> "${state.backupWithImagesSizeBytes} B"
+                            state.backupWithImagesSizeBytes < 1024 * 1024 -> "${state.backupWithImagesSizeBytes / 1024} KB"
+                            else -> String.format("%.1f MB", state.backupWithImagesSizeBytes / (1024.0 * 1024.0))
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                                    .format(Date())
+                                zipExportLauncher.launch("boardgames_backup_$timestamp.zip")
+                            },
+                            enabled = !state.isExporting && !state.isImporting && !state.isExportingZip,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (state.isExportingZip) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.Upload,
+                                    contentDescription = "Export with Photos",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Export with Photos (~$sizeDisplay, ${state.backupWithImagesCount} photos)")
+                        }
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Import will skip games that already exist in your library.",
+                text = "Import will skip games that already exist in your library. ZIP files include session photos.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -950,6 +1008,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier.padding(16.dp)
                 ) {
+                    @Suppress("DEPRECATION")
                     SectionHeader(
                         icon = Icons.Default.Label,
                         title = "Tags"

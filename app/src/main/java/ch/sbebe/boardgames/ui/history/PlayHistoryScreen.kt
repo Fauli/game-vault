@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -72,6 +73,7 @@ import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
 import ch.sbebe.boardgames.ui.components.EmptyState
 import ch.sbebe.boardgames.ui.detail.LogPlayDialog
 import ch.sbebe.boardgames.ui.detail.PlaySessionEditData
+import ch.sbebe.boardgames.ui.detail.SessionImageData
 import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +89,7 @@ fun PlayHistoryScreen(
     val sortOrder by viewModel.sortOrder.collectAsState()
     val sessionToDelete by viewModel.sessionToDelete.collectAsState()
     val sessionToEdit by viewModel.sessionToEdit.collectAsState()
+    val sessionToEditImages by viewModel.sessionToEditImages.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     val view = LocalView.current
@@ -264,7 +267,8 @@ fun PlayHistoryScreen(
             players = session.players,
             winner = session.winner,
             notes = session.notes,
-            durationMinutes = session.durationMinutes
+            durationMinutes = session.durationMinutes,
+            images = sessionToEditImages
         )
         LogPlayDialog(
             gameTitle = session.gameTitle,
@@ -277,7 +281,9 @@ fun PlayHistoryScreen(
                     players = input.players,
                     winner = input.winner,
                     notes = input.notes,
-                    durationMinutes = input.durationMinutes
+                    durationMinutes = input.durationMinutes,
+                    newImageUris = input.newImageUris,
+                    deletedImageIds = input.deletedImageIds
                 )
             }
         )
@@ -493,6 +499,26 @@ private fun PlaySessionListItem(
                             )
                             Text(
                                 text = duration,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Photo count
+                    if (session.imageCount > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.PhotoCamera,
+                                contentDescription = "Photos",
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = session.imageCount.toString(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -379,4 +379,152 @@ class MigrationTest {
         assertThat(MIGRATION_19_20.startVersion).isEqualTo(19)
         assertThat(MIGRATION_19_20.endVersion).isEqualTo(20)
     }
+
+    @Test
+    fun `MIGRATION_20_21 object has correct version numbers`() {
+        assertThat(MIGRATION_20_21.startVersion).isEqualTo(20)
+        assertThat(MIGRATION_20_21.endVersion).isEqualTo(21)
+    }
+
+    @Test
+    fun `MIGRATION_21_22 object has correct version numbers`() {
+        assertThat(MIGRATION_21_22.startVersion).isEqualTo(21)
+        assertThat(MIGRATION_21_22.endVersion).isEqualTo(22)
+    }
+
+    @Test
+    fun `MIGRATION_21_22 SQL creates play_session_images table`() {
+        // First create the play_sessions table (required for foreign key)
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_sessions (
+                id TEXT PRIMARY KEY NOT NULL,
+                gameId TEXT NOT NULL,
+                playedAt INTEGER NOT NULL,
+                playerCount INTEGER,
+                players TEXT,
+                winner TEXT,
+                notes TEXT,
+                durationMinutes INTEGER,
+                createdAt INTEGER NOT NULL
+            )
+        """)
+
+        // Execute migration SQL
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_session_images (
+                id TEXT NOT NULL PRIMARY KEY,
+                playSessionId TEXT NOT NULL,
+                imageUri TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                FOREIGN KEY (playSessionId) REFERENCES play_sessions(id) ON DELETE CASCADE
+            )
+        """)
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_play_session_images_playSessionId ON play_session_images(playSessionId)")
+
+        // Verify table and columns exist
+        val cursor = db.query("PRAGMA table_info(play_session_images)")
+        val columnNames = mutableListOf<String>()
+        while (cursor.moveToNext()) {
+            columnNames.add(cursor.getString(1))
+        }
+        cursor.close()
+
+        assertThat(columnNames).contains("id")
+        assertThat(columnNames).contains("playSessionId")
+        assertThat(columnNames).contains("imageUri")
+        assertThat(columnNames).contains("createdAt")
+    }
+
+    @Test
+    fun `MIGRATION_21_22 creates index on playSessionId`() {
+        // Create play_sessions table first
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_sessions (
+                id TEXT PRIMARY KEY NOT NULL,
+                gameId TEXT NOT NULL,
+                playedAt INTEGER NOT NULL,
+                playerCount INTEGER,
+                players TEXT,
+                winner TEXT,
+                notes TEXT,
+                durationMinutes INTEGER,
+                createdAt INTEGER NOT NULL
+            )
+        """)
+
+        // Execute migration SQL
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_session_images (
+                id TEXT NOT NULL PRIMARY KEY,
+                playSessionId TEXT NOT NULL,
+                imageUri TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                FOREIGN KEY (playSessionId) REFERENCES play_sessions(id) ON DELETE CASCADE
+            )
+        """)
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_play_session_images_playSessionId ON play_session_images(playSessionId)")
+
+        // Verify index exists
+        val indexCursor = db.query("PRAGMA index_list(play_session_images)")
+        val indexNames = mutableListOf<String>()
+        while (indexCursor.moveToNext()) {
+            indexNames.add(indexCursor.getString(1))
+        }
+        indexCursor.close()
+
+        assertThat(indexNames).contains("index_play_session_images_playSessionId")
+    }
+
+    @Test
+    fun `play_session_images table can store and retrieve data`() {
+        // Create play_sessions table first
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_sessions (
+                id TEXT PRIMARY KEY NOT NULL,
+                gameId TEXT NOT NULL,
+                playedAt INTEGER NOT NULL,
+                playerCount INTEGER,
+                players TEXT,
+                winner TEXT,
+                notes TEXT,
+                durationMinutes INTEGER,
+                createdAt INTEGER NOT NULL
+            )
+        """)
+
+        // Execute migration SQL
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_session_images (
+                id TEXT NOT NULL PRIMARY KEY,
+                playSessionId TEXT NOT NULL,
+                imageUri TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                FOREIGN KEY (playSessionId) REFERENCES play_sessions(id) ON DELETE CASCADE
+            )
+        """)
+
+        val now = System.currentTimeMillis()
+
+        // Insert test play session
+        db.execSQL("""
+            INSERT INTO play_sessions (id, gameId, playedAt, createdAt)
+            VALUES ('session-1', 'game-1', $now, $now)
+        """)
+
+        // Insert test image record
+        db.execSQL("""
+            INSERT INTO play_session_images (id, playSessionId, imageUri, createdAt)
+            VALUES ('img-1', 'session-1', 'file:///data/app/photos/img-1.jpg', $now)
+        """)
+
+        // Verify data
+        val cursor = db.query("SELECT id, playSessionId, imageUri FROM play_session_images WHERE playSessionId = 'session-1'")
+        cursor.moveToFirst()
+
+        assertThat(cursor.getString(0)).isEqualTo("img-1")
+        assertThat(cursor.getString(1)).isEqualTo("session-1")
+        assertThat(cursor.getString(2)).isEqualTo("file:///data/app/photos/img-1.jpg")
+
+        cursor.close()
+    }
 }

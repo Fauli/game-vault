@@ -1,20 +1,34 @@
 package ch.sbebe.boardgames.data.repository
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import ch.sbebe.boardgames.data.local.PlaySessionDao
+import ch.sbebe.boardgames.data.local.PlaySessionImageDao
 import ch.sbebe.boardgames.data.local.PlaySessionWithGame
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
+import ch.sbebe.boardgames.data.local.entity.PlaySessionImageEntity
 import ch.sbebe.boardgames.domain.model.PlaySession
+import ch.sbebe.boardgames.domain.model.PlaySessionImage
 import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.max
 
 @Singleton
 class PlaySessionRepository @Inject constructor(
-    private val playSessionDao: PlaySessionDao
+    private val playSessionDao: PlaySessionDao,
+    private val playSessionImageDao: PlaySessionImageDao,
+    @ApplicationContext private val context: Context
 ) {
     fun getPlaySessionsForGame(gameId: String): Flow<List<PlaySession>> {
         return playSessionDao.getPlaySessionsForGame(gameId).map { entities ->
@@ -82,6 +96,172 @@ class PlaySessionRepository @Inject constructor(
 
     suspend fun deletePlaySessionsForGame(gameId: String) {
         playSessionDao.deletePlaySessionsForGame(gameId)
+    }
+
+    // ============================================
+    // PLAY SESSION IMAGE METHODS
+    // ============================================
+
+    companion object {
+        private const val SESSION_PHOTOS_DIR = "session_photos"
+        private const val MAX_IMAGE_DIMENSION = 2048
+        private const val JPEG_QUALITY = 85
+    }
+
+    /**
+     * Save images for a play session.
+     * Copies and compresses images to internal storage.
+     * @param sessionId The play session ID
+     * @param sourceUris URIs of the images to save (from camera/gallery)
+     * @return List of saved PlaySessionImage objects
+     */
+    suspend fun addImagesToSession(sessionId: String, sourceUris: List<Uri>): List<PlaySessionImage> {
+        return sourceUris.mapNotNull { uri ->
+            try {
+                val savedUri = saveSessionImage(sessionId, uri)
+                val entity = PlaySessionImageEntity(
+                    playSessionId = sessionId,
+                    imageUri = savedUri
+                )
+                playSessionImageDao.insertImage(entity)
+                entity.toDomain()
+            } catch (e: Exception) {
+                null // Skip failed images
+            }
+        }
+    }
+
+    /**
+     * Get all images for a play session as a Flow.
+     */
+    fun getImagesForSession(sessionId: String): Flow<List<PlaySessionImage>> {
+        return playSessionImageDao.getImagesForSession(sessionId).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    /**
+     * Get all images for a play session once (not a Flow).
+     */
+    suspend fun getImagesForSessionOnce(sessionId: String): List<PlaySessionImage> {
+        return playSessionImageDao.getImagesForSessionOnce(sessionId).map { it.toDomain() }
+    }
+
+    /**
+     * Get image count for a play session.
+     */
+    suspend fun getImageCountForSession(sessionId: String): Int {
+        return playSessionImageDao.getImageCountForSession(sessionId)
+    }
+
+    /**
+     * Delete a specific image by ID.
+     * Also deletes the file from storage.
+     */
+    suspend fun deleteSessionImage(imageId: String) {
+        // Get the image first to delete the file
+        val images = playSessionImageDao.getAllImages()
+        images.find { it.id == imageId }?.let { image ->
+            deleteImageFile(image.imageUri)
+        }
+        playSessionImageDao.deleteImage(imageId)
+    }
+
+    /**
+     * Delete all images for a session.
+     * Files are auto-deleted via CASCADE, but we need to clean up the actual files.
+     */
+    suspend fun deleteImagesForSession(sessionId: String) {
+        val images = playSessionImageDao.getImagesForSessionOnce(sessionId)
+        images.forEach { image ->
+            deleteImageFile(image.imageUri)
+        }
+        playSessionImageDao.deleteImagesForSession(sessionId)
+    }
+
+    /**
+     * Get all session images (for backup purposes).
+     */
+    suspend fun getAllSessionImages(): List<PlaySessionImage> {
+        return playSessionImageDao.getAllImages().map { it.toDomain() }
+    }
+
+    /**
+     * Copy and compress an image to internal session photos storage.
+     */
+    private suspend fun saveSessionImage(sessionId: String, sourceUri: Uri): String = withContext(Dispatchers.IO) {
+        val photosDir = File(context.filesDir, SESSION_PHOTOS_DIR)
+        if (!photosDir.exists()) {
+            photosDir.mkdirs()
+        }
+
+        val fileName = "session_${sessionId}_${UUID.randomUUID()}.jpg"
+        val destFile = File(photosDir, fileName)
+
+        // Load, resize, and compress the image
+        context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            BitmapFactory.decodeStream(input, null, options)
+
+            // Calculate sample size for resizing
+            val (width, height) = options.outWidth to options.outHeight
+            var sampleSize = 1
+            while (max(width, height) / sampleSize > MAX_IMAGE_DIMENSION) {
+                sampleSize *= 2
+            }
+
+            // Reopen stream and decode with sample size
+            context.contentResolver.openInputStream(sourceUri)?.use { input2 ->
+                val decodeOptions = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                }
+                val bitmap = BitmapFactory.decodeStream(input2, null, decodeOptions)
+                    ?: throw Exception("Could not decode image")
+
+                // Scale to exact max dimension if still too large
+                val scaledBitmap = if (max(bitmap.width, bitmap.height) > MAX_IMAGE_DIMENSION) {
+                    val scale = MAX_IMAGE_DIMENSION.toFloat() / max(bitmap.width, bitmap.height)
+                    val newWidth = (bitmap.width * scale).toInt()
+                    val newHeight = (bitmap.height * scale).toInt()
+                    Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true).also {
+                        if (it != bitmap) bitmap.recycle()
+                    }
+                } else {
+                    bitmap
+                }
+
+                // Save compressed JPEG
+                destFile.outputStream().use { output ->
+                    scaledBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                }
+                scaledBitmap.recycle()
+            } ?: throw Exception("Could not reopen source file")
+        } ?: throw Exception("Could not open source file")
+
+        Uri.fromFile(destFile).toString()
+    }
+
+    private fun deleteImageFile(uriString: String) {
+        try {
+            val uri = Uri.parse(uriString)
+            val file = File(uri.path ?: return)
+            if (file.exists() && file.absolutePath.contains(context.filesDir.absolutePath)) {
+                file.delete()
+            }
+        } catch (e: Exception) {
+            // Ignore deletion errors
+        }
+    }
+
+    private fun PlaySessionImageEntity.toDomain(): PlaySessionImage {
+        return PlaySessionImage(
+            id = id,
+            playSessionId = playSessionId,
+            imageUri = imageUri,
+            createdAt = Instant.ofEpochMilli(createdAt)
+        )
     }
 
     // Enhanced stats methods
@@ -255,7 +435,8 @@ class PlaySessionRepository @Inject constructor(
             winner = winner,
             notes = notes,
             durationMinutes = durationMinutes,
-            createdAt = Instant.ofEpochMilli(createdAt)
+            createdAt = Instant.ofEpochMilli(createdAt),
+            imageCount = imageCount
         )
     }
 

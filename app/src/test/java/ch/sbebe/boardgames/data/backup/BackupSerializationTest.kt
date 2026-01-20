@@ -2,11 +2,13 @@ package ch.sbebe.boardgames.data.backup
 
 import ch.sbebe.boardgames.data.backup.BackupTestData.aBackupData
 import ch.sbebe.boardgames.data.backup.BackupTestData.aComprehensiveBackup
+import ch.sbebe.boardgames.data.backup.BackupTestData.aComprehensiveBackupWithImages
 import ch.sbebe.boardgames.data.backup.BackupTestData.aFullyPopulatedGameBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aGameBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aGameTagBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aMinimalGameBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aPlaySessionBackup
+import ch.sbebe.boardgames.data.backup.BackupTestData.aPlaySessionImageBackup
 import ch.sbebe.boardgames.data.backup.BackupTestData.aTagBackup
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.encodeToString
@@ -487,5 +489,132 @@ class BackupSerializationTest {
         // Assert
         assertThat(restored.gameTags).hasSize(3)
         assertThat(restored.gameTags.map { it.tagId }).containsExactly("tag-1", "tag-2", "tag-3")
+    }
+
+    // ==================== PlaySessionImageBackup Tests ====================
+
+    @Test
+    fun `should serialize and deserialize play session image backup`() {
+        // Arrange
+        val original = aPlaySessionImageBackup(
+            id = "img-1",
+            playSessionId = "session-1",
+            imageUri = "file:///data/user/0/app/files/session_photos/img-1.jpg"
+        )
+
+        // Act
+        val jsonString = json.encodeToString(original)
+        val restored = json.decodeFromString<PlaySessionImageBackup>(jsonString)
+
+        // Assert
+        assertThat(restored.id).isEqualTo(original.id)
+        assertThat(restored.playSessionId).isEqualTo(original.playSessionId)
+        assertThat(restored.imageUri).isEqualTo(original.imageUri)
+        assertThat(restored.createdAt).isEqualTo(original.createdAt)
+    }
+
+    @Test
+    fun `should serialize and deserialize backup with play session images`() {
+        // Arrange
+        val sessionId = "session-1"
+        val backup = BackupData(
+            version = 4,
+            exportedAt = System.currentTimeMillis(),
+            games = listOf(aGameBackup(id = "game-1")),
+            playSessions = listOf(aPlaySessionBackup(id = sessionId, gameId = "game-1")),
+            playSessionImages = listOf(
+                aPlaySessionImageBackup(id = "img-1", playSessionId = sessionId),
+                aPlaySessionImageBackup(id = "img-2", playSessionId = sessionId)
+            )
+        )
+
+        // Act
+        val jsonString = json.encodeToString(backup)
+        val restored = json.decodeFromString<BackupData>(jsonString)
+
+        // Assert
+        assertThat(restored.version).isEqualTo(4)
+        assertThat(restored.playSessionImages).hasSize(2)
+        assertThat(restored.playSessionImages.map { it.playSessionId }).containsExactly(sessionId, sessionId)
+    }
+
+    @Test
+    fun `should handle backup with empty play session images`() {
+        // Arrange
+        val backup = BackupData(
+            version = 4,
+            exportedAt = System.currentTimeMillis(),
+            games = listOf(aGameBackup(id = "game-1")),
+            playSessions = listOf(aPlaySessionBackup(id = "session-1", gameId = "game-1")),
+            playSessionImages = emptyList()
+        )
+
+        // Act
+        val jsonString = json.encodeToString(backup)
+        val restored = json.decodeFromString<BackupData>(jsonString)
+
+        // Assert
+        assertThat(restored.playSessionImages).isEmpty()
+    }
+
+    @Test
+    fun `should deserialize version 3 backup without playSessionImages field`() {
+        // Arrange - simulate a version 3 backup without the new field
+        val oldFormatJson = """
+            {
+                "version": 3,
+                "exportedAt": 1700000000000,
+                "games": [],
+                "tags": [],
+                "gameTags": [],
+                "playSessions": [],
+                "loans": []
+            }
+        """.trimIndent()
+
+        // Act
+        val restored = json.decodeFromString<BackupData>(oldFormatJson)
+
+        // Assert - should use default empty list for missing playSessionImages
+        assertThat(restored.version).isEqualTo(3)
+        assertThat(restored.playSessionImages).isEmpty()
+    }
+
+    @Test
+    fun `should preserve version 4 with comprehensive backup including images`() {
+        // Arrange
+        val original = aComprehensiveBackupWithImages()
+
+        // Act
+        val jsonString = json.encodeToString(original)
+        val restored = json.decodeFromString<BackupData>(jsonString)
+
+        // Assert
+        assertThat(restored.version).isEqualTo(4)
+        assertThat(restored.games).hasSize(original.games.size)
+        assertThat(restored.playSessions).hasSize(original.playSessions.size)
+        assertThat(restored.playSessionImages).hasSize(original.playSessionImages.size)
+
+        // Verify image URIs are preserved
+        val originalUris = original.playSessionImages.map { it.imageUri }
+        val restoredUris = restored.playSessionImages.map { it.imageUri }
+        assertThat(restoredUris).containsExactlyElementsIn(originalUris)
+    }
+
+    @Test
+    fun `should handle special characters in image URI`() {
+        // Arrange - URI with spaces and special characters
+        val original = aPlaySessionImageBackup(
+            id = "img-1",
+            playSessionId = "session-1",
+            imageUri = "file:///data/user/0/app/files/session photos/image with spaces.jpg"
+        )
+
+        // Act
+        val jsonString = json.encodeToString(original)
+        val restored = json.decodeFromString<PlaySessionImageBackup>(jsonString)
+
+        // Assert
+        assertThat(restored.imageUri).isEqualTo(original.imageUri)
     }
 }

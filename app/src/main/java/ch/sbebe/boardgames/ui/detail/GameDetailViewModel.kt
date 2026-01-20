@@ -17,6 +17,7 @@ import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.domain.error.toUserMessage
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.PlaySession
+import ch.sbebe.boardgames.domain.model.PlaySessionImage
 import ch.sbebe.boardgames.domain.model.Tag
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -86,9 +87,11 @@ data class GameDetailState(
     val showBggSearchDialog: Boolean = false,
     // Play session state
     val playSessions: List<PlaySession> = emptyList(),
+    val playSessionImages: Map<String, List<SessionImageData>> = emptyMap(), // sessionId -> images
     val totalPlayCount: Int = 0,
     val showLogPlayDialog: Boolean = false,
     val sessionToEdit: PlaySession? = null,
+    val sessionToEditImages: List<SessionImageData> = emptyList(),
     // Tag state
     val availableTags: List<Tag> = emptyList(),
     val selectedTagIds: Set<String> = emptySet(),
@@ -297,12 +300,27 @@ class GameDetailViewModel @Inject constructor(
         viewModelScope.launch {
             playSessionRepository.getPlaySessionsForGame(id).collect { sessions ->
                 _state.update { it.copy(playSessions = sessions) }
+                // Load images for each session
+                loadSessionImages(sessions.map { it.id })
             }
         }
         viewModelScope.launch {
             playSessionRepository.getPlayCountForGame(id).collect { count ->
                 _state.update { it.copy(totalPlayCount = count) }
             }
+        }
+    }
+
+    private fun loadSessionImages(sessionIds: List<String>) {
+        viewModelScope.launch {
+            val imagesMap = mutableMapOf<String, List<SessionImageData>>()
+            sessionIds.forEach { sessionId ->
+                val images = playSessionRepository.getImagesForSessionOnce(sessionId)
+                if (images.isNotEmpty()) {
+                    imagesMap[sessionId] = images.map { SessionImageData(it.id, it.imageUri) }
+                }
+            }
+            _state.update { it.copy(playSessionImages = imagesMap) }
         }
     }
 
@@ -962,11 +980,22 @@ class GameDetailViewModel @Inject constructor(
     }
 
     fun hideLogPlayDialog() {
-        _state.update { it.copy(showLogPlayDialog = false, sessionToEdit = null) }
+        _state.update { it.copy(showLogPlayDialog = false, sessionToEdit = null, sessionToEditImages = emptyList()) }
     }
 
     fun startEditSession(session: PlaySession) {
-        _state.update { it.copy(sessionToEdit = session, showLogPlayDialog = true) }
+        viewModelScope.launch {
+            // Load images for the session
+            val images = playSessionRepository.getImagesForSessionOnce(session.id)
+            val imageData = images.map { SessionImageData(it.id, it.imageUri) }
+            _state.update {
+                it.copy(
+                    sessionToEdit = session,
+                    sessionToEditImages = imageData,
+                    showLogPlayDialog = true
+                )
+            }
+        }
     }
 
     fun logPlay(
@@ -975,7 +1004,9 @@ class GameDetailViewModel @Inject constructor(
         players: String,
         winner: String,
         notes: String,
-        durationMinutes: Int?
+        durationMinutes: Int?,
+        newImageUris: List<Uri> = emptyList(),
+        deletedImageIds: List<String> = emptyList()
     ) {
         if (gameId == null || gameId == "new") return
 
@@ -997,10 +1028,20 @@ class GameDetailViewModel @Inject constructor(
                             durationMinutes = durationMinutes
                         )
                         playSessionRepository.updatePlaySession(updatedSession)
+
+                        // Handle image changes
+                        // Delete removed images
+                        deletedImageIds.forEach { imageId ->
+                            playSessionRepository.deleteSessionImage(imageId)
+                        }
+                        // Add new images
+                        if (newImageUris.isNotEmpty()) {
+                            playSessionRepository.addImagesToSession(sessionId, newImageUris)
+                        }
                     }
                 } else {
                     // Create new session
-                    playSessionRepository.createPlaySession(
+                    val createdSession = playSessionRepository.createPlaySession(
                         gameId = gameId,
                         playerCount = playerCount,
                         players = playerList,
@@ -1008,6 +1049,11 @@ class GameDetailViewModel @Inject constructor(
                         notes = notes.ifBlank { null },
                         durationMinutes = durationMinutes
                     )
+
+                    // Add images to the new session
+                    if (newImageUris.isNotEmpty()) {
+                        playSessionRepository.addImagesToSession(createdSession.id, newImageUris)
+                    }
 
                     // Update lastPlayedAt and played status for new plays only
                     val now = java.time.Instant.now()
@@ -1031,14 +1077,20 @@ class GameDetailViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         showLogPlayDialog = false,
-                        sessionToEdit = null
+                        sessionToEdit = null,
+                        sessionToEditImages = emptyList()
                     )
                 }
+
+                // Reload images to reflect changes
+                val currentSessions = _state.value.playSessions
+                loadSessionImages(currentSessions.map { it.id })
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
                         showLogPlayDialog = false,
                         sessionToEdit = null,
+                        sessionToEditImages = emptyList(),
                         error = "Failed to ${if (sessionId != null) "update" else "log"} play: ${e.message}"
                     )
                 }

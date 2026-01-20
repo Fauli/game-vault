@@ -195,7 +195,8 @@ interface PlaySessionDao {
             ps.winner,
             ps.notes,
             ps.durationMinutes,
-            ps.createdAt
+            ps.createdAt,
+            (SELECT COUNT(*) FROM play_session_images WHERE playSessionId = ps.id) as imageCount
         FROM play_sessions ps
         INNER JOIN games g ON ps.gameId = g.id
         ORDER BY ps.playedAt DESC
@@ -236,5 +237,6 @@ data class PlaySessionWithGame(
     val winner: String?,
     val notes: String?,
     val durationMinutes: Int?,
-    val createdAt: Long
+    val createdAt: Long,
+    val imageCount: Int = 0
 )

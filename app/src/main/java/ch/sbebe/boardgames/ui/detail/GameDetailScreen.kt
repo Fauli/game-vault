@@ -217,7 +217,8 @@ fun GameDetailScreen(
                 players = session.players,
                 winner = session.winner,
                 notes = session.notes,
-                durationMinutes = session.durationMinutes
+                durationMinutes = session.durationMinutes,
+                images = state.sessionToEditImages
             )
         }
         LogPlayDialog(
@@ -231,7 +232,9 @@ fun GameDetailScreen(
                     players = input.players,
                     winner = input.winner,
                     notes = input.notes,
-                    durationMinutes = input.durationMinutes
+                    durationMinutes = input.durationMinutes,
+                    newImageUris = input.newImageUris,
+                    deletedImageIds = input.deletedImageIds
                 )
             }
         )
@@ -941,6 +944,7 @@ fun GameDetailScreen(
                     ) {
                         PlayHistorySection(
                             playSessions = state.playSessions,
+                            sessionImages = state.playSessionImages,
                             totalPlays = state.totalPlayCount,
                             onEditSession = viewModel::startEditSession,
                             onDeleteSession = viewModel::deletePlaySession,
@@ -1415,6 +1419,7 @@ fun GameDetailScreen(
                         Card(modifier = Modifier.fillMaxWidth()) {
                             PlayHistorySection(
                                 playSessions = state.playSessions,
+                                sessionImages = state.playSessionImages,
                                 totalPlays = state.totalPlayCount,
                                 onEditSession = viewModel::startEditSession,
                                 onDeleteSession = viewModel::deletePlaySession,

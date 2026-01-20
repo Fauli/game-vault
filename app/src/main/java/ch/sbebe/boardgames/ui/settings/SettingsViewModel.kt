@@ -39,10 +39,15 @@ data class SettingsState(
     val hasExistingBggToken: Boolean = false,
     val isSaved: Boolean = false,
     val isExporting: Boolean = false,
+    val isExportingZip: Boolean = false,
     val isImporting: Boolean = false,
     val exportSuccess: Int? = null,
+    val zipExportSuccess: Int? = null,
     val importResult: ImportResult? = null,
     val error: String? = null,
+    // Backup size info
+    val backupWithImagesSizeBytes: Long = 0,
+    val backupWithImagesCount: Int = 0,
     // Auto-backup state
     val isBackingUp: Boolean = false,
     val isRestoring: Boolean = false,
@@ -227,6 +232,55 @@ class SettingsViewModel @Inject constructor(
 
     fun clearExportSuccess() {
         _state.update { it.copy(exportSuccess = null) }
+    }
+
+    fun clearZipExportSuccess() {
+        _state.update { it.copy(zipExportSuccess = null) }
+    }
+
+    fun loadBackupWithImagesSize() {
+        viewModelScope.launch {
+            val (size, count) = backupRepository.getBackupWithImagesSize()
+            _state.update { it.copy(backupWithImagesSizeBytes = size, backupWithImagesCount = count) }
+        }
+    }
+
+    fun exportToZip(uri: Uri) {
+        _state.update { it.copy(isExportingZip = true, error = null) }
+        viewModelScope.launch {
+            val result = backupRepository.exportToZip(uri)
+            result.fold(
+                onSuccess = { count ->
+                    _state.update {
+                        it.copy(isExportingZip = false, zipExportSuccess = count)
+                    }
+                },
+                onFailure = { e ->
+                    _state.update {
+                        it.copy(isExportingZip = false, error = "ZIP export failed: ${e.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    fun importFromZip(uri: Uri, mergeStrategy: MergeStrategy = MergeStrategy.SKIP_EXISTING) {
+        _state.update { it.copy(isImporting = true, error = null) }
+        viewModelScope.launch {
+            val result = backupRepository.importFromZip(uri, mergeStrategy)
+            result.fold(
+                onSuccess = { importResult ->
+                    _state.update {
+                        it.copy(isImporting = false, importResult = importResult)
+                    }
+                },
+                onFailure = { e ->
+                    _state.update {
+                        it.copy(isImporting = false, error = "ZIP import failed: ${e.message}")
+                    }
+                }
+            )
+        }
     }
 
     fun clearImportResult() {

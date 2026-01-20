@@ -1,11 +1,13 @@
 package ch.sbebe.boardgames.ui.history
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.domain.model.PlaySession
 import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
 import ch.sbebe.boardgames.navigation.LabeledSortOrder
+import ch.sbebe.boardgames.ui.detail.SessionImageData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -50,6 +52,9 @@ class PlayHistoryViewModel @Inject constructor(
 
     private val _sessionToEdit = MutableStateFlow<PlaySessionWithGameInfo?>(null)
     val sessionToEdit: StateFlow<PlaySessionWithGameInfo?> = _sessionToEdit.asStateFlow()
+
+    private val _sessionToEditImages = MutableStateFlow<List<SessionImageData>>(emptyList())
+    val sessionToEditImages: StateFlow<List<SessionImageData>> = _sessionToEditImages.asStateFlow()
 
     @OptIn(FlowPreview::class)
     private val debouncedSearchQuery = _searchQuery
@@ -120,11 +125,16 @@ class PlayHistoryViewModel @Inject constructor(
     }
 
     fun startEditSession(session: PlaySessionWithGameInfo) {
-        _sessionToEdit.value = session
+        viewModelScope.launch {
+            val images = playSessionRepository.getImagesForSessionOnce(session.id)
+            _sessionToEditImages.value = images.map { SessionImageData(it.id, it.imageUri) }
+            _sessionToEdit.value = session
+        }
     }
 
     fun cancelEditSession() {
         _sessionToEdit.value = null
+        _sessionToEditImages.value = emptyList()
     }
 
     fun updatePlaySession(
@@ -133,7 +143,9 @@ class PlayHistoryViewModel @Inject constructor(
         players: String,
         winner: String,
         notes: String,
-        durationMinutes: Int?
+        durationMinutes: Int?,
+        newImageUris: List<Uri> = emptyList(),
+        deletedImageIds: List<String> = emptyList()
     ) {
         val sessionInfo = _sessionToEdit.value ?: return
         if (sessionId == null) return
@@ -155,7 +167,17 @@ class PlayHistoryViewModel @Inject constructor(
                 createdAt = sessionInfo.createdAt
             )
             playSessionRepository.updatePlaySession(updatedSession)
+
+            // Handle image changes
+            deletedImageIds.forEach { imageId ->
+                playSessionRepository.deleteSessionImage(imageId)
+            }
+            if (newImageUris.isNotEmpty()) {
+                playSessionRepository.addImagesToSession(sessionId, newImageUris)
+            }
+
             _sessionToEdit.value = null
+            _sessionToEditImages.value = emptyList()
         }
     }
 }

@@ -11,6 +11,7 @@ import ch.sbebe.boardgames.data.local.entity.GameEntity
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
 import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
+import ch.sbebe.boardgames.data.local.entity.PlaySessionImageEntity
 import ch.sbebe.boardgames.data.local.entity.ScanDetectionEntity
 import ch.sbebe.boardgames.data.local.entity.ScanImageEntity
 import ch.sbebe.boardgames.data.local.entity.ScanSessionEntity
@@ -20,6 +21,7 @@ import ch.sbebe.boardgames.data.local.entity.TagEntity
     entities = [
         GameEntity::class,
         PlaySessionEntity::class,
+        PlaySessionImageEntity::class,
         ScanSessionEntity::class,
         ScanImageEntity::class,
         ScanDetectionEntity::class,
@@ -29,13 +31,14 @@ import ch.sbebe.boardgames.data.local.entity.TagEntity
         GameTagCrossRef::class,
         LoanEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
     abstract fun playSessionDao(): PlaySessionDao
+    abstract fun playSessionImageDao(): PlaySessionImageDao
     abstract fun scanDao(): ScanDao
     abstract fun bggCacheDao(): BggCacheDao
     abstract fun tagDao(): TagDao
@@ -66,7 +69,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_17_18,
                         MIGRATION_18_19,
                         MIGRATION_19_20,
-                        MIGRATION_20_21
+                        MIGRATION_20_21,
+                        MIGRATION_21_22
                     )
                     .fallbackToDestructiveMigration()
                     .build()

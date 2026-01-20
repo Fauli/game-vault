@@ -21,7 +21,8 @@ data class PlaySessionWithGameInfo(
     val winner: String?,
     val notes: String?,
     val durationMinutes: Int?,
-    val createdAt: Instant
+    val createdAt: Instant,
+    val imageCount: Int = 0
 ) {
     /**
      * Returns a formatted date string for when the session was played.

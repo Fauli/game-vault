@@ -257,3 +257,23 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
         database.execSQL("CREATE INDEX IF NOT EXISTS index_loans_personName ON loans(personName)")
     }
 }
+
+/**
+ * Migration from version 21 to 22.
+ * Creates play_session_images table for storing photos attached to play sessions.
+ */
+val MIGRATION_21_22 = object : Migration(21, 22) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS play_session_images (
+                id TEXT NOT NULL PRIMARY KEY,
+                playSessionId TEXT NOT NULL,
+                imageUri TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                FOREIGN KEY (playSessionId) REFERENCES play_sessions(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_play_session_images_playSessionId ON play_session_images(playSessionId)")
+    }
+}
