@@ -3,6 +3,7 @@ package ch.sbebe.boardgames.ui.inventory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.repository.GameRepository
+import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.Tag
@@ -166,6 +167,7 @@ data class FilterCounts(
 class InventoryViewModel @Inject constructor(
     private val repository: GameRepository,
     private val tagRepository: TagRepository,
+    private val playSessionRepository: PlaySessionRepository,
     private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
@@ -288,6 +290,11 @@ class InventoryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterCounts())
 
     private val gameTagMappings: StateFlow<Map<String, Set<String>>> = tagRepository.getGameTagMappings()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    // Play counts for badge display (gameId -> count)
+    val playCounts: StateFlow<Map<String, Int>> = playSessionRepository.getAllGamePlayCounts()
+        .map { counts -> counts.associate { it.gameId to it.playCount } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     // Debounced search query for better performance

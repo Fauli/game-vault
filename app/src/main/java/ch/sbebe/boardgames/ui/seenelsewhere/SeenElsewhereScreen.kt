@@ -72,6 +72,7 @@ import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.BorrowedBadge
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
+import ch.sbebe.boardgames.ui.components.PlayCountBadge
 import ch.sbebe.boardgames.ui.components.StarRating
 import ch.sbebe.boardgames.ui.components.OfflineBanner
 import coil.compose.AsyncImage
@@ -89,6 +90,7 @@ fun SeenElsewhereScreen(
     val sortOrder by viewModel.sortOrder.collectAsState()
     val borrowedFilter by viewModel.borrowedFilter.collectAsState()
     val hasBorrowedGames by viewModel.hasBorrowedGames.collectAsState()
+    val playCounts by viewModel.playCounts.collectAsState()
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showBorrowedFilterMenu by remember { mutableStateOf(false) }
@@ -206,6 +208,7 @@ fun SeenElsewhereScreen(
         SeenElsewhereContentInternal(
             seenElsewhereGames = seenElsewhereGames,
             searchQuery = searchQuery,
+            playCounts = playCounts,
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onGameClick = onGameClick,
             onMoveToInventory = viewModel::moveToInventory,
@@ -230,10 +233,12 @@ fun SeenElsewhereContent(
     val borrowedFilter by viewModel.borrowedFilter.collectAsState()
     val hasBorrowedGames by viewModel.hasBorrowedGames.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
+    val playCounts by viewModel.playCounts.collectAsState()
 
     SeenElsewhereContentInternal(
         seenElsewhereGames = seenElsewhereGames,
         searchQuery = searchQuery,
+        playCounts = playCounts,
         borrowedFilter = borrowedFilter,
         hasBorrowedGames = hasBorrowedGames,
         onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -251,6 +256,7 @@ fun SeenElsewhereContent(
 private fun SeenElsewhereContentInternal(
     seenElsewhereGames: List<Game>,
     searchQuery: String,
+    playCounts: Map<String, Int> = emptyMap(),
     borrowedFilter: BorrowedFilter = BorrowedFilter.ALL,
     hasBorrowedGames: Boolean = false,
     onSearchQueryChange: (String) -> Unit,
@@ -490,6 +496,7 @@ private fun SeenElsewhereContentInternal(
                         ) {
                             SeenElsewhereGameItem(
                                 game = game,
+                                playCount = playCounts[game.id] ?: 0,
                                 onClick = { onGameClick(game.id) },
                                 onMoveToInventory = { onMoveToInventory(game.id) }
                             )
@@ -508,6 +515,7 @@ private fun SeenElsewhereContentInternal(
 @Composable
 private fun SeenElsewhereGameItem(
     game: Game,
+    playCount: Int = 0,
     onClick: () -> Unit,
     onMoveToInventory: () -> Unit
 ) {
@@ -557,6 +565,13 @@ private fun SeenElsewhereGameItem(
                         )
                     }
                 }
+                // Play count badge overlay
+                PlayCountBadge(
+                    count = playCount,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(2.dp)
+                )
             }
 
             Spacer(modifier = Modifier.width(12.dp))

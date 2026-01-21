@@ -67,6 +67,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
+import ch.sbebe.boardgames.ui.components.PlayCountBadge
 import ch.sbebe.boardgames.ui.components.StarRating
 import ch.sbebe.boardgames.ui.components.OfflineBanner
 import coil.compose.AsyncImage
@@ -82,6 +83,7 @@ fun WishlistScreen(
     val wishlistGames by viewModel.wishlistGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
+    val playCounts by viewModel.playCounts.collectAsState()
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var showSortMenu by remember { mutableStateOf(false) }
 
@@ -159,6 +161,7 @@ fun WishlistScreen(
         WishlistContentInternal(
             wishlistGames = wishlistGames,
             searchQuery = searchQuery,
+            playCounts = playCounts,
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onGameClick = onGameClick,
             onMoveToInventory = viewModel::moveToInventory,
@@ -180,10 +183,12 @@ fun WishlistContent(
     val wishlistGames by viewModel.wishlistGames.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
+    val playCounts by viewModel.playCounts.collectAsState()
 
     WishlistContentInternal(
         wishlistGames = wishlistGames,
         searchQuery = searchQuery,
+        playCounts = playCounts,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onGameClick = onGameClick,
         onMoveToInventory = viewModel::moveToInventory,
@@ -197,6 +202,7 @@ fun WishlistContent(
 private fun WishlistContentInternal(
     wishlistGames: List<Game>,
     searchQuery: String,
+    playCounts: Map<String, Int> = emptyMap(),
     onSearchQueryChange: (String) -> Unit,
     onGameClick: (String) -> Unit,
     onMoveToInventory: (String) -> Unit,
@@ -378,6 +384,7 @@ private fun WishlistContentInternal(
                         ) {
                             WishlistGameItem(
                                 game = game,
+                                playCount = playCounts[game.id] ?: 0,
                                 onClick = { onGameClick(game.id) }
                             )
                         }
@@ -395,6 +402,7 @@ private fun WishlistContentInternal(
 @Composable
 private fun WishlistGameItem(
     game: Game,
+    playCount: Int = 0,
     onClick: () -> Unit
 ) {
     Card(
@@ -443,6 +451,13 @@ private fun WishlistGameItem(
                         )
                     }
                 }
+                // Play count badge overlay
+                PlayCountBadge(
+                    count = playCount,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(2.dp)
+                )
             }
 
             Spacer(modifier = Modifier.width(12.dp))

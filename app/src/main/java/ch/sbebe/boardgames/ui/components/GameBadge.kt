@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ch.sbebe.boardgames.ui.theme.Mint400
 import ch.sbebe.boardgames.ui.theme.Orange400
 import ch.sbebe.boardgames.ui.theme.Purple400
@@ -135,4 +137,33 @@ fun BorrowedBadge(
         icon = Icons.Default.PersonPin,
         modifier = modifier
     )
+}
+
+/**
+ * Small badge overlay for game thumbnails showing play session count.
+ * Only visible when count > 0.
+ * @param count The number of play sessions for this game
+ */
+@Composable
+fun PlayCountBadge(
+    count: Int,
+    modifier: Modifier = Modifier
+) {
+    if (count > 0) {
+        Box(
+            modifier = modifier
+                .background(
+                    color = Color.Black.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+        ) {
+            Text(
+                text = "$count\u00D7",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                fontSize = 10.sp
+            )
+        }
+    }
 }

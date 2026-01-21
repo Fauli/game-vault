@@ -3,6 +3,7 @@ package ch.sbebe.boardgames.ui.wishlist
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.repository.GameRepository
+import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.util.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +28,7 @@ enum class WishlistSortOrder(override val label: String) : LabeledSortOrder {
 @HiltViewModel
 class WishlistViewModel @Inject constructor(
     private val repository: GameRepository,
+    private val playSessionRepository: PlaySessionRepository,
     private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
@@ -37,6 +39,11 @@ class WishlistViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = false
         )
+
+    // Play counts for badge display (gameId -> count)
+    val playCounts: StateFlow<Map<String, Int>> = playSessionRepository.getAllGamePlayCounts()
+        .map { counts -> counts.associate { it.gameId to it.playCount } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()

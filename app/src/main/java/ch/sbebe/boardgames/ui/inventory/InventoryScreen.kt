@@ -102,6 +102,7 @@ import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
 import ch.sbebe.boardgames.ui.components.LendGameDialog
 import ch.sbebe.boardgames.ui.theme.CategoryTeal
 import ch.sbebe.boardgames.ui.components.OfflineBanner
+import ch.sbebe.boardgames.ui.components.PlayCountBadge
 import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
 import ch.sbebe.boardgames.ui.components.StarRating
@@ -130,6 +131,7 @@ fun InventoryScreen(
     val allTags by viewModel.allTags.collectAsState()
     val allCategories by viewModel.allCategories.collectAsState()
     val allMechanics by viewModel.allMechanics.collectAsState()
+    val playCounts by viewModel.playCounts.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
     var showPlayerCountMenu by remember { mutableStateOf(false) }
@@ -904,6 +906,7 @@ fun InventoryScreen(
                             SwipeableGameListItem(
                                 game = game,
                                 tags = tags,
+                                playCount = playCounts[game.id] ?: 0,
                                 onClick = { onGameClick(game.id) },
                                 onTogglePlayed = {
                                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -1020,6 +1023,7 @@ fun InventoryContent(
     val allTags by viewModel.allTags.collectAsState()
     val allCategories by viewModel.allCategories.collectAsState()
     val allMechanics by viewModel.allMechanics.collectAsState()
+    val playCounts by viewModel.playCounts.collectAsState()
 
     var showPlayerCountMenu by remember { mutableStateOf(false) }
     var showPlayingTimeMenu by remember { mutableStateOf(false) }
@@ -1739,6 +1743,7 @@ fun InventoryContent(
                         SwipeableGameListItem(
                             game = game,
                             tags = tags,
+                            playCount = playCounts[game.id] ?: 0,
                             onClick = { onGameClick(game.id) },
                             onTogglePlayed = {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -1803,6 +1808,7 @@ fun InventoryContent(
 private fun SwipeableGameListItem(
     game: Game,
     tags: List<Tag>,
+    playCount: Int = 0,
     onClick: () -> Unit,
     onTogglePlayed: () -> Unit,
     onDeleteRequest: () -> Unit,
@@ -1896,6 +1902,7 @@ private fun SwipeableGameListItem(
             GameListItem(
                 game = game,
                 tags = tags,
+                playCount = playCount,
                 onClick = onClick,
                 activePlayerCountFilter = activePlayerCountFilter
             )
@@ -1908,6 +1915,7 @@ private fun SwipeableGameListItem(
 private fun GameListItem(
     game: Game,
     tags: List<Tag>,
+    playCount: Int = 0,
     onClick: () -> Unit,
     activePlayerCountFilter: Int? = null
 ) {
@@ -1972,6 +1980,13 @@ private fun GameListItem(
                         )
                     }
                 }
+                // Play count badge overlay
+                PlayCountBadge(
+                    count = playCount,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(2.dp)
+                )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
