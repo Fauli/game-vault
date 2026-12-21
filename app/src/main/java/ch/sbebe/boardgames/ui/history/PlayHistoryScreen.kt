@@ -68,13 +68,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.PlaySessionWithGameInfo
 import ch.sbebe.boardgames.ui.components.EmptyState
 import ch.sbebe.boardgames.ui.detail.LogPlayDialog
 import ch.sbebe.boardgames.ui.detail.PlaySessionEditData
 import ch.sbebe.boardgames.ui.detail.SessionImageData
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

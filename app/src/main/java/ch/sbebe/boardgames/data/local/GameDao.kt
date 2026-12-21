@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Update
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import kotlinx.coroutines.flow.Flow
@@ -383,6 +384,7 @@ interface GameDao {
     fun getOrphanExpansions(): Flow<List<GameEntity>>
 
     // Base games with expansion counts
+    @RewriteQueriesToDropUnusedColumns
     @Query("""
         SELECT g.*, COUNT(e.id) as expansionCount
         FROM games g

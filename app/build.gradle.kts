@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -11,14 +10,16 @@ plugins {
 
 android {
     namespace = "ch.sbebe.boardgames"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "ch.sbebe.boardgames"
         minSdk = 29
-        targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        targetSdk = 36
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -30,7 +31,7 @@ android {
     val localPropertiesFile = rootProject.file("local.properties")
     val localProperties = Properties()
     if (localPropertiesFile.exists()) {
-        localProperties.load(localPropertiesFile.inputStream())
+        localPropertiesFile.inputStream().use(localProperties::load)
     }
 
     signingConfigs {
@@ -61,14 +62,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
     }
+}
+
+val testAgent = configurations.create("testAgent") {
+    isCanBeConsumed = false
+    isTransitive = false
 }
 
 dependencies {
@@ -93,13 +95,12 @@ dependencies {
 
     // Room
     implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.hilt.navigation.compose)
+    implementation(libs.hilt.lifecycle.viewmodel.compose)
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
@@ -115,13 +116,13 @@ dependencies {
 
     // Coil (image loading)
     implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     // Ktor (networking)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
-    implementation(libs.ktor.client.logging)
 
     // Security (encrypted storage)
     implementation(libs.security.crypto)
@@ -138,10 +139,19 @@ dependencies {
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
+    testAgent(libs.byte.buddy.agent)
     testImplementation(libs.truth)
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.room.testing)
     testImplementation(libs.robolectric)
+}
+
+// Load MockK's Byte Buddy agent at test startup on JVMs that disallow self-attachment.
+tasks.withType<Test>().configureEach {
+    val agent = testAgent.elements.map { it.single().asFile.absolutePath }
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-javaagent:${agent.get()}")
+    })
 }

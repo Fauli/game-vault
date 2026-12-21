@@ -2,6 +2,7 @@
 <paths>
     <files-path name="game_photos" path="game_photos/" />
     <files-path name="scan_images" path="scan_images/" />
+    <cache-path name="temp_photos" path="temp_photos/" />
     <cache-path name="reports" path="reports/" />
     <cache-path name="share" path="share/" />
 </paths>

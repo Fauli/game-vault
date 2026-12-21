@@ -802,14 +802,6 @@ class GameDetailViewModel @Inject constructor(
         Uri.fromFile(destFile).toString()
     }
 
-    fun createPhotoFile(): File {
-        val photosDir = File(context.filesDir, "game_photos")
-        if (!photosDir.exists()) {
-            photosDir.mkdirs()
-        }
-        return File(photosDir, "game_${UUID.randomUUID()}.jpg")
-    }
-
     fun save() {
         val currentState = _state.value
 

@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.bgg.BggEnrichedMatch
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 
 @Composable
 fun BggSearchDialog(

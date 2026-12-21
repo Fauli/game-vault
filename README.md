@@ -64,10 +64,15 @@ An Android app for managing your board game collection. Scan your game shelf wit
 
 ## Building
 
+Use JDK 21 and the Android SDK with platform 37.1. The app targets API 36 and still runs on Android 10 and newer.
+
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/board-game-categorizer.git
-cd board-game-categorizer
+git clone https://github.com/Fauli/game-vault.git
+cd game-vault
+
+# Run tests and Android lint
+./gradlew test lint
 
 # Build debug APK
 ./gradlew assembleDebug
@@ -75,6 +80,17 @@ cd board-game-categorizer
 # Install on connected device
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### Signed releases
+
+Use the original signing key to update an existing installation. Set `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD` in the untracked `local.properties` file. Relative keystore paths start at the repository root.
+
+```bash
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Before updating, use **Export** in Settings to save a JSON backup. **Export with Photos** saves a separate ZIP archive containing the JSON and image files. The Import button currently accepts JSON only. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
 
 ## Configuration
 

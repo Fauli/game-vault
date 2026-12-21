@@ -42,18 +42,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.core.content.FileProvider
 import ch.sbebe.boardgames.ui.components.AddPhotoBottomSheet
 import ch.sbebe.boardgames.ui.components.FullScreenPhotoViewer
 import ch.sbebe.boardgames.ui.components.PhotoThumbnailRow
-import java.io.File
-import java.util.UUID
 
 private const val MAX_PHOTOS_PER_SESSION = 5
 
@@ -90,7 +86,6 @@ fun LogPlayDialog(
     onDismiss: () -> Unit,
     onConfirm: (LogPlayInput) -> Unit
 ) {
-    val context = LocalContext.current
     val isEditMode = existingSession != null
     var playerCount by remember { mutableIntStateOf(existingSession?.playerCount ?: 2) }
     var players by remember { mutableStateOf(existingSession?.players?.joinToString(", ") ?: "") }
@@ -119,9 +114,6 @@ fun LogPlayDialog(
         existing + new
     }
 
-    // Camera file URI for taking photos
-    var cameraImageUri by remember { mutableStateOf<Uri?>(null) }
-
     // Photo picker launcher
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -133,24 +125,8 @@ fun LogPlayDialog(
         }
     }
 
-    // Camera launcher
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { success ->
-        if (success && cameraImageUri != null) {
-            newImageUris = newImageUris + cameraImageUri!!
-        }
-    }
-
-    fun createTempImageFile(): Uri {
-        val photosDir = File(context.cacheDir, "temp_photos")
-        if (!photosDir.exists()) photosDir.mkdirs()
-        val file = File(photosDir, "photo_${UUID.randomUUID()}.jpg")
-        return FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
+    val takePhoto = rememberPhotoCapture { uri ->
+        if (canAddMorePhotos) newImageUris = newImageUris + uri
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -401,10 +377,7 @@ fun LogPlayDialog(
     // Add photo bottom sheet
     if (showAddPhotoSheet) {
         AddPhotoBottomSheet(
-            onTakePhoto = {
-                cameraImageUri = createTempImageFile()
-                cameraLauncher.launch(cameraImageUri)
-            },
+            onTakePhoto = takePhoto,
             onChooseFromGallery = {
                 photoPickerLauncher.launch("image/*")
             },

@@ -2,6 +2,7 @@ package ch.sbebe.boardgames.bgg
 
 import android.text.Html
 import android.util.Log
+import ch.sbebe.boardgames.BuildConfig
 import android.util.Xml
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import io.ktor.client.HttpClient
@@ -23,7 +24,7 @@ class BggApi @Inject constructor(
     companion object {
         private const val TAG = "BggApi"
         private const val BASE_URL = "https://boardgamegeek.com/xmlapi2"
-        private const val USER_AGENT = "GameVault/1.0 (Android Board Game Inventory App)"
+        private const val USER_AGENT = "GameVault/${BuildConfig.VERSION_NAME} (Android Board Game Inventory App)"
     }
 
     suspend fun searchGames(query: String): Result<List<BggSearchResult>> {

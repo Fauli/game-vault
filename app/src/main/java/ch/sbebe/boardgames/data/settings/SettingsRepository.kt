@@ -25,7 +25,7 @@ enum class BggDataSource {
 
 enum class AiModel(val displayName: String, val description: String) {
     CLAUDE_HAIKU("Claude Haiku", "Fast & affordable"),
-    GPT_5("ChatGPT 5.2", "OpenAI's latest model")
+    GPT_5("ChatGPT 5.2", "OpenAI")
 }
 
 @Singleton

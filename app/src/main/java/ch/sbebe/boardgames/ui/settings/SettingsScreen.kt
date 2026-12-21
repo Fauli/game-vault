@@ -84,12 +84,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ch.sbebe.boardgames.data.local.entity.TagEntity
 import ch.sbebe.boardgames.data.settings.AiModel
 import ch.sbebe.boardgames.data.settings.BggDataSource
@@ -147,6 +148,7 @@ fun SettingsScreen(
 
     // Auto-backup folder picker
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -533,7 +535,7 @@ fun SettingsScreen(
                         text = if (aiModel == AiModel.CLAUDE_HAIKU) {
                             "Fast and affordable. Requires Claude API key."
                         } else {
-                            "OpenAI's latest model. Requires OpenAI API key."
+                            "Requires an OpenAI API key."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -788,7 +790,7 @@ fun SettingsScreen(
                         val sizeDisplay = when {
                             state.backupWithImagesSizeBytes < 1024 -> "${state.backupWithImagesSizeBytes} B"
                             state.backupWithImagesSizeBytes < 1024 * 1024 -> "${state.backupWithImagesSizeBytes / 1024} KB"
-                            else -> String.format("%.1f MB", state.backupWithImagesSizeBytes / (1024.0 * 1024.0))
+                            else -> String.format(locale, "%.1f MB", state.backupWithImagesSizeBytes / (1024.0 * 1024.0))
                         }
                         FilledTonalButton(
                             onClick = {
@@ -938,7 +940,7 @@ fun SettingsScreen(
                         // Last backup timestamp
                         lastBackupTimestamp?.let { timestamp ->
                             Spacer(modifier = Modifier.height(8.dp))
-                            val dateFormat = SimpleDateFormat("MMM d, yyyy 'at' h:mm a", Locale.getDefault())
+                            val dateFormat = SimpleDateFormat("MMM d, yyyy 'at' h:mm a", locale)
                             Text(
                                 text = "Last backup: ${dateFormat.format(Date(timestamp))}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -1278,7 +1280,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Built: ${java.text.SimpleDateFormat("MMM d, yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ch.sbebe.boardgames.BuildConfig.BUILD_TIME))}",
+                        text = "Built: ${SimpleDateFormat("MMM d, yyyy HH:mm", locale).format(Date(ch.sbebe.boardgames.BuildConfig.BUILD_TIME))}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -64,18 +64,13 @@ Confidence scoring:
     }
 
     override suspend fun analyzeImage(imageUri: Uri): AiDetectionResult {
-        Log.d(TAG, "Starting image analysis for: $imageUri")
-
         val apiKey = settingsRepository.getAnthropicApiKey()
         if (apiKey == null) {
             Log.e(TAG, "API key not configured")
             throw AiError.NotConfigured
         }
-        Log.d(TAG, "API key found (length: ${apiKey.length})")
 
-        Log.d(TAG, "Encoding image to base64...")
         val (base64Image, mediaType) = encodeImageToBase64(imageUri)
-        Log.d(TAG, "Image encoded, base64 length: ${base64Image.length}, mediaType: $mediaType")
 
         val request = claudeApi.buildVisionRequest(
             base64Image = base64Image,
@@ -91,10 +86,7 @@ Confidence scoring:
                 Log.d(TAG, "Received successful response, parsing...")
                 parseDetectionResponse(response)
             },
-            onFailure = { error ->
-                Log.e(TAG, "API call failed: ${error::class.simpleName}: ${error.message}", error)
-                throw error
-            }
+            onFailure = { throw it }
         )
     }
 

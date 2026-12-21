@@ -1,7 +1,9 @@
 package ch.sbebe.boardgames.ui.inventory
 
 import app.cash.turbine.test
+import ch.sbebe.boardgames.data.local.GamePlayCount
 import ch.sbebe.boardgames.data.repository.GameRepository
+import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.domain.model.Tag
@@ -28,6 +30,7 @@ import java.time.Instant
 class InventoryViewModelTest {
 
     private lateinit var gameRepository: GameRepository
+    private lateinit var playSessionRepository: PlaySessionRepository
     private lateinit var tagRepository: TagRepository
     private lateinit var networkMonitor: NetworkMonitor
     private lateinit var viewModel: InventoryViewModel
@@ -85,10 +88,12 @@ class InventoryViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         gameRepository = mockk(relaxed = true)
+        playSessionRepository = mockk()
         tagRepository = mockk(relaxed = true)
         networkMonitor = mockk(relaxed = true)
 
         // Setup default mock responses
+        every { playSessionRepository.getAllGamePlayCounts() } returns flowOf(emptyList())
         every { networkMonitor.isOnline } returns MutableStateFlow(true)
         every { tagRepository.getAllTags() } returns flowOf(emptyList())
         every { tagRepository.getGameTagMappings() } returns flowOf(emptyMap())
@@ -120,7 +125,7 @@ class InventoryViewModelTest {
     }
 
     private fun createViewModel(): InventoryViewModel {
-        return InventoryViewModel(gameRepository, tagRepository, networkMonitor)
+        return InventoryViewModel(gameRepository, tagRepository, playSessionRepository, networkMonitor)
     }
 
     // ==================== Basic State Tests ====================
@@ -143,6 +148,20 @@ class InventoryViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
             val games = expectMostRecentItem()
             assertThat(games).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `play counts are keyed by game and refresh after a new session`() = runTest {
+        val counts = MutableStateFlow(listOf(GamePlayCount("game-1", 2)))
+        every { playSessionRepository.getAllGamePlayCounts() } returns counts
+        viewModel = createViewModel()
+
+        viewModel.playCounts.test {
+            assertThat(awaitItem()).isEmpty()
+            assertThat(awaitItem()).containsExactly("game-1", 2)
+            counts.value = listOf(GamePlayCount("game-1", 3), GamePlayCount("game-2", 1))
+            assertThat(awaitItem()).containsExactly("game-1", 3, "game-2", 1)
         }
     }
 

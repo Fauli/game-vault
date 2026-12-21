@@ -44,7 +44,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Extension
@@ -91,7 +91,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.foundation.Image
 import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.domain.model.Game
@@ -107,7 +107,7 @@ import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
 import ch.sbebe.boardgames.ui.components.StarRating
 import ch.sbebe.boardgames.ui.components.TagChip
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -689,7 +689,7 @@ fun InventoryScreen(
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        Icons.Default.Label,
+                                        Icons.AutoMirrored.Filled.Label,
                                         contentDescription = "Tags",
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -1526,7 +1526,7 @@ fun InventoryContent(
                             },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Default.Label,
+                                    Icons.AutoMirrored.Filled.Label,
                                     contentDescription = "Tags",
                                     modifier = Modifier.size(18.dp)
                                 )

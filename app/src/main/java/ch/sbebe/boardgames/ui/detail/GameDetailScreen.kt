@@ -1,7 +1,6 @@
 package ch.sbebe.boardgames.ui.detail
 
 import android.content.Intent
-import android.net.Uri
 import kotlin.math.roundToInt
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,8 +90,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ch.sbebe.boardgames.bgg.BggMatch
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.BorrowGameDialog
@@ -102,7 +100,7 @@ import ch.sbebe.boardgames.ui.components.LentOutBadge
 import ch.sbebe.boardgames.ui.components.ReturnBorrowedGameDialog
 import ch.sbebe.boardgames.ui.components.SelectableTagChip
 import ch.sbebe.boardgames.ui.components.TagChip
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -125,15 +123,7 @@ fun GameDetailScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    // Camera photo capture
-    var tempPhotoUri by remember { mutableStateOf<Uri?>(null) }
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { success ->
-        if (success && tempPhotoUri != null) {
-            viewModel.onPhotoSelected(tempPhotoUri!!)
-        }
-    }
+    val takePhoto = rememberPhotoCapture(viewModel::onPhotoSelected)
 
     // Gallery picker
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -634,15 +624,7 @@ fun GameDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilledTonalButton(
-                                    onClick = {
-                                        val photoFile = viewModel.createPhotoFile()
-                                        tempPhotoUri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            photoFile
-                                        )
-                                        cameraLauncher.launch(tempPhotoUri!!)
-                                    },
+                                    onClick = takePhoto,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
@@ -695,15 +677,7 @@ fun GameDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilledTonalButton(
-                                    onClick = {
-                                        val photoFile = viewModel.createPhotoFile()
-                                        tempPhotoUri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            photoFile
-                                        )
-                                        cameraLauncher.launch(tempPhotoUri!!)
-                                    },
+                                    onClick = takePhoto,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
@@ -782,15 +756,7 @@ fun GameDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilledTonalButton(
-                                    onClick = {
-                                        val photoFile = viewModel.createPhotoFile()
-                                        tempPhotoUri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            photoFile
-                                        )
-                                        cameraLauncher.launch(tempPhotoUri!!)
-                                    },
+                                    onClick = takePhoto,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
@@ -847,15 +813,7 @@ fun GameDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilledTonalButton(
-                                    onClick = {
-                                        val photoFile = viewModel.createPhotoFile()
-                                        tempPhotoUri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            photoFile
-                                        )
-                                        cameraLauncher.launch(tempPhotoUri!!)
-                                    },
+                                    onClick = takePhoto,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(

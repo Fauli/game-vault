@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.ai.openai
 
 import android.util.Log
+import ch.sbebe.boardgames.BuildConfig
 import ch.sbebe.boardgames.ai.AiError
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -24,7 +25,7 @@ class OpenAiApi @Inject constructor(
     companion object {
         private const val TAG = "OpenAiApi"
         private const val OPENAI_API_URL = "https://api.openai.com/v1/chat/completions"
-        private const val USER_AGENT = "GameVault/1.0 (Android Board Game Inventory App)"
+        private const val USER_AGENT = "GameVault/${BuildConfig.VERSION_NAME} (Android Board Game Inventory App)"
         const val MODEL_GPT4O = "gpt-4o"
         const val MODEL_GPT4O_MINI = "gpt-4o-mini"
         const val MODEL_GPT5 = "gpt-5.2"
@@ -51,17 +52,17 @@ class OpenAiApi @Inject constructor(
                 Result.success(openAiResponse)
             } else {
                 val errorBody = response.bodyAsText()
-                Log.e(TAG, "OpenAI API error: ${response.status.value} - $errorBody")
+                Log.e(TAG, "OpenAI API error: ${response.status.value}")
                 val errorMessage = try {
                     val errorResponse = json.decodeFromString<OpenAiErrorResponse>(errorBody)
                     errorResponse.error.message
                 } catch (e: Exception) {
-                    "API error: ${response.status.value} - $errorBody"
+                    "API error: ${response.status.value}"
                 }
                 Result.failure(AiError.ApiError(errorMessage))
             }
         } catch (e: Exception) {
-            Log.e(TAG, "OpenAI API network error: ${e::class.simpleName}: ${e.message}", e)
+            Log.e(TAG, "OpenAI API network error: ${e::class.simpleName}")
             Result.failure(AiError.NetworkError(e))
         }
     }

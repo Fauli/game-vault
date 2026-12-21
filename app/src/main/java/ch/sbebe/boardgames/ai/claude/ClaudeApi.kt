@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.ai.claude
 
 import android.util.Log
+import ch.sbebe.boardgames.BuildConfig
 import ch.sbebe.boardgames.ai.AiError
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -25,9 +26,9 @@ class ClaudeApi @Inject constructor(
         private const val TAG = "ClaudeApi"
         private const val CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
         private const val ANTHROPIC_VERSION = "2023-06-01"
-        private const val USER_AGENT = "GameVault/1.0 (Android Board Game Inventory App)"
-        const val MODEL_SONNET = "claude-sonnet-4-20250514"
-        const val MODEL_HAIKU = "claude-3-haiku-20240307"
+        private const val USER_AGENT = "GameVault/${BuildConfig.VERSION_NAME} (Android Board Game Inventory App)"
+        const val MODEL_SONNET = "claude-sonnet-4-6"
+        const val MODEL_HAIKU = "claude-haiku-4-5-20251001"
     }
 
     suspend fun sendMessage(
@@ -52,17 +53,17 @@ class ClaudeApi @Inject constructor(
                 Result.success(claudeResponse)
             } else {
                 val errorBody = response.bodyAsText()
-                Log.e(TAG, "Claude API error: ${response.status.value} - $errorBody")
+                Log.e(TAG, "Claude API error: ${response.status.value}")
                 val errorMessage = try {
                     val errorResponse = json.decodeFromString<ClaudeErrorResponse>(errorBody)
                     errorResponse.error.message
                 } catch (e: Exception) {
-                    "API error: ${response.status.value} - $errorBody"
+                    "API error: ${response.status.value}"
                 }
                 Result.failure(AiError.ApiError(errorMessage))
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Claude API network error: ${e::class.simpleName}: ${e.message}", e)
+            Log.e(TAG, "Claude API network error: ${e::class.simpleName}")
             Result.failure(AiError.NetworkError(e))
         }
     }
