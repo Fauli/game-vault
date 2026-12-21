@@ -252,7 +252,7 @@ fun SettingsScreen(
     LaunchedEffect(state.bggRefreshResult) {
         state.bggRefreshResult?.let { result ->
             val message = buildString {
-                append(if (result.reason == null) "BGG refresh complete. " else "BGG refresh stopped. ")
+                append(if (result.reason == null) "BGG refresh complete. " else "BGG refresh paused. ")
                 append("${result.updated} updated")
                 if (result.failed > 0) {
                     append(", ${result.failed} failed")
@@ -682,7 +682,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Re-fetch data from BoardGameGeek for all games in your collection. This updates ratings, player counts, playing time, age recommendations, and other metadata.",
+                        text = "Update ratings, player counts, playing time and other details. If BoardGameGeek limits requests, the refresh will wait and retry. You can pause and resume later.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -698,10 +698,18 @@ fun SettingsScreen(
                                 modifier = Modifier.size(24.dp),
                                 strokeWidth = 2.dp
                             )
+                            val progress = "${state.bggRefreshProgress}/${state.bggRefreshTotal} games"
                             Text(
-                                text = "Refreshing ${state.bggRefreshProgress}/${state.bggRefreshTotal} games...",
+                                text = when {
+                                    state.bggRetrySeconds > 0 ->
+                                        "BGG paused at $progress. Retrying in ${state.bggRetrySeconds}s."
+                                    state.bggRefreshTotal == 0 -> "Preparing refresh…"
+                                    else -> "Refreshing $progress…"
+                                },
+                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                            TextButton(onClick = viewModel::pauseBggRefresh) { Text("Pause") }
                         }
                     } else {
                         FilledTonalButton(
@@ -714,7 +722,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Refresh All BGG Data")
+                            Text(if (state.canResumeBgg) "Resume BGG Refresh" else "Refresh All BGG Data")
                         }
                     }
                 }

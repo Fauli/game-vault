@@ -158,6 +158,27 @@ class BggRepository @Inject constructor(
 
     @Volatile private var detailsBlockedUntil = 0L
 
+    // The website serves one page at a time. Its authenticated fallback supports batches.
+    fun refreshBatchSize(): Int {
+        val useApi = !shouldUseScraper() ||
+            (android.os.SystemClock.elapsedRealtime() < detailsBlockedUntil && settingsRepository.hasBggApiToken())
+        return if (useApi) BggApi.MAX_THING_IDS else 1
+    }
+
+    suspend fun refreshBatch(ids: List<Int>): Result<List<BggCacheEntity>> {
+        if (!networkMonitor.isCurrentlyOnline()) return Result.failure(BggError.Offline)
+        if (ids.size == 1) {
+            return getGameDetails(ids.single(), forceRefresh = true).map { details ->
+                if (details.id != ids.single()) emptyList() else listOf(details.toCacheEntity())
+            }
+        }
+        return bggApi.getGameDetailsBatch(ids).map { results ->
+            val requested = results.filter { it.id in ids }.distinctBy { it.id }.map { it.toCacheEntity() }
+            if (requested.isNotEmpty()) bggCacheDao.insertGameCaches(requested)
+            requested
+        }
+    }
+
     suspend fun getGameDetails(
         bggId: Int,
         forceRefresh: Boolean = false,
@@ -172,7 +193,7 @@ class BggRepository @Inject constructor(
         // If offline and no valid cache, return error
         if (!networkMonitor.isCurrentlyOnline()) {
             // Return expired cache if available
-            if (cached != null) {
+            if (cached != null && !forceRefresh) {
                 return Result.success(cached.toGameDetails())
             }
             return Result.failure(BggError.Offline)

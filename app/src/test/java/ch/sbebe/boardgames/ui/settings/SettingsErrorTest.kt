@@ -7,7 +7,6 @@ import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.TagRepository
 import ch.sbebe.boardgames.data.settings.CredentialStore
 import ch.sbebe.boardgames.data.settings.SettingsRepository
-import ch.sbebe.boardgames.domain.model.Game
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -53,17 +52,35 @@ class SettingsErrorTest {
 
     @Test
     fun `a rejected token stops a large refresh and reports the number skipped`() = runTest {
-        val game = mockk<Game>()
-        every { game.bggId } returns 13
-        coEvery { games.getAllGamesWithBggId() } returns List(300) { game }
+        coEvery { games.getAllBggIds() } returns (1..300).toList()
+        every { bgg.refreshBatchSize() } returns 20
         val problem = BggError.NetworkError(status = 401, api = true)
-        coEvery { bgg.getGameDetails(13, forceRefresh = true) } returns Result.failure(problem)
+        coEvery { bgg.refreshBatch(any()) } returns Result.failure(problem)
         val vm = viewModel()
         vm.refreshBggDataForAllGames()
         runCurrent()
         assertThat(vm.state.value.bggRefreshResult).isEqualTo(BggRefreshResult(0, 1, problem.message, 299))
         assertThat(vm.state.value.isRefreshingBgg).isFalse()
-        coVerify(exactly = 1) { bgg.getGameDetails(13, forceRefresh = true) }
+        coVerify(exactly = 1) { bgg.refreshBatch((1..20).toList()) }
+    }
+
+    @Test
+    fun `double tap starts one refresh and pause keeps the throttled games for resume`() = runTest {
+        coEvery { games.getAllBggIds() } returns listOf(13, 14)
+        every { bgg.refreshBatchSize() } returns 20
+        coEvery { bgg.refreshBatch(any()) } returns Result.failure(
+            BggError.NetworkError(status = 429, api = true, retryAfterMillis = 55_000)
+        )
+        val vm = viewModel()
+        vm.refreshBggDataForAllGames()
+        vm.refreshBggDataForAllGames()
+        runCurrent()
+        assertThat(vm.state.value.bggRetrySeconds).isEqualTo(55L)
+        vm.pauseBggRefresh()
+        runCurrent()
+        assertThat(vm.state.value.isRefreshingBgg).isFalse()
+        assertThat(viewModel().state.value.canResumeBgg).isTrue()
+        coVerify(exactly = 1) { bgg.refreshBatch(any()) }
     }
 
     @Test

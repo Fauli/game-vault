@@ -108,7 +108,10 @@ class BggScraper @Inject constructor(
 
             if (!response.status.isSuccess()) {
                 Log.e(TAG, "Details request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(status = response.status.value))
+                return Result.failure(BggError.NetworkError(
+                    status = response.status.value,
+                    retryAfterMillis = retryAfterMillis(response.headers[HttpHeaders.RetryAfter])
+                ))
             }
 
             val html = response.bodyAsText()

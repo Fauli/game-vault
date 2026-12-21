@@ -10,6 +10,7 @@ import ch.sbebe.boardgames.data.backup.managedPhoto
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.LoanDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
+import ch.sbebe.boardgames.data.local.entity.BggCacheEntity
 import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.domain.model.Game
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -693,11 +694,12 @@ class GameRepository @Inject constructor(
         return gameDao.getGamesWithBggIdButNoImageUrl().map { it.toDomain() }
     }
 
-    /**
-     * Gets all games that have a BGG ID (for bulk refresh operations).
-     */
-    suspend fun getAllGamesWithBggId(): List<Game> {
-        return gameDao.getAllGamesWithBggId().map { it.toDomain() }
+    suspend fun getAllBggIds(): List<Int> = gameDao.getAllBggIds()
+
+    suspend fun applyBggDetails(details: List<BggCacheEntity>): Int {
+        val updated = gameDao.applyBggDetails(details)
+        if (updated > 0) triggerAutoBackupIfEnabled()
+        return updated
     }
 
     /**

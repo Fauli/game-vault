@@ -107,7 +107,7 @@ Use the original signing key to update an existing installation. Set `RELEASE_ST
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.9.1 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
+Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.9.2 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
 
 ### Publishing the download page
 
@@ -136,13 +136,17 @@ After an interrupted connection, check the public files and confirm no publisher
 
 ### Library upgrades and recovery
 
-Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Versions 1.7 through 1.9.1 share schema 23. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
+Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Versions 1.7 through 1.9.2 share schema 23. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
 
 Before changing the schema, Game Vault saves the library as a ZIP in private app storage and checks the contents. A failed write or verification stops the upgrade. Free space and tap **Try again**. Only the latest successful snapshot is kept. Installing a release with the same schema leaves it untouched. The snapshot includes the same records as manual library backups, with available photos. Already missing photos and individual files over 64 MiB are skipped. If the archive would exceed 2 GiB or 50,000 entries, the snapshot contains library data only. Settings shows how many personal photos are missing.
 
 Use **Settings → Data & Backup → Save pre-upgrade ZIP** to copy the snapshot off the device. Use **Import** to merge missing records. Keep independent backups too, since clearing storage or uninstalling deletes the local snapshot.
 
 ### BoardGameGeek access
+
+**Settings → Refresh All BGG Data** requests up to 20 games at once from the [BGG XML API](https://boardgamegeek.com/wiki/page/bgg_xml_api2) and waits five seconds between batches. Web Scraper loads individual pages. Game Vault saves the remaining IDs on this device after each batch. Use **Pause** and **Resume BGG Refresh** to finish later. During a countdown, keep Settings open to let the refresh continue automatically.
+
+On a 429, 503 or 202 response the refresh follows BGG’s requested wait, or retries after 30, 60 and 120 seconds if no time was given. After three retries or a wait over five minutes, resume later. The first refresh after upgrading from 1.9.1 checks the entire library because older versions did not save progress.
 
 **Web Scraper** uses public web requests. If a detail page returns 403, Game Vault can fall back to the official API with a saved token. In **Settings → API (Token)** save your own BGG token and tap **Test saved token**. The test requests a known game from the API without using cached results. API credentials stay out of library backups. For troubleshooting, share only the error message and the action that triggered it.
 

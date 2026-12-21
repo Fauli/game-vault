@@ -141,6 +141,19 @@ class SettingsRepository @Inject constructor(
         _bggDataSource.value = source
     }
 
+    fun pendingBggIds(): Set<Int> = prefs.getStringSet(KEY_BGG_PENDING, null).orEmpty()
+        .mapNotNullTo(mutableSetOf()) { it.toIntOrNull() }
+
+    fun bggRetryAt(): Long = prefs.getLong(KEY_BGG_RETRY_AT, 0L)
+
+    fun saveBggProgress(pending: Collection<Int>, retryAt: Long = 0L) {
+        prefs.edit {
+            if (pending.isEmpty()) remove(KEY_BGG_PENDING)
+            else putStringSet(KEY_BGG_PENDING, pending.mapTo(mutableSetOf()) { it.toString() })
+            if (retryAt == 0L) remove(KEY_BGG_RETRY_AT) else putLong(KEY_BGG_RETRY_AT, retryAt)
+        }
+    }
+
     // Backup folder settings
     fun getBackupFolderUri(): Uri? {
         val uriString = prefs.getString(KEY_BACKUP_FOLDER_URI, null)
@@ -236,6 +249,8 @@ class SettingsRepository @Inject constructor(
         private const val KEY_OPENAI_API_KEY = "openai_api_key"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_BGG_DATA_SOURCE = "bgg_data_source"
+        private const val KEY_BGG_PENDING = "bgg_refresh_pending"
+        private const val KEY_BGG_RETRY_AT = "bgg_refresh_retry_at"
         private const val KEY_BACKUP_FOLDER_URI = "backup_folder_uri"
         private const val KEY_BACKUP_PHOTOS = "backup_photos"
         private const val KEY_BACKUP_FAILED = "backup_failed"

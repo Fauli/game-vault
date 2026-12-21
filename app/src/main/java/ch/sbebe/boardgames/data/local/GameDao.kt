@@ -7,6 +7,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Update
+import androidx.room.Transaction
+import ch.sbebe.boardgames.data.local.entity.BggCacheEntity
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -182,8 +184,36 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE bggId IS NOT NULL AND bggImageUrl IS NULL AND nicePhotoUri IS NULL")
     suspend fun getGamesWithBggIdButNoImageUrl(): List<GameEntity>
 
-    @Query("SELECT * FROM games WHERE bggId IS NOT NULL")
-    suspend fun getAllGamesWithBggId(): List<GameEntity>
+    @Query("SELECT bggId FROM games WHERE bggId IS NOT NULL ORDER BY bggId")
+    suspend fun getAllBggIds(): List<Int>
+
+    // Read each current row inside the transaction so edits made while BGG was paused survive.
+    @Transaction
+    suspend fun applyBggDetails(details: List<BggCacheEntity>): Int {
+        var updated = 0
+        for (item in details) {
+            val game = getGameByBggId(item.bggId) ?: continue
+            updateGame(game.copy(
+                bggRating = item.rating ?: game.bggRating,
+                minPlayers = item.minPlayers ?: game.minPlayers,
+                maxPlayers = item.maxPlayers ?: game.maxPlayers,
+                bestPlayerCount = item.bestPlayerCount ?: game.bestPlayerCount,
+                yearPublished = item.yearPublished ?: game.yearPublished,
+                playingTime = item.playingTime ?: game.playingTime,
+                minAge = item.minAge ?: game.minAge,
+                weight = item.weight ?: game.weight,
+                description = item.description ?: game.description,
+                categoriesJson = item.categoriesJson ?: game.categoriesJson,
+                mechanicsJson = item.mechanicsJson ?: game.mechanicsJson,
+                bggImageUrl = item.imageUrl ?: game.bggImageUrl,
+                isExpansion = item.isExpansion,
+                parentBggId = item.parentBggId ?: game.parentBggId,
+                updatedAt = System.currentTimeMillis()
+            ))
+            updated++
+        }
+        return updated
+    }
 
     // Query for backup - includes ALL games (inventory, wishlist, seen elsewhere)
     @Query("SELECT * FROM games ORDER BY title ASC")

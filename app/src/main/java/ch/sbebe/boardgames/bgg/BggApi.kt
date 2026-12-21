@@ -2,6 +2,8 @@ package ch.sbebe.boardgames.bgg
 
 import android.text.Html
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.ktor.client.plugins.timeout
 import ch.sbebe.boardgames.BuildConfig
 import android.util.Xml
@@ -23,6 +25,7 @@ class BggApi @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) {
     companion object {
+        const val MAX_THING_IDS = 20
         private const val BASE_URL = "https://boardgamegeek.com/xmlapi2"
         private const val USER_AGENT = "GameVault/${BuildConfig.VERSION_NAME} (Android Board Game Inventory App)"
     }
@@ -37,7 +40,10 @@ class BggApi @Inject constructor(
 
     suspend fun getGameDetailsBatch(bggIds: List<Int>): Result<List<BggGameDetails>> {
         if (bggIds.isEmpty()) return Result.success(emptyList())
-        return request("thing", mapOf("id" to bggIds.joinToString(","), "stats" to "1"), ::parseGameDetailsBatch)
+        require(bggIds.size <= MAX_THING_IDS)
+        return withContext(Dispatchers.Default) {
+            request("thing", mapOf("id" to bggIds.joinToString(","), "stats" to "1"), ::parseGameDetailsBatch)
+        }
     }
 
     suspend fun getHotGames(): Result<List<BggHotGame>> =
@@ -64,7 +70,10 @@ class BggApi @Inject constructor(
                 url { params.forEach { (key, value) -> parameters.append(key, value) } }
             }
             if (!response.status.isSuccess() || response.status.value == 202) {
-                return Result.failure(BggError.NetworkError(status = response.status.value, api = true))
+                return Result.failure(BggError.NetworkError(
+                    status = response.status.value, api = true,
+                    retryAfterMillis = retryAfterMillis(response.headers[HttpHeaders.RetryAfter])
+                ))
             }
             response.bodyAsText()
         } catch (cancelled: CancellationException) {

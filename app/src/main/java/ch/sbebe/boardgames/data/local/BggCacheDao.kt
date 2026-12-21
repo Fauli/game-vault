@@ -19,6 +19,9 @@ interface BggCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGameCache(entity: BggCacheEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGameCaches(entities: List<BggCacheEntity>)
+
     @Query("DELETE FROM bgg_cache WHERE bggId = :bggId")
     suspend fun deleteGameCache(bggId: Int)
 

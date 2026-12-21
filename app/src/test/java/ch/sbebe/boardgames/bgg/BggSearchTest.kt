@@ -89,11 +89,13 @@ class BggSearchTest {
         every { settings.getBggDataSource() } returns BggDataSource.SCRAPER
         every { settings.hasBggApiToken() } returnsMany listOf(false, true)
         every { network.isCurrentlyOnline() } returns true
+        assertThat(repo.refreshBatchSize()).isEqualTo(1)
         coEvery { cache.getCachedGameDetails(any()) } returns null
         coEvery { scraper.getGameDetails(121, null) } returns Result.failure(BggError.NetworkError(null, 403))
         coEvery { api.getGameDetails(13) } returns Result.failure(BggError.NotFound)
         assertThat(repo.getGameDetails(121).isFailure).isTrue()
         assertThat(repo.getGameDetails(13).exceptionOrNull()).isEqualTo(BggError.NotFound)
+        assertThat(repo.refreshBatchSize()).isEqualTo(20)
         coVerify(exactly = 1) { scraper.getGameDetails(any(), any()) }
         coVerify(exactly = 0) { api.getGameDetails(121) }
         coVerify(exactly = 1) { api.getGameDetails(13) }
