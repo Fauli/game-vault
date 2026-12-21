@@ -1,22 +1,10 @@
 ---
-description: Build the release APK
+description: Build and publish a signed Game Vault release to sbebe.ch
 ---
 
-Build the release APK and update the download page changelog.
+1. Review the commits since the previous release. Use the requested version or confirm the release number if it hasn't been chosen. Increment both `versionName` and `versionCode` in `app/build.gradle.kts`.
+2. Update `assets/index.html` with the new title, APK download filename, version/build badge, build date and release notes. Keep the link target `gamevault.apk` and retain earlier changes under **Earlier versions**.
+3. Run `./gradlew publishRelease` once. It runs tests and lint, builds and checks the signed APK, packages the server ZIP, uploads the four files, and verifies the public download. See **Publishing the download page** in `README.md`.
+4. Report the verified public link, version, build number, signed APK and server archive. If publishing fails, check the public page and APK before reporting status. Resolve the failure without bypassing verification.
 
-Steps to execute:
-1. Check the git log since the last release to determine changelog entries
-2. Ask the user if the version should be bumped (and to what)
-3. If version changes, update `app/build.gradle.kts` (versionCode and versionName)
-4. Run `./gradlew assembleRelease` to build the release APK
-5. Report the path to the built APK (typically `app/build/outputs/apk/release/app-release.apk`)
-6. Update `assets/index.html`:
-   - Add a new version header (e.g., `<h4 style="color: #475569; font-size: 0.9rem; margin-bottom: 8px;">v1.2</h4>`) at the top of the changelog
-   - Add the new changelog entries as `<li>` items in a `<ul>` below the header
-   - Keep all previous version changelogs below (do NOT delete them)
-   - Update the build date to today's date (format: "January 21, 2026")
-   - Match the page title, download filename and version/build badge to the signed release. Keep the link target `gamevault.apk`.
-7. Package the signed release following **Publishing the download page** in `README.md`. Include the hidden `assets/.htaccess` file in the server ZIP. Report the archive path.
-8. When publishing, check the normal page URL and APK against the release files as described in the README.
-
-If the build fails, report the error.
+For an explicitly local build, use `./gradlew assembleRelease`. For an upload rehearsal, use `./gradlew publishRelease -PstageOnly`.

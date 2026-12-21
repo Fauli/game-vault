@@ -111,25 +111,28 @@ Before updating, save a backup in Settings. Use **Export with Photos** on older 
 
 ### Publishing the download page
 
-Share [sbebe.ch/boardgames/](https://sbebe.ch/boardgames/) for every release. The server uses `assets/.htaccess` to make browsers check for changes to both the page and `gamevault.apk` on each request. Keep this hidden file in the site's `boardgames` directory between uploads.
-
-After building the signed release and updating `assets/index.html`, package the four files from the repository root. A wildcard like `assets/*` skips the hidden file.
+To create a public release, increment both version fields in `app/build.gradle.kts` and update the title, download filename, build badge, date and changelog in `assets/index.html`. Keep the target `gamevault.apk`. Then run the release command on the signing Mac.
 
 ```bash
-version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-cp app/build/outputs/apk/release/app-release.apk assets/gamevault.apk
-zip -j "Game-Vault-$version-server.zip" assets/.htaccess assets/gamevault.apk assets/top-left-logo.png assets/index.html
+./gradlew publishRelease
 ```
 
-Publishing is separate from pushing to Git. Upload the APK under a temporary name, then rename it to `gamevault.apk` when the transfer finishes. Upload `index.html` last so the page only advertises a complete download. Include the logo and `.htaccess` on first setup or when they change.
+The task runs Android unit tests and lint, builds the APK and checks the application ID and signing certificate. It checks the version and build number against the page. It uploads the APK, page, logo and hidden `.htaccess` to a staging directory over FTPS, reads the files back, then replaces changed files with the page last. It verifies [sbebe.ch/boardgames/](https://sbebe.ch/boardgames/), the public APK and logo over HTTPS and checks cache headers. On a failed switch or verification it attempts to restore the previous files.
 
-Verify the public files after uploading. Both responses should include `Cache-Control: no-cache` and both comparisons should finish silently.
+A successful release saves `Game-Vault-<version>.apk`, `Game-Vault-<version>-server.zip` and `assets/gamevault.apk` locally. A published build number cannot be reused for different bytes. Normal builds, Git pushes and device installs do not publish.
+
+#### Publisher setup and checks
+
+The publisher uses Python 3.9+ and a macOS Keychain password named `ch.sbebe.boardgames.publish`. On another signing Mac, use the FTP username for the account with access to `/sbebe.ch/boardgames`. The default is the macOS username. Enter the password at the prompt.
 
 ```bash
-set -o pipefail
-curl -fsS -D /dev/stderr https://sbebe.ch/boardgames/ | cmp - assets/index.html
-curl -fsS -D /dev/stderr https://sbebe.ch/boardgames/gamevault.apk | cmp - assets/gamevault.apk
+export GAMEVAULT_FTP_USER="$USER"
+security add-generic-password -a "$GAMEVAULT_FTP_USER" -s ch.sbebe.boardgames.publish -w
 ```
+
+The TLS certificate covers the provider hostname `quarz.metanet.ch`. Use `./gradlew publishRelease -PstageOnly` to test an upload and replacement in a temporary directory without switching the public files. Run `python3 -B -m unittest discover -s scripts` for offline publisher tests.
+
+After an interrupted connection, check the public files and confirm no publisher is running before clearing a leftover `.gamevault-publishing` staging directory in FileZilla. Preserve the live `.htaccess` file, which makes browsers recheck the page and APK on each request.
 
 ### Library upgrades and recovery
 

@@ -12,6 +12,10 @@ bd close <id>         # Complete work
 bd sync               # Sync with git
 ```
 
+## Game Vault releases
+
+When creating a new public release, increment the version name and build number in `app/build.gradle.kts`, update `assets/index.html` and run `./gradlew publishRelease`. This builds, uploads to sbebe.ch and verifies the public download. Follow **Publishing the download page** in `README.md`. For local APKs and device testing use `./gradlew assembleRelease`.
+
 ## Landing the Plane (Session Completion)
 
 **When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.

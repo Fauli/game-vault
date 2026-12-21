@@ -156,3 +156,17 @@ tasks.withType<Test>().configureEach {
         listOf("-javaagent:${agent.get()}")
     })
 }
+
+// Only the release workflow publishes. Local builds and device tests stay offline.
+tasks.register<Exec>("publishRelease") {
+    group = "publishing"
+    description = "Test, build and publish the signed Game Vault release to sbebe.ch."
+    dependsOn("testDebugUnitTest", "lint", "assembleRelease")
+    workingDir(rootProject.projectDir)
+    val tools = androidComponents.sdkComponents.sdkDirectory.get().dir("build-tools/${android.buildToolsVersion}")
+    commandLine(
+        "python3", "-B", "scripts/publish_release.py",
+        tools.asFile, android.defaultConfig.versionName!!, android.defaultConfig.versionCode!!,
+        if (providers.gradleProperty("stageOnly").isPresent) "--stage-only" else "--publish"
+    )
+}
