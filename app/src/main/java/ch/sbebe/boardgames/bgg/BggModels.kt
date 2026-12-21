@@ -79,14 +79,47 @@ data class BggGameDetails(
     val expansionBggIds: List<Int> = emptyList()
 )
 
-sealed class BggError : Exception() {
-    data class NetworkError(override val cause: Throwable?, val status: Int? = null) : BggError() {
-        override val message: String
-            get() = cause?.let { "${it::class.simpleName}: ${it.message}" } ?: "Unknown network error"
-    }
-    data class ParseError(override val message: String) : BggError()
-    data object NotFound : BggError()
-    data object NotConfigured : BggError() {
-        override val message: String = "BGG API token not configured. Please add your token in Settings."
+sealed class BggError(override val message: String) : Exception(message) {
+    class NetworkError(error: Throwable? = null, val status: Int? = null, val api: Boolean = false) :
+        BggError(networkMessage(error, status, api))
+
+    data object BadResponse : BggError("BGG returned an unexpected response. Try again later.")
+    data object Offline : BggError("You’re offline. Reconnect to load data from BGG.")
+    data object NotFound : BggError("BGG couldn’t find this game. Try another edition.")
+    data object NotConfigured : BggError("No BGG token is saved on this device. Add one in Settings or choose Web Scraper.")
+    data object InvalidFormat : BggError("Check the BGG token. Paste the token without quotes, spaces or line breaks.")
+    data object CredentialsUnavailable : BggError("Couldn’t read saved credentials. Unlock your device and reopen Game Vault.")
+
+    val suggestSettings get() = this == NotConfigured || this == InvalidFormat ||
+        (this is NetworkError && (status == 401 || status == 403))
+
+    val stopsRefresh get() = this != NotFound && !(this is NetworkError && status == 404)
+}
+
+private fun networkMessage(error: Throwable?, status: Int?, api: Boolean): String {
+    val source = if (api) "BGG API" else "BGG website"
+    return when {
+        status == 202 -> "BGG is preparing the result (202). Try again in a moment."
+        status == 401 && api -> "The BGG API rejected the saved token (401). Replace it in Settings and test again."
+        status == 403 && api -> "The BGG API denied access (403). Check your app’s access on BoardGameGeek and test the saved token in Settings."
+        status == 401 || status == 403 -> "The BGG website blocked this request ($status). No token was sent. Try later or choose API (Token) in Settings."
+        status == 429 -> "The $source is limiting requests (429). Wait a few minutes before trying again."
+        status == 404 -> "The $source couldn’t find this page (404). Try another edition."
+        status != null && status in 500..599 -> "The $source is temporarily unavailable ($status). Try again later."
+        status != null -> "The $source couldn’t complete the request ($status). Try again later."
+        error is java.net.SocketTimeoutException || error is io.ktor.client.plugins.HttpRequestTimeoutException ->
+            "The $source took too long to respond. Check your connection and try again."
+        else -> "Couldn’t reach the $source. Check your internet connection and try again."
     }
 }
+
+// Never display a response body, exception message or Authorization header.
+fun Throwable.bggMessage(): String = (this as? BggError)?.message ?: BggError.BadResponse.message
+
+private val bearerPrefix = Regex("""^(?:Authorization:\s*)?Bearer\s+""", RegexOption.IGNORE_CASE)
+
+internal fun cleanBggToken(input: String): String = input.trim().replaceFirst(bearerPrefix, "")
+
+internal fun validBggToken(token: String): Boolean =
+    token.isNotEmpty() && !token.equals("Bearer", ignoreCase = true) &&
+        token.all { it in '!'..'~' && it != '"' && it != '\'' }

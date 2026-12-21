@@ -8,6 +8,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import ch.sbebe.boardgames.ai.GameDescriptionGenerator
 import ch.sbebe.boardgames.bgg.BggRepository
+import ch.sbebe.boardgames.bgg.BggError
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.worker.DescriptionGenerationWorker
@@ -198,6 +201,13 @@ class DataQualityViewModel @Inject constructor(
         }
     }
 
+    private suspend fun imageUrl(bggId: Int): String? {
+        val result = bggRepository.getGameDetails(bggId)
+        val error = result.exceptionOrNull() as? BggError
+        if (error?.stopsRefresh == true) throw error
+        return result.getOrNull()?.imageUrl
+    }
+
     fun fetchMissingImages() {
         viewModelScope.launch {
             _state.update {
@@ -211,9 +221,7 @@ class DataQualityViewModel @Inject constructor(
             try {
                 // Get games that have BGG integration but missing images
                 val games = _state.value.selectedGames.ifEmpty {
-                    gameRepository.getGamesMissingImage()
-                        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-                        .value
+                    gameRepository.getGamesMissingImage().first()
                 }.filter { it.bggId != null }
 
                 _state.update { it.copy(imageTotal = games.size) }
@@ -221,10 +229,8 @@ class DataQualityViewModel @Inject constructor(
                 var successCount = 0
                 for ((index, game) in games.withIndex()) {
                     game.bggId?.let { bggId ->
-                        val details = bggRepository.getGameDetails(bggId).getOrNull()
-                        details?.imageUrl?.let { imageUrl ->
-                            gameRepository.downloadBggImage(game.id, imageUrl)
-                            successCount++
+                        imageUrl(bggId)?.let { imageUrl ->
+                            if (gameRepository.downloadBggImage(game.id, imageUrl) != null) successCount++
                         }
                     }
 
@@ -237,11 +243,13 @@ class DataQualityViewModel @Inject constructor(
                         successMessage = "Downloaded $successCount image(s)"
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
                         isFetchingImages = false,
-                        error = "Failed to fetch images: ${e.message}"
+                        error = (e as? BggError)?.message ?: "Couldn’t download images. Check your connection and storage."
                     )
                 }
             }
@@ -269,8 +277,7 @@ class DataQualityViewModel @Inject constructor(
 
                 for ((index, game) in gamesNeedingBggFetch.withIndex()) {
                     game.bggId?.let { bggId ->
-                        val details = bggRepository.getGameDetails(bggId).getOrNull()
-                        details?.imageUrl?.let { imageUrl ->
+                        imageUrl(bggId)?.let { imageUrl ->
                             // Update the bggImageUrl in database
                             gameRepository.updateBggImageUrl(game.id, imageUrl)
                             // Download the image
@@ -308,11 +315,13 @@ class DataQualityViewModel @Inject constructor(
                         }
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
                         isRedownloadingImages = false,
-                        error = "Failed to re-download images: ${e.message}"
+                        error = (e as? BggError)?.message ?: "Couldn’t download images. Check your connection and storage."
                     )
                 }
             }

@@ -76,27 +76,59 @@ internal class PhotoArchive(private val context: Context, private val json: Json
         return json.encodeToString(data).toByteArray().size + photos.values.sumOf { it.length() } to photos.size
     }
 
-    fun write(data: BackupData, output: OutputStream, includePhotos: Boolean) {
+    fun write(data: BackupData, output: OutputStream, includePhotos: Boolean, upgrading: Boolean = false) {
         val metadata = json.encodeToString(data).toByteArray()
         require(metadata.size <= MAX_JSON) { "Collection data is too large to back up" }
         if (!includePhotos) {
             output.write(metadata)
             return
         }
-        val photos = files(data, strict = true)
-        require(photos.size < MAX_ENTRIES && photos.values.sumOf { it.length() } + metadata.size <= MAX_TOTAL) {
-            "Photo backup exceeds the 2 GB limit"
-        }
+        // An already missing photo must not lock an older library out of the app.
+        // Very large libraries still get a restorable database-only snapshot.
+        val candidates = files(data, strict = !upgrading).filterValues { it.length() <= MAX_PHOTO }
+        val fits = candidates.size < MAX_ENTRIES && candidates.values.sumOf { it.length() } + metadata.size <= MAX_TOTAL
+        require(upgrading || fits) { "Photo backup exceeds the 2 GB limit" }
+        val photos = if (fits) candidates else emptyMap()
         ZipOutputStream(output.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(METADATA))
             zip.write(metadata)
             zip.closeEntry()
+            if (upgrading) zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
             photos.forEach { (name, file) ->
                 zip.putNextEntry(ZipEntry(name))
                 file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
         }
+    }
+
+    private fun ZipFile.manifest(): BackupData {
+        val entry = requireNotNull(getEntry(METADATA))
+        require(entry.size in 1..MAX_JSON)
+        val metadata = ByteArrayOutputStream()
+        extract(entry, metadata)
+        return decode(metadata)
+    }
+
+    fun checkUpgrade(file: File, expected: BackupData) {
+        // Verify CRCs without staging a second copy of all the photos.
+        val discard = object : OutputStream() {
+            override fun write(b: Int) = Unit
+            override fun write(b: ByteArray, off: Int, len: Int) = Unit
+        }
+        ZipFile(file).use { zip ->
+            check(zip.manifest() == expected)
+            for (entry in zip.entries()) {
+                if (entry.name != METADATA) zip.extract(entry, discard)
+            }
+        }
+    }
+
+    fun upgradeInfo(file: File): BackupCheck = ZipFile(file).use { zip ->
+        val data = zip.manifest()
+        val missing = data.photoReferences().filter { it.required }.map { it.entry }.distinct()
+            .count { zip.getEntry(it) == null }
+        BackupCheck(data.games.size, data.playSessions.size, zip.size() - 1, missing, data.exportedAt, true)
     }
 
     // Parse and stage everything before opening the database transaction. Never extract to

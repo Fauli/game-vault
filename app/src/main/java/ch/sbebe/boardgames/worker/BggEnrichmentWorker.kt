@@ -6,6 +6,8 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import ch.sbebe.boardgames.bgg.BggRepository
+import ch.sbebe.boardgames.bgg.BggError
+import kotlinx.coroutines.CancellationException
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.util.NetworkMonitor
 import dagger.assisted.Assisted
@@ -38,7 +40,14 @@ class BggEnrichmentWorker @AssistedInject constructor(
             return Result.retry()
         }
 
-        val gamesNeedingEnrichment = gameRepository.getGamesNeedingEnrichment()
+        val gamesNeedingEnrichment = try {
+            gameRepository.getGamesNeedingEnrichment()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A blocked library upgrade needs user attention in the foreground.
+            return Result.failure()
+        }
         Log.d(TAG, "Found ${gamesNeedingEnrichment.size} games needing enrichment")
 
         if (gamesNeedingEnrichment.isEmpty()) {
@@ -54,6 +63,8 @@ class BggEnrichmentWorker @AssistedInject constructor(
 
             try {
                 val result = bggRepository.getGameDetails(bggId)
+                val problem = result.exceptionOrNull() as? BggError
+                if (problem?.stopsRefresh == true) return Result.failure()
                 result.onSuccess { details ->
                     var enriched = false
 
@@ -89,6 +100,8 @@ class BggEnrichmentWorker @AssistedInject constructor(
                 // Rate limiting - BGG recommends delays between requests
                 delay(BGG_REQUEST_DELAY_MS)
 
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Log.e(TAG, "Error enriching '${game.title}'", e)
                 failCount++

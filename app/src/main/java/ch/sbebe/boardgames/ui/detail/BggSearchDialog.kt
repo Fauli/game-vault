@@ -46,6 +46,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.sbebe.boardgames.R
+import ch.sbebe.boardgames.bgg.BggError
+import ch.sbebe.boardgames.bgg.bggMessage
 import ch.sbebe.boardgames.bgg.BggEnrichedMatch
 import ch.sbebe.boardgames.bgg.BggGameDetails
 import ch.sbebe.boardgames.ui.components.GamePreviewDialog
@@ -60,7 +62,8 @@ fun BggSearchDialog(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onBggSettings: () -> Unit,
-    onPreview: suspend (Int) -> BggGameDetails?,
+    showSettings: Boolean,
+    onPreview: suspend (Int) -> Result<BggGameDetails>,
     onSelect: (BggEnrichedMatch) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -117,11 +120,16 @@ fun BggSearchDialog(
                             .height(200.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = searchMessage ?: "Search for a game to see results",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column {
+                            Text(
+                                text = searchMessage ?: "Search for a game to see results",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (showSettings) {
+                                TextButton(onClick = onBggSettings) { Text("Check BGG settings") }
+                            }
+                        }
                     }
                 } else {
                     Text(
@@ -160,13 +168,10 @@ fun BggSearchDialog(
 
     preview?.let { match ->
         val game = match.enrichedResult
-        var details by remember(game.id) { mutableStateOf<BggGameDetails?>(null) }
-        var loading by remember(game.id) { mutableStateOf(true) }
-        LaunchedEffect(game.id) {
-            details = onPreview(game.id)
-            loading = false
-        }
-        val full = details
+        var result by remember(game.id) { mutableStateOf<Result<BggGameDetails>?>(null) }
+        LaunchedEffect(game.id) { result = onPreview(game.id) }
+        val full = result?.getOrNull()
+        val error = result?.exceptionOrNull()
         GamePreviewDialog(
             title = full?.name ?: game.name,
             bggId = game.id,
@@ -189,9 +194,9 @@ fun BggSearchDialog(
             },
             tags = full?.let { it.categories + it.mechanics }.orEmpty(),
             description = full?.description,
-            isLoading = loading,
-            unavailable = !loading && full == null,
-            onBggSettings = onBggSettings,
+            isLoading = result == null,
+            unavailableMessage = error?.bggMessage(),
+            onBggSettings = onBggSettings.takeIf { (error as? BggError)?.suggestSettings == true },
             actionLabel = "Use this game",
             onAction = {
                 preview = null

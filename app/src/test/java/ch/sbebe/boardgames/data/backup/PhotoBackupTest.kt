@@ -64,6 +64,32 @@ class PhotoBackupTest {
     private fun read(value: String?) = File(Uri.parse(value).path!!).readText()
 
     @Test
+    fun `pre-upgrade ZIP restores through standard import with full photos and history`() = runBlocking<Unit> {
+        val box = photo(GAME_PHOTOS, "game_box", "box")
+        val table = photo(SESSION_PHOTOS, "session_play", "table")
+        db.gameDao().insertGame(game.copy(nicePhotoUri = uri(box), isSeenElsewhere = true, shelfLocation = "B3"))
+        val history = play.copy(expansionNames = listOf("Harbor", "Boats"))
+        db.playSessionDao().insertPlaySession(history)
+        db.playSessionImageDao().insertImage(PlaySessionImageEntity("image", play.id, uri(table)))
+        db.loanDao().insertLoan(LoanEntity("loan", game.id, "LENT", "Ada"))
+        val snapshot = UpgradeBackup(context)
+        snapshot.create(db.openHelper.writableDatabase)
+        assertThat(snapshot.info()!!.photos).isEqualTo(2)
+        db.clearAllTables()
+        box.delete()
+        table.delete()
+        val result = repository.importFromUri(Uri.fromFile(snapshot.file)).getOrThrow()
+        assertThat(result.photosRestored).isEqualTo(2)
+        val stored = db.gameDao().getGameById(game.id)!!
+        assertThat(stored.shelfLocation).isEqualTo("B3")
+        assertThat(stored.isSeenElsewhere).isTrue()
+        assertThat(read(stored.nicePhotoUri)).isEqualTo("box")
+        assertThat(db.playSessionDao().getPlaySessionById(play.id)).isEqualTo(history)
+        assertThat(read(db.playSessionImageDao().getAllImages().single().imageUri)).isEqualTo("table")
+        assertThat(db.loanDao().getLoanById("loan")!!.personName).isEqualTo("Ada")
+    }
+
+    @Test
     fun `ZIP restores photos and relations over seeded games without duplicating or replacing local files`() = runBlocking<Unit> {
         val box = photo(GAME_PHOTOS, "game_box", "box")
         val cover = photo(GAME_PHOTOS, "bgg_art", "art")

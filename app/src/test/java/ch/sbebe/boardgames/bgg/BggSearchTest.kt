@@ -33,6 +33,18 @@ class BggSearchTest {
     )
 
     @Test
+    fun `token test bypasses the cache and website and fails clearly offline`() = runTest {
+        every { network.isCurrentlyOnline() } returnsMany listOf(false, true)
+        val rejected = BggError.NetworkError(status = 401, api = true)
+        coEvery { api.getGameDetails(13) } returns Result.failure(rejected)
+        assertThat(repo.testSavedToken().exceptionOrNull()).isEqualTo(BggError.Offline)
+        assertThat(repo.testSavedToken().exceptionOrNull()).isEqualTo(rejected)
+        coVerify(exactly = 1) { api.getGameDetails(13) }
+        coVerify(exactly = 0) { scraper.getGameDetails(any(), any()) }
+        coVerify(exactly = 0) { cache.getCachedGameDetails(any()) }
+    }
+
+    @Test
     fun `one search and one batch cache read distinguish same-name games without any page downloads`() = runTest {
         val original = BggSearchResult(121, "Dune", 1979)
         val remake = BggSearchResult(283355, "Dune", 2019)

@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.data.local
 
 import android.content.Context
+import ch.sbebe.boardgames.data.backup.UpgradeBackupFactory
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -51,6 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
         // App, workers and widget must use the same upgrade path. Room runs it in a transaction.
         internal fun builder(context: Context, name: String) =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                .openHelperFactory(UpgradeBackupFactory)
                 .addMigrations(
                     *(4..10).map { LegacyLibraryMigration(it) }.toTypedArray(),
                     MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,

@@ -4,6 +4,11 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.bgg.BggRepository
+import ch.sbebe.boardgames.bgg.BggError
+import ch.sbebe.boardgames.bgg.cleanBggToken
+import ch.sbebe.boardgames.bgg.validBggToken
+import ch.sbebe.boardgames.bgg.bggMessage
+import kotlinx.coroutines.CancellationException
 import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.backup.ImportResult
 import ch.sbebe.boardgames.data.backup.MergeStrategy
@@ -37,6 +42,9 @@ data class SettingsState(
     val hasExistingOpenAiKey: Boolean = false,
     val bggToken: String = "",
     val hasExistingBggToken: Boolean = false,
+    val bggTokenEdited: Boolean = false,
+    val testingToken: Boolean = false,
+    val tokenMessage: String? = null,
     val isSaved: Boolean = false,
     val isExporting: Boolean = false,
     val isExportingZip: Boolean = false,
@@ -71,7 +79,9 @@ data class SettingsState(
 
 data class BggRefreshResult(
     val updated: Int,
-    val failed: Int
+    val failed: Int,
+    val reason: String? = null,
+    val skipped: Int = 0
 )
 
 @HiltViewModel
@@ -103,7 +113,9 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
-        if (settingsRepository.credentialsUnavailable) credentialError()
+        if (settingsRepository.credentialsUnavailable) {
+            _state.update { it.copy(error = BggError.CredentialsUnavailable.message) }
+        }
         val existingKey = settingsRepository.getAnthropicApiKey()
         val existingOpenAiKey = settingsRepository.getOpenAIApiKey()
         val existingBggToken = settingsRepository.getBggApiToken()
@@ -176,17 +188,40 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onBggTokenChange(token: String) {
-        _state.update { it.copy(bggToken = token, isSaved = false) }
+        _state.update { it.copy(bggToken = token, isSaved = false, bggTokenEdited = true, tokenMessage = null) }
     }
 
     fun saveBggToken() {
-        val token = _state.value.bggToken
-        if (!settingsRepository.setBggApiToken(token.ifBlank { null })) return credentialError()
+        val token = cleanBggToken(_state.value.bggToken)
+        if (!validBggToken(token)) {
+            _state.update { it.copy(tokenMessage = BggError.InvalidFormat.message) }
+            return
+        }
+        if (!settingsRepository.setBggApiToken(token)) return credentialError()
         _state.update {
             it.copy(
                 isSaved = true,
-                hasExistingBggToken = token.isNotBlank()
+                bggToken = token,
+                bggTokenEdited = false,
+                tokenMessage = null,
+                hasExistingBggToken = true
             )
+        }
+    }
+
+    fun testBggToken() {
+        val state = _state.value
+        if (state.testingToken || state.bggTokenEdited || !state.hasExistingBggToken) return
+        _state.update { it.copy(testingToken = true, tokenMessage = null) }
+        viewModelScope.launch {
+            val result = bggRepository.testSavedToken()
+            _state.update {
+                it.copy(
+                    testingToken = false,
+                    tokenMessage = result.exceptionOrNull()?.bggMessage()
+                        ?: "BGG returned game details using the saved token on this device."
+                )
+            }
         }
     }
 
@@ -196,6 +231,8 @@ class SettingsViewModel @Inject constructor(
             it.copy(
                 bggToken = "",
                 hasExistingBggToken = false,
+                bggTokenEdited = false,
+                tokenMessage = null,
                 isSaved = true
             )
         }
@@ -213,7 +250,7 @@ class SettingsViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _state.update {
-                        it.copy(isExporting = false, error = "Export failed: ${e.message}")
+                        it.copy(isExporting = false, error = "Export failed. ${e.backupMessage()}")
                     }
                 }
             )
@@ -227,7 +264,7 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     isVerifying = false, verification = result.getOrNull(),
-                    error = result.exceptionOrNull()?.let { "Backup check failed. ${it.message.orEmpty().take(120)}" }
+                    error = result.exceptionOrNull()?.let { "Backup check failed. ${it.backupMessage()}" }
                 )
             }
         }
@@ -247,7 +284,7 @@ class SettingsViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _state.update {
-                        it.copy(isImporting = false, error = "Import failed: ${e.message}")
+                        it.copy(isImporting = false, error = "Import failed. ${e.backupMessage()}")
                     }
                 }
             )
@@ -281,7 +318,7 @@ class SettingsViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _state.update {
-                        it.copy(isExportingZip = false, error = "ZIP export failed: ${e.message}")
+                        it.copy(isExportingZip = false, error = "ZIP export failed. ${e.backupMessage()}")
                     }
                 }
             )
@@ -363,7 +400,7 @@ class SettingsViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _state.update {
-                        it.copy(isBackingUp = false, error = "Backup failed: ${e.message}")
+                        it.copy(isBackingUp = false, error = "Backup failed. ${e.backupMessage()}")
                     }
                 }
             )
@@ -382,7 +419,7 @@ class SettingsViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _state.update {
-                        it.copy(isRestoring = false, error = "Restore failed: ${e.message}")
+                        it.copy(isRestoring = false, error = "Restore failed. ${e.backupMessage()}")
                     }
                 }
             )
@@ -428,7 +465,7 @@ class SettingsViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _state.update {
-                        it.copy(isGeneratingReport = false, error = "Report generation failed: ${e.message}")
+                        it.copy(isGeneratingReport = false, error = "Couldn’t create the report. Check storage and try another folder.")
                     }
                 }
             )
@@ -450,12 +487,19 @@ class SettingsViewModel @Inject constructor(
 
             var updated = 0
             var failed = 0
+            var reason: String? = null
 
             for ((index, game) in gamesWithBggId.withIndex()) {
                 val bggId = game.bggId ?: continue
 
                 try {
                     val detailsResult = bggRepository.getGameDetails(bggId, forceRefresh = true)
+                    val problem = detailsResult.exceptionOrNull() as? BggError
+                    if (problem?.stopsRefresh == true) {
+                        reason = problem.message
+                        failed++
+                        break
+                    }
                     detailsResult.onSuccess { details ->
                         val updatedGame = game.copy(
                             bggRating = details.rating ?: game.bggRating,
@@ -478,6 +522,8 @@ class SettingsViewModel @Inject constructor(
                     }.onFailure {
                         failed++
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     failed++
                 }
@@ -493,7 +539,7 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     isRefreshingBgg = false,
-                    bggRefreshResult = BggRefreshResult(updated = updated, failed = failed)
+                    bggRefreshResult = BggRefreshResult(updated, failed, reason, total - updated - failed)
                 )
             }
         }
@@ -517,4 +563,25 @@ class SettingsViewModel @Inject constructor(
             TagEntity.COLOR_ORANGE
         )
     }
+}
+
+
+// Raw provider paths and JSON parse exceptions can contain personal library data.
+internal fun Throwable.backupMessage(): String = when {
+    this is SecurityException || this is java.io.FileNotFoundException ->
+        "Choose the file or folder again and allow Game Vault to access it."
+    this is kotlinx.serialization.SerializationException || this is java.util.zip.ZipException ->
+        "Choose a complete Game Vault ZIP or JSON backup."
+    message == "Unsupported backup version" -> "Check for a newer version of Game Vault before importing this backup."
+    message == "No backup found in this folder" -> "Choose the folder containing your automatic backups."
+    message == "Choose a backup folder first" -> "Choose a backup folder in Settings first."
+    message == "Photo backup exceeds the 2 GB limit" || message == "Photo is too large to back up" ->
+        "The photos exceed the backup size limit. Export JSON to save the library without photos."
+    message == "A photo is missing. Remove its link or export JSON without photos." ->
+        "A photo is missing. Replace it or export JSON without photos."
+    message == "Invalid backup size or insufficient space" ->
+        "Check free storage and try again with a complete backup."
+    this is IllegalArgumentException ->
+        "The backup has invalid or conflicting records. Check the file or try an earlier copy."
+    else -> "Check free storage and access to the selected folder, then try again."
 }

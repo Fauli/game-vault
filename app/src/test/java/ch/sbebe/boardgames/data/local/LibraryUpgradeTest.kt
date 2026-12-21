@@ -1,6 +1,12 @@
 package ch.sbebe.boardgames.data.local
 
 import android.content.Context
+import ch.sbebe.boardgames.data.backup.UpgradeBackup
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.util.zip.ZipFile
+import kotlinx.serialization.json.Json
+import ch.sbebe.boardgames.data.backup.BackupData
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -18,13 +24,35 @@ import org.robolectric.annotation.SQLiteMode
 class LibraryUpgradeTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
+    private val backup = UpgradeBackup(context)
+
+    private fun snapshot() = ZipFile(backup.file).use { zip ->
+        val text = zip.getInputStream(zip.getEntry("backup.json")).bufferedReader().use { it.readText() }
+        Json.decodeFromString<BackupData>(text)
+    }
+
     @Test
     fun `open every historical library through the app builder without losing or reseeding games`() {
         for (version in 4..23) {
             val name = "library-$version.db"
+            backup.file.delete()
             fixture(name, version).use { it.writableDatabase }
             try {
                 openLibrary(name) { verify(it, version) }
+                assertThat(backup.file.exists()).isEqualTo(version < 23)
+                if (version < 23) {
+                    val data = snapshot()
+                    assertThat(data.games.map { it.id }).containsExactly("A", "B", "C")
+                    assertThat(data.games.first { it.id == "A" }.notes).isEqualTo("keep")
+                    if (version >= 8) assertThat(data.playSessions.single().winner).isEqualTo("Ada")
+                    if (version >= 11) assertThat(data.gameTags.single().tagId).isEqualTo("T")
+                    if (version >= 17) assertThat(data.games.first { it.id == "C" }.isSeenElsewhere).isTrue()
+                    if (version >= 21) assertThat(data.loans.single().personName).isEqualTo("Pat")
+                    if (version >= 22) assertThat(data.playSessionImages.single().playSessionId).isEqualTo("P")
+                    assertThat(runBlocking { backup.info() }!!.missing).isEqualTo(if (version >= 22) 2 else 1)
+                    openLibrary(name) { }
+                    assertThat(snapshot()).isEqualTo(data)
+                }
             } catch (error: Throwable) {
                 throw AssertionError("Upgrade from schema $version failed", error)
             } finally {
@@ -59,6 +87,7 @@ class LibraryUpgradeTest {
             openLibrary(name) { }
         }
         assertThat(failed.isFailure).isTrue()
+        assertThat(snapshot().games).hasSize(3)
         fixture(name, 17).use {
             val db = it.writableDatabase
             assertThat(db.version).isEqualTo(17)
@@ -66,6 +95,29 @@ class LibraryUpgradeTest {
             assertThat(db.rows("SELECT winner FROM play_sessions")).containsExactly("Ada")
             assertThat(db.rows("SELECT tagId FROM game_tag_cross_ref")).containsExactly("T")
         }
+        context.deleteDatabase(name)
+    }
+
+    @Test
+    fun `backup failure leaves the original database and previous snapshot intact for retry`() {
+        val name = "blocked.db"
+        fixture(name, 17).use { it.writableDatabase }
+        backup.file.writeText("previous")
+        val blocker = File(context.noBackupFilesDir, "library-before-upgrade.tmp")
+        blocker.mkdirs()
+        File(blocker, "busy").writeText("busy")
+        try {
+            assertThat(runCatching { openLibrary(name) { } }.isFailure).isTrue()
+            assertThat(backup.file.readText()).isEqualTo("previous")
+            fixture(name, 17).use {
+                assertThat(it.writableDatabase.version).isEqualTo(17)
+                assertThat(it.writableDatabase.rows("SELECT id FROM games")).containsExactly("A", "B", "C")
+            }
+        } finally {
+            blocker.deleteRecursively()
+        }
+        openLibrary(name) { verify(it, 17) }
+        assertThat(snapshot().games).hasSize(3)
         context.deleteDatabase(name)
     }
 

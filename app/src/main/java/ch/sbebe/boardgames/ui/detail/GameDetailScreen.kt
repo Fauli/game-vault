@@ -207,6 +207,7 @@ fun GameDetailScreen(
             isSearching = state.isSearchingBgg,
             searchQuery = state.bggSearchQuery,
             searchMessage = state.bggSearchMessage,
+            showSettings = state.showBggSettings,
             onQueryChange = viewModel::updateBggQuery,
             onBggSettings = onBggSettings,
             onPreview = viewModel::previewBggGame,

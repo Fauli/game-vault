@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.ai.GameDescriptionGenerator
 import ch.sbebe.boardgames.ai.GameRecommendationGenerator
+import ch.sbebe.boardgames.bgg.BggError
+import ch.sbebe.boardgames.bgg.bggMessage
 import ch.sbebe.boardgames.bgg.BggEnrichedMatch
 import ch.sbebe.boardgames.bgg.BggEnrichedSearchResult
 import ch.sbebe.boardgames.bgg.BggGameDetails
@@ -89,6 +91,7 @@ data class GameDetailState(
     // BGG Search state
     val bggSearchQuery: String = "",
     val bggSearchMessage: String? = null,
+    val showBggSettings: Boolean = false,
     val isSearchingBgg: Boolean = false,
     val bggSearchResults: List<BggSearchResultWithOwnership> = emptyList(),
     val showBggSearchDialog: Boolean = false,
@@ -559,7 +562,7 @@ class GameDetailViewModel @Inject constructor(
                     // Refresh BGG expansions list to show updated ownership
                     _state.value.bggId?.let { loadBggExpansions(it) }
                 }.onFailure { error ->
-                    _state.update { it.copy(error = "Failed to add expansion: ${error.message}") }
+                    _state.update { it.copy(error = error.bggMessage()) }
                 }
             } catch (e: Exception) {
                 _state.update { it.copy(error = "Failed to add expansion: ${e.message}") }
@@ -625,6 +628,7 @@ class GameDetailViewModel @Inject constructor(
                 bggSearchQuery = query,
                 bggSearchResults = emptyList(),
                 bggSearchMessage = null,
+                showBggSettings = false,
                 isSearchingBgg = false
             )
         }
@@ -634,7 +638,7 @@ class GameDetailViewModel @Inject constructor(
         val query = _state.value.bggSearchQuery.trim()
         if (query.isEmpty()) return
         bggSearchJob?.cancel()
-        _state.update { it.copy(isSearchingBgg = true, bggSearchMessage = null) }
+        _state.update { it.copy(isSearchingBgg = true, bggSearchMessage = null, showBggSettings = false) }
         bggSearchJob = viewModelScope.launch {
             val result = bggRepository.searchAndEnrich(query)
             ensureActive()
@@ -655,26 +659,27 @@ class GameDetailViewModel @Inject constructor(
                     it.copy(
                         isSearchingBgg = false,
                         bggSearchResults = emptyList(),
-                        bggSearchMessage = "BGG search failed. ${error.message.orEmpty()}"
+                        bggSearchMessage = error.bggMessage(),
+                        showBggSettings = (error as? BggError)?.suggestSettings == true
                     )
                 }
             }
         }
     }
 
-    suspend fun previewBggGame(id: Int): BggGameDetails? {
+    suspend fun previewBggGame(id: Int): Result<BggGameDetails> {
         val game = _state.value.bggSearchResults.firstOrNull { it.match.enrichedResult.id == id }
-            ?.match?.enrichedResult ?: return null
+            ?.match?.enrichedResult ?: return Result.failure(BggError.NotFound)
         val result = bggRepository.getGameDetails(id, gamePath = game.gamePath)
         currentCoroutineContext().ensureActive()
-        val details = result.getOrNull() ?: return null
+        val details = result.getOrNull() ?: return result
         _state.update { state ->
             state.copy(bggSearchResults = state.bggSearchResults.map { row ->
                 if (row.match.enrichedResult.id != id) row
                 else row.copy(match = row.match.copy(enrichedResult = BggEnrichedSearchResult.fromDetails(details)))
             })
         }
-        return details
+        return result
     }
 
     fun selectBggGame(match: BggEnrichedMatch) {
@@ -729,7 +734,7 @@ class GameDetailViewModel @Inject constructor(
                         showBggSearchDialog = false,
                         bggSearchResults = emptyList(),
                         isSearchingBgg = false,
-                        error = "Could not fetch full details: ${error.message}"
+                        error = error.bggMessage()
                     )
                 }
             }
@@ -813,7 +818,7 @@ class GameDetailViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isFetchingImage = false,
-                        error = "Failed to fetch image: ${error.message}"
+                        error = error.bggMessage()
                     )
                 }
             }

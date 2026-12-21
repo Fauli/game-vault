@@ -50,6 +50,12 @@ class BggRepository @Inject constructor(
     private var hotGamesCacheTime: Long = 0
     private val hotGamesCacheTtl = 60 * 60 * 1000L // 1 hour
 
+    // Always hit the authenticated endpoint, even if a web page or cached game is available.
+    suspend fun testSavedToken(): Result<Unit> {
+        if (!networkMonitor.isCurrentlyOnline()) return Result.failure(BggError.Offline)
+        return bggApi.getGameDetails(13).map { Unit }
+    }
+
     private fun shouldUseScraper(): Boolean {
         val source = settingsRepository.getBggDataSource()
         Log.d(TAG, "BGG data source: $source, shouldUseScraper: ${source == BggDataSource.SCRAPER}")
@@ -82,7 +88,7 @@ class BggRepository @Inject constructor(
         // If offline and no valid cache, return error
         if (!networkMonitor.isCurrentlyOnline()) {
             Log.d(TAG, "Offline and no valid cache")
-            return Result.failure(BggError.NetworkError(Exception("No internet connection and no cached results")))
+            return Result.failure(BggError.Offline)
         }
 
         // Fetch from network using configured data source
@@ -169,7 +175,7 @@ class BggRepository @Inject constructor(
             if (cached != null) {
                 return Result.success(cached.toGameDetails())
             }
-            return Result.failure(BggError.NetworkError(Exception("No internet connection and no cached data")))
+            return Result.failure(BggError.Offline)
         }
 
         val result = if (!shouldUseScraper()) {
@@ -183,9 +189,7 @@ class BggRepository @Inject constructor(
                 when {
                     cached != null && !forceRefresh -> return Result.success(cached.toGameDetails())
                     settingsRepository.hasBggApiToken() -> bggApi.getGameDetails(bggId)
-                    else -> Result.failure(BggError.NetworkError(
-                        Exception("BGG declined this page. Configure the official API in Settings."), 403
-                    ))
+                    else -> Result.failure(BggError.NetworkError(status = 403))
                 }
             } else page
         }
@@ -218,7 +222,7 @@ class BggRepository @Inject constructor(
                 Log.d(TAG, "Offline, returning stale cached hot games")
                 return Result.success(cachedHotGames!!)
             }
-            return Result.failure(BggError.NetworkError(Exception("No internet connection")))
+            return Result.failure(BggError.Offline)
         }
 
         // Fetch from network using configured data source

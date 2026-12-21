@@ -1,7 +1,8 @@
 package ch.sbebe.boardgames.bgg
 
 import android.text.Html
-import android.util.Log
+import kotlinx.coroutines.CancellationException
+import io.ktor.client.plugins.timeout
 import ch.sbebe.boardgames.BuildConfig
 import android.util.Xml
 import ch.sbebe.boardgames.data.settings.SettingsRepository
@@ -22,133 +23,72 @@ class BggApi @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) {
     companion object {
-        private const val TAG = "BggApi"
         private const val BASE_URL = "https://boardgamegeek.com/xmlapi2"
         private const val USER_AGENT = "GameVault/${BuildConfig.VERSION_NAME} (Android Board Game Inventory App)"
     }
 
-    suspend fun searchGames(query: String): Result<List<BggSearchResult>> {
-        return try {
-            Log.d(TAG, "Searching BGG for: $query")
-            val apiKey = settingsRepository.getBggApiToken()
-            val response = httpClient.get("$BASE_URL/search") {
-                header(HttpHeaders.UserAgent, USER_AGENT)
-                apiKey?.let { header("Authorization", "Bearer $it") }
-                url {
-                    parameters.append("query", query)
-                    parameters.append("type", "boardgame,boardgameexpansion")
-                }
-            }
+    suspend fun searchGames(query: String): Result<List<BggSearchResult>> =
+        request("search", mapOf("query" to query, "type" to "boardgame,boardgameexpansion"), ::parseSearchResults)
 
-            Log.d(TAG, "BGG response status: ${response.status}")
-
-            if (!response.status.isSuccess()) {
-                Log.e(TAG, "BGG request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
-            }
-
-            val xml = response.bodyAsText()
-            Log.d(TAG, "BGG response length: ${xml.length}")
-            val results = parseSearchResults(xml)
-            Log.d(TAG, "Parsed ${results.size} results")
-            Result.success(results)
-        } catch (e: Exception) {
-            Log.e(TAG, "BGG search error: ${e::class.simpleName}: ${e.message}", e)
-            Result.failure(BggError.NetworkError(e))
+    suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> =
+        request("thing", mapOf("id" to bggId.toString(), "stats" to "1")) {
+            parseGameDetails(it) ?: throw BggError.NotFound
         }
-    }
 
-    suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
-        return try {
-            val apiKey = settingsRepository.getBggApiToken()
-            val response = httpClient.get("$BASE_URL/thing") {
-                header(HttpHeaders.UserAgent, USER_AGENT)
-                apiKey?.let { header("Authorization", "Bearer $it") }
-                url {
-                    parameters.append("id", bggId.toString())
-                    parameters.append("stats", "1")
-                }
-            }
-
-            if (!response.status.isSuccess()) {
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
-            }
-
-            val xml = response.bodyAsText()
-            val details = parseGameDetails(xml)
-            if (details != null) {
-                Result.success(details)
-            } else {
-                Result.failure(BggError.NotFound)
-            }
-        } catch (e: Exception) {
-            Result.failure(BggError.NetworkError(e))
-        }
-    }
-
-    /**
-     * Fetch details for multiple games in a single API call.
-     * BGG API supports comma-separated IDs: /xmlapi2/thing?id=1,2,3,4,5&stats=1
-     */
     suspend fun getGameDetailsBatch(bggIds: List<Int>): Result<List<BggGameDetails>> {
-        if (bggIds.isEmpty()) {
-            return Result.success(emptyList())
-        }
-
-        return try {
-            Log.d(TAG, "Fetching batch details for ${bggIds.size} games")
-            val apiKey = settingsRepository.getBggApiToken()
-            val idsParam = bggIds.joinToString(",")
-            val response = httpClient.get("$BASE_URL/thing") {
-                header(HttpHeaders.UserAgent, USER_AGENT)
-                apiKey?.let { header("Authorization", "Bearer $it") }
-                url {
-                    parameters.append("id", idsParam)
-                    parameters.append("stats", "1")
-                }
-            }
-
-            if (!response.status.isSuccess()) {
-                Log.e(TAG, "BGG batch request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
-            }
-
-            val xml = response.bodyAsText()
-            Log.d(TAG, "BGG batch response length: ${xml.length}")
-            val details = parseGameDetailsBatch(xml)
-            Log.d(TAG, "Parsed ${details.size} game details")
-            Result.success(details)
-        } catch (e: Exception) {
-            Log.e(TAG, "BGG batch fetch error: ${e::class.simpleName}: ${e.message}", e)
-            Result.failure(BggError.NetworkError(e))
-        }
+        if (bggIds.isEmpty()) return Result.success(emptyList())
+        return request("thing", mapOf("id" to bggIds.joinToString(","), "stats" to "1"), ::parseGameDetailsBatch)
     }
 
-    suspend fun getHotGames(): Result<List<BggHotGame>> {
-        return try {
-            Log.d(TAG, "Fetching BGG hot games")
-            val apiKey = settingsRepository.getBggApiToken()
-            val response = httpClient.get("$BASE_URL/hot") {
+    suspend fun getHotGames(): Result<List<BggHotGame>> =
+        request("hot", mapOf("type" to "boardgame"), ::parseHotGames)
+
+    private suspend fun <T> request(
+        endpoint: String,
+        params: Map<String, String>,
+        parse: (String) -> T
+    ): Result<T> {
+        val raw = settingsRepository.getBggApiToken()
+        if (raw.isNullOrBlank()) {
+            return Result.failure(
+                if (settingsRepository.credentialsUnavailable) BggError.CredentialsUnavailable else BggError.NotConfigured
+            )
+        }
+        val token = cleanBggToken(raw)
+        if (!validBggToken(token)) return Result.failure(BggError.InvalidFormat)
+        val xml = try {
+            val response = httpClient.get("$BASE_URL/$endpoint") {
                 header(HttpHeaders.UserAgent, USER_AGENT)
-                apiKey?.let { header("Authorization", "Bearer $it") }
-                url {
-                    parameters.append("type", "boardgame")
-                }
+                header(HttpHeaders.Authorization, "Bearer $token")
+                timeout { requestTimeoutMillis = 20_000 }
+                url { params.forEach { (key, value) -> parameters.append(key, value) } }
             }
-
-            if (!response.status.isSuccess()) {
-                Log.e(TAG, "BGG hot games request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+            if (!response.status.isSuccess() || response.status.value == 202) {
+                return Result.failure(BggError.NetworkError(status = response.status.value, api = true))
             }
+            response.bodyAsText()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return Result.failure(BggError.NetworkError(error, api = true))
+        }
 
-            val xml = response.bodyAsText()
-            Log.d(TAG, "BGG hot response length: ${xml.length}")
-            val results = parseHotGames(xml)
-            Log.d(TAG, "Parsed ${results.size} hot games")
-            Result.success(results)
-        } catch (e: Exception) {
-            Log.e(TAG, "BGG hot games error: ${e::class.simpleName}: ${e.message}", e)
-            Result.failure(BggError.NetworkError(e))
+        // Some BGG errors arrive in a successful HTTP response. Never cache these as empty results.
+        return try {
+            val root = Xml.newPullParser().apply {
+                setInput(StringReader(xml))
+                nextTag()
+            }
+            if (root.name != "items" || root.nextTag() == XmlPullParser.START_TAG && root.name != "item") {
+                return Result.failure(BggError.BadResponse)
+            }
+            Result.success(parse(xml))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: BggError) {
+            Result.failure(error)
+        } catch (_: Exception) {
+            Result.failure(BggError.BadResponse)
         }
     }
 

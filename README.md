@@ -16,7 +16,7 @@ An Android app for managing your board game collection. Scan your game shelf wit
 - Shows title matches immediately with the publication year, BGG ID and any cached details
 - Hold a match for a quick preview. Tap **Use this game** to fill the form or **Close** to keep browsing. A normal tap still selects a match.
 
-When a BGG detail page returns HTTP 403, the app pauses detail page requests for five minutes. It can use cached metadata or the official API with a configured token. A failed quick preview offers a settings shortcut.
+When a BGG detail page returns HTTP 403, the app pauses detail page requests for five minutes. It can use cached metadata or the official API with a configured token. When access is blocked or the token needs attention, search and quick preview offer a settings shortcut.
 
 ### Discover
 - **More picks** rotates three games at a time. Returning to Discover advances the list too.
@@ -107,11 +107,21 @@ Use the original signing key to update an existing installation. Set `RELEASE_ST
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.8 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
+Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.9 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
 
-### Library upgrades and cover cache
+### Library upgrades and recovery
 
-Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Schema 23 stays unchanged in 1.8. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
+Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Versions 1.7 through 1.9 share schema 23. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
+
+Before changing the schema, Game Vault saves the library as a ZIP in private app storage and checks the contents. A failed write or verification stops the upgrade. Free space and tap **Try again**. Only the latest successful snapshot is kept. Installing a release with the same schema leaves it untouched. The snapshot includes the same records as manual library backups, with available photos. Already missing photos and individual files over 64 MiB are skipped. If the archive would exceed 2 GiB or 50,000 entries, the snapshot contains library data only. Settings shows how many personal photos are missing.
+
+Use **Settings → Data & Backup → Save pre-upgrade ZIP** to copy the snapshot off the device. Use **Import** to merge missing records. Keep independent backups too, since clearing storage or uninstalling deletes the local snapshot.
+
+### BoardGameGeek access
+
+**Web Scraper** uses public web requests. If a detail page returns 403, Game Vault can fall back to the official API with a saved token. In **Settings → API (Token)** save your own BGG token and tap **Test saved token**. The test requests a known game from the API without using cached results. API credentials stay out of library backups. For troubleshooting, share only the error message and the action that triggered it.
+
+### Collection images
 
 Collection stores 224 × 224 cover previews in Coil's bounded cache. Android can reclaim this space. Clearing the cache regenerates previews as you browse. Clearing **app data** removes the library. Full-size photos remain in app storage and are included in ZIP backups with photos.
 

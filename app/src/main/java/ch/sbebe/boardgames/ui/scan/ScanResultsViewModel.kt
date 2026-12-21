@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.ai.AiError
 import ch.sbebe.boardgames.ai.AiVisionProvider
 import ch.sbebe.boardgames.bgg.BggMatch
+import ch.sbebe.boardgames.bgg.bggMessage
 import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.local.entity.ScanDetectionEntity
 import ch.sbebe.boardgames.data.local.entity.MatchType as EntityMatchType
@@ -174,7 +175,7 @@ class ScanResultsViewModel @Inject constructor(
                     it.copy(
                         isAnalyzing = false,
                         hasAnalysisFailed = true,
-                        error = "Please configure your API key in Settings"
+                        error = "Add a Claude or OpenAI key in Settings to scan a shelf."
                     )
                 }
             } catch (e: AiError.ApiError) {
@@ -182,18 +183,15 @@ class ScanResultsViewModel @Inject constructor(
                     it.copy(
                         isAnalyzing = false,
                         hasAnalysisFailed = true,
-                        error = "API Error: ${e.message}"
+                        error = "The AI provider declined the scan. Check the selected model, API key and quota in Settings."
                     )
                 }
             } catch (e: AiError.NetworkError) {
-                val causeMessage = e.cause?.let { cause ->
-                    "${cause::class.simpleName}: ${cause.message}"
-                } ?: "Unknown network error"
                 _state.update {
                     it.copy(
                         isAnalyzing = false,
                         hasAnalysisFailed = true,
-                        error = "Network error: $causeMessage"
+                        error = "Couldn’t reach the AI provider. Check your connection and try again."
                     )
                 }
             } catch (e: AiError.ParseError) {
@@ -201,7 +199,7 @@ class ScanResultsViewModel @Inject constructor(
                     it.copy(
                         isAnalyzing = false,
                         hasAnalysisFailed = true,
-                        error = "Failed to parse AI response: ${e.message}"
+                        error = "Couldn’t read the scan result. Try again with a clearer photo."
                     )
                 }
             } catch (e: Exception) {
@@ -209,7 +207,7 @@ class ScanResultsViewModel @Inject constructor(
                     it.copy(
                         isAnalyzing = false,
                         hasAnalysisFailed = true,
-                        error = "Analysis failed: ${e.message}"
+                        error = "Couldn’t analyze these photos. Try scanning one shelf at a time."
                     )
                 }
             }
@@ -230,14 +228,17 @@ class ScanResultsViewModel @Inject constructor(
                     detection = detection,
                     bggMatch = bestMatch,
                     existsInLibrary = existsInLibrary
-                )
+                ) to bggResult.exceptionOrNull()?.bggMessage()
             }
         }.awaitAll()
 
         _state.update {
             it.copy(
                 isFetchingBgg = false,
-                detections = detectionsWithBgg,
+                detections = detectionsWithBgg.map { match -> match.first },
+                error = detectionsWithBgg.firstNotNullOfOrNull { match -> match.second }?.let { message ->
+                    "$message You can still add the scanned titles."
+                },
                 hasAnalyzed = true
             )
         }

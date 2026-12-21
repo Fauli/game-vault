@@ -252,13 +252,19 @@ fun SettingsScreen(
     LaunchedEffect(state.bggRefreshResult) {
         state.bggRefreshResult?.let { result ->
             val message = buildString {
-                append("BGG refresh complete: ")
+                append(if (result.reason == null) "BGG refresh complete. " else "BGG refresh stopped. ")
                 append("${result.updated} updated")
                 if (result.failed > 0) {
                     append(", ${result.failed} failed")
                 }
+                if (result.skipped > 0) append(", ${result.skipped} skipped")
+                result.reason?.let { append(". $it") }
             }
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(
+                message,
+                duration = if (result.reason == null) androidx.compose.material3.SnackbarDuration.Short
+                    else androidx.compose.material3.SnackbarDuration.Long
+            )
             viewModel.clearBggRefreshResult()
         }
     }
@@ -596,7 +602,7 @@ fun SettingsScreen(
                         text = if (bggDataSource == BggDataSource.SCRAPER) {
                             "Web access works without registration. If BGG declines a detail page, Game Vault can use a saved API token."
                         } else {
-                            "Use your BoardGameGeek API token to load game details."
+                            "Use your own BoardGameGeek token. It stays on this device and is excluded from backups."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -608,6 +614,7 @@ fun SettingsScreen(
 
                         OutlinedTextField(
                             value = state.bggToken,
+                            enabled = !state.testingToken,
                             onValueChange = viewModel::onBggTokenChange,
                             label = { Text("BGG API Token") },
                             modifier = Modifier.fillMaxWidth(),
@@ -631,7 +638,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "Register at boardgamegeek.com/using_the_xml_api to get your token.",
+                            text = "Get a token at boardgamegeek.com/using_the_xml_api. Save it here before testing.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -640,6 +647,7 @@ fun SettingsScreen(
 
                         Button(
                             onClick = viewModel::saveBggToken,
+                            enabled = state.bggToken.isNotBlank() && !state.testingToken,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Save BGG Token")
@@ -648,12 +656,19 @@ fun SettingsScreen(
                         if (state.hasExistingBggToken) {
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedButton(
+                                onClick = viewModel::testBggToken,
+                                enabled = !state.testingToken && !state.bggTokenEdited,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (state.testingToken) "Checking BGG…" else "Test saved token") }
+                            TextButton(
                                 onClick = viewModel::clearBggToken,
+                                enabled = !state.testingToken,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Clear BGG Token")
                             }
                         }
+                        state.tokenMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -824,6 +839,7 @@ fun SettingsScreen(
                         enabled = !state.isVerifying && !state.isImporting && !state.isRestoring,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (state.isVerifying) "Checking backup…" else "Verify backup file") }
+                    UpgradeBackupButton()
                 }
             }
 
@@ -1360,6 +1376,10 @@ fun SettingsScreen(
                     )
                     HowToUseSection(
                         title = "Backups",
+                        description = "Before a database upgrade, Game Vault checks and keeps a local ZIP. Tap Save pre-upgrade ZIP in Data & Backup to keep a separate copy. Use Import to recover missing games and plays."
+                    )
+                    HowToUseSection(
+                        title = "Photo backups",
                         description = "In Settings, choose Export ZIP with photos to save your library and pictures together. Use Verify backup file to check a ZIP or JSON before importing. For automatic photo backups, choose a folder and switch on Include photos and Auto-backup on changes."
                     )
                 }

@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.bgg
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -58,7 +59,7 @@ class BggScraper @Inject constructor(
 
             if (!response.status.isSuccess()) {
                 Log.e(TAG, "Search request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}"), response.status.value))
+                return Result.failure(BggError.NetworkError(status = response.status.value))
             }
 
             val responseText = response.bodyAsText()
@@ -82,9 +83,10 @@ class BggScraper @Inject constructor(
 
             Log.d(TAG, "Found ${results.size} search results")
             Result.success(results)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            Log.e(TAG, "Search error: ${e.message}", e)
-            Result.failure(BggError.NetworkError(e))
+            Result.failure(if (e is java.io.IOException) BggError.NetworkError(e) else BggError.BadResponse)
         }
     }
 
@@ -106,7 +108,7 @@ class BggScraper @Inject constructor(
 
             if (!response.status.isSuccess()) {
                 Log.e(TAG, "Details request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}"), response.status.value))
+                return Result.failure(BggError.NetworkError(status = response.status.value))
             }
 
             val html = response.bodyAsText()
@@ -119,11 +121,12 @@ class BggScraper @Inject constructor(
                 Result.success(details)
             } else {
                 Log.e(TAG, "Failed to parse game details")
-                Result.failure(BggError.NotFound)
+                Result.failure(BggError.BadResponse)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            Log.e(TAG, "Details fetch error: ${e.message}", e)
-            Result.failure(BggError.NetworkError(e))
+            Result.failure(if (e is java.io.IOException) BggError.NetworkError(e) else BggError.BadResponse)
         }
     }
 
@@ -453,7 +456,7 @@ class BggScraper @Inject constructor(
 
             if (!response.status.isSuccess()) {
                 Log.e(TAG, "Top games request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}"), response.status.value))
+                return Result.failure(BggError.NetworkError(status = response.status.value))
             }
 
             val html = response.bodyAsText()
@@ -462,9 +465,10 @@ class BggScraper @Inject constructor(
             val hotGames = parseTopGamesFromHtml(html)
             Log.d(TAG, "Parsed ${hotGames.size} top games")
             Result.success(hotGames)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            Log.e(TAG, "Top games fetch error: ${e.message}", e)
-            Result.failure(BggError.NetworkError(e))
+            Result.failure(if (e is java.io.IOException) BggError.NetworkError(e) else BggError.BadResponse)
         }
     }
 

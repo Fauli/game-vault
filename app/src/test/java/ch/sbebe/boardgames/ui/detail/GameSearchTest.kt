@@ -59,7 +59,7 @@ class GameSearchTest {
         vm.updateBggQuery("Dune")
         vm.searchBgg()
         runCurrent()
-        assertThat(vm.previewBggGame(283355)?.description).isEqualTo("New edition")
+        assertThat(vm.previewBggGame(283355).getOrThrow().description).isEqualTo("New edition")
         val state = vm.state.value
         assertThat(state.title).isEmpty()
         assertThat(state.bggId).isNull()

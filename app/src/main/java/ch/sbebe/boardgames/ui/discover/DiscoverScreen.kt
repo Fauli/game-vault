@@ -94,6 +94,7 @@ fun DiscoverContent(
             GameDetailsBottomSheet(
                 game = state.selectedGame!!,
                 details = state.selectedGameDetails,
+                failure = state.error,
                 isLoading = state.isLoadingDetails,
                 isOwned = state.selectedGame!!.bggId in state.ownedBggIds,
                 isOnWishlist = state.selectedGame!!.bggId in state.wishlistBggIds,
@@ -127,11 +128,14 @@ fun DiscoverContent(
                             CircularProgressIndicator()
                         }
                     } else {
-                        Text("Couldn’t load the BGG chart.")
+                        Text(state.chartError ?: "Couldn’t load the BGG chart.")
                         TextButton(onClick = viewModel::refresh) { Text("Try again") }
                     }
                 }
             } else {
+                state.chartError?.let { message ->
+                    item { Text(message, style = MaterialTheme.typography.bodySmall) }
+                }
                 // Section header
                 item {
                     Row(
@@ -218,6 +222,7 @@ fun DiscoverContent(
 private fun GameDetailsBottomSheet(
     game: BggHotGame,
     details: BggGameDetails?,
+    failure: String?,
     isLoading: Boolean,
     isOwned: Boolean,
     isOnWishlist: Boolean,
@@ -406,7 +411,7 @@ private fun GameDetailsBottomSheet(
                 )
             }
         } else {
-            Text("Couldn’t load game details from BoardGameGeek.")
+            Text(failure ?: "Couldn’t load game details from BoardGameGeek.")
         }
 
         // Add to wishlist button

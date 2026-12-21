@@ -18,8 +18,8 @@ android {
         applicationId = "ch.sbebe.boardgames"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.8"
+        versionCode = 10
+        versionName = "1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -137,6 +137,7 @@ dependencies {
     implementation(libs.glance.material3)
 
     // Testing
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testAgent(libs.byte.buddy.agent)

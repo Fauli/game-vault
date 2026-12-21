@@ -88,7 +88,7 @@ fun GamePreviewDialog(
     onDismiss: () -> Unit,
     isLoading: Boolean = false,
     onBggSettings: (() -> Unit)? = null,
-    unavailable: Boolean = false
+    unavailableMessage: String? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -126,8 +126,8 @@ fun GamePreviewDialog(
                             .toString().trim()
                     })
                 }
-                if (unavailable) {
-                    Text("More details are unavailable right now.")
+                if (unavailableMessage != null) {
+                    Text(unavailableMessage)
                     if (onBggSettings != null) {
                         TextButton(onClick = onBggSettings) { Text("Check BGG API settings") }
                     }

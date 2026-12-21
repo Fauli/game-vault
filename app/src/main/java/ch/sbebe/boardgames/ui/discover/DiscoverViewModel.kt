@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.ai.CollectionPick
 import ch.sbebe.boardgames.ai.GameRecommendationGenerator
+import ch.sbebe.boardgames.bgg.BggError
+import ch.sbebe.boardgames.bgg.bggMessage
 import ch.sbebe.boardgames.bgg.BggGameDetails
 import ch.sbebe.boardgames.bgg.BggHotGame
 import ch.sbebe.boardgames.bgg.BggRepository
@@ -29,6 +31,7 @@ data class DiscoverState(
     val hotGames: List<BggHotGame> = emptyList(),
     val isLoadingHot: Boolean = false,
     val error: String? = null,
+    val chartError: String? = null,
     val ownedBggIds: Set<Int> = emptySet(),
     val wishlistBggIds: Set<Int> = emptySet(),
     // Bottom sheet state
@@ -134,7 +137,7 @@ class DiscoverViewModel @Inject constructor(
 
     fun loadHotGames(forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            _state.update { it.copy(isLoadingHot = true, error = null) }
+            _state.update { it.copy(isLoadingHot = true, chartError = null) }
 
             val result = bggRepository.getHotGames(forceRefresh)
 
@@ -149,7 +152,7 @@ class DiscoverViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isLoadingHot = false,
-                        error = error.message ?: "Failed to load hot games"
+                        chartError = error.bggMessage()
                     )
                 }
             }
@@ -191,6 +194,11 @@ class DiscoverViewModel @Inject constructor(
             for (game in games) {
                 if (game.bggId !in newCache) {
                     val result = bggRepository.getGameDetails(game.bggId, gamePath = game.gamePath)
+                    val problem = result.exceptionOrNull() as? BggError
+                    if (problem?.stopsRefresh == true) {
+                        _state.update { it.copy(chartError = problem.message) }
+                        break
+                    }
                     result.onSuccess { details ->
                         newCache[game.bggId] = details
                     }
@@ -296,7 +304,7 @@ class DiscoverViewModel @Inject constructor(
                     gameRepository.downloadBggImage(newGame.id, url)
                 }
             }.onFailure { error ->
-                _state.update { it.copy(error = "Failed to add to wishlist: ${error.message}") }
+                _state.update { it.copy(error = error.bggMessage()) }
             }
         }
     }
@@ -315,7 +323,7 @@ class DiscoverViewModel @Inject constructor(
                 it.copy(
                     selectedGameDetails = result.getOrNull(),
                     isLoadingDetails = false,
-                    error = result.exceptionOrNull()?.message
+                    error = result.exceptionOrNull()?.bggMessage()
                 )
             }
         }
@@ -337,7 +345,7 @@ class DiscoverViewModel @Inject constructor(
                 selectGame(BggHotGame(0, match.id, match.name, null, match.yearPublished, gamePath = match.gamePath))
             } else {
                 _state.update {
-                    it.copy(isLoadingDetails = false, error = result.exceptionOrNull()?.message ?: "Game not found on BGG")
+                    it.copy(isLoadingDetails = false, error = result.exceptionOrNull()?.bggMessage() ?: "Game not found on BGG")
                 }
             }
         }
