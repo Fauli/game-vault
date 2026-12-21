@@ -1,0 +1,6 @@
+# The page and APK keep the same URLs across releases. Revalidate both on every use.
+<IfModule mod_headers.c>
+    <FilesMatch "^(index\.html|gamevault\.apk)$">
+        Header always set Cache-Control "no-cache, max-age=0, must-revalidate"
+    </FilesMatch>
+</IfModule>

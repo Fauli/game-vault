@@ -15,6 +15,8 @@ Steps to execute:
    - Add the new changelog entries as `<li>` items in a `<ul>` below the header
    - Keep all previous version changelogs below (do NOT delete them)
    - Update the build date to today's date (format: "January 21, 2026")
-   - Update the version number in the info section `<span>` tag
+   - Match the page title, download filename and version/build badge to the signed release. Keep the link target `gamevault.apk`.
+7. Package the signed release following **Publishing the download page** in `README.md`. Include the hidden `assets/.htaccess` file in the server ZIP. Report the archive path.
+8. When publishing, check the normal page URL and APK against the release files as described in the README.
 
 If the build fails, report the error.

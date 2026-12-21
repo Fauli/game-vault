@@ -3,6 +3,7 @@
 *.ap_
 *.aab
 Game-Vault-*-server.zip
+Game-Vault-*-server/
 
 # Files for the ART/Dalvik VM
 *.dex

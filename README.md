@@ -109,6 +109,28 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.9.1 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
 
+### Publishing the download page
+
+Share [sbebe.ch/boardgames/](https://sbebe.ch/boardgames/) for every release. The server uses `assets/.htaccess` to make browsers check for changes to both the page and `gamevault.apk` on each request. Keep this hidden file in the site's `boardgames` directory between uploads.
+
+After building the signed release and updating `assets/index.html`, package the four files from the repository root. A wildcard like `assets/*` skips the hidden file.
+
+```bash
+version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+cp app/build/outputs/apk/release/app-release.apk assets/gamevault.apk
+zip -j "Game-Vault-$version-server.zip" assets/.htaccess assets/gamevault.apk assets/top-left-logo.png assets/index.html
+```
+
+Publishing is separate from pushing to Git. Upload the APK under a temporary name, then rename it to `gamevault.apk` when the transfer finishes. Upload `index.html` last so the page only advertises a complete download. Include the logo and `.htaccess` on first setup or when they change.
+
+Verify the public files after uploading. Both responses should include `Cache-Control: no-cache` and both comparisons should finish silently.
+
+```bash
+set -o pipefail
+curl -fsS -D /dev/stderr https://sbebe.ch/boardgames/ | cmp - assets/index.html
+curl -fsS -D /dev/stderr https://sbebe.ch/boardgames/gamevault.apk | cmp - assets/gamevault.apk
+```
+
 ### Library upgrades and recovery
 
 Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Versions 1.7 through 1.9.1 share schema 23. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
