@@ -22,7 +22,8 @@ private data class BggSearchItem(
     val objectid: String,
     val subtype: String? = null,
     val name: String,
-    val yearpublished: Int? = null
+    val yearpublished: Int? = null,
+    val href: String? = null
 )
 
 /**
@@ -72,7 +73,8 @@ class BggScraper @Inject constructor(
                             id = id,
                             name = item.name,
                             yearPublished = item.yearpublished,
-                            isExpansion = item.subtype == "boardgameexpansion"
+                            isExpansion = item.subtype == "boardgameexpansion",
+                            gamePath = item.href
                         )
                     }
                 }
@@ -89,10 +91,13 @@ class BggScraper @Inject constructor(
     /**
      * Get game details by scraping the BGG game page for embedded JSON data.
      */
-    suspend fun getGameDetails(bggId: Int): Result<BggGameDetails> {
+    suspend fun getGameDetails(bggId: Int, gamePath: String? = null): Result<BggGameDetails> {
         return try {
             Log.d(TAG, "Fetching BGG game details for ID: $bggId")
-            val url = "$BASE_URL/boardgame/$bggId"
+            // Prefer the canonical path returned by search, restricted to this game on BGG.
+            val path = gamePath?.takeIf { it.matches(Regex("/boardgame(?:expansion)?/$bggId/[a-zA-Z0-9-]+")) }
+                ?: "/boardgame/$bggId"
+            val url = BASE_URL + path
 
             val response = httpClient.get(url) {
                 header(HttpHeaders.UserAgent, USER_AGENT)
@@ -219,7 +224,7 @@ class BggScraper @Inject constructor(
                 minAge = minAge,
                 thumbnailUrl = imageUrl,
                 imageUrl = imageUrl,
-                description = null,
+                description = pageDescription(fullHtml),
                 categories = categories,
                 mechanics = mechanics,
                 isExpansion = isExpansion,
@@ -402,7 +407,7 @@ class BggScraper @Inject constructor(
             minAge = null,
             thumbnailUrl = imageUrl,
             imageUrl = imageUrl,
-            description = null,
+            description = pageDescription(html),
             categories = categories,
             mechanics = mechanics,
             isExpansion = isExpansion,
@@ -410,6 +415,10 @@ class BggScraper @Inject constructor(
             expansionBggIds = expansionBggIds
         )
     }
+
+    private fun pageDescription(html: String): String? =
+        Regex("""<meta\s+(?:property|name)="(?:og:)?description"\s+content="([^"]+)"""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)?.let(::decodeHtmlEntities)?.trim()?.ifBlank { null }
 
     private fun decodeHtmlEntities(text: String): String {
         return text
@@ -479,14 +488,14 @@ class BggScraper @Inject constructor(
                 // Extract game ID and name from the primary link (the one with the game title)
                 // Look for the pattern: <a href="/boardgame/ID/slug">Game Name</a>
                 val gameMatch = Regex(
-                    """<a\s[^>]*href="/boardgame/(\d+)/[^"]*"[^>]*>\s*([^<]+?)\s*</a>""",
+                    """<a\s[^>]*href="/boardgame/(\d+)/([^"]*)"[^>]*>\s*([^<]+?)\s*</a>""",
                     RegexOption.IGNORE_CASE
                 ).find(row)
 
                 if (gameMatch == null) continue
 
                 val bggId = gameMatch.groupValues[1].toIntOrNull() ?: continue
-                val name = decodeHtmlEntities(gameMatch.groupValues[2].trim())
+                val name = decodeHtmlEntities(gameMatch.groupValues[3].trim())
 
                 if (name.isBlank()) continue
 
@@ -510,7 +519,8 @@ class BggScraper @Inject constructor(
                         bggId = bggId,
                         name = name,
                         thumbnail = thumbnail,
-                        yearPublished = year
+                        yearPublished = year,
+                        gamePath = "/boardgame/$bggId/${gameMatch.groupValues[2]}"
                     )
                 )
                 Log.d(TAG, "Parsed game: #$currentRank - $name (ID: $bggId, year: $year)")

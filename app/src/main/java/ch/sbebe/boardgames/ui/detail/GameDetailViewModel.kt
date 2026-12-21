@@ -9,6 +9,7 @@ import ch.sbebe.boardgames.ai.GameDescriptionGenerator
 import ch.sbebe.boardgames.ai.GameRecommendationGenerator
 import ch.sbebe.boardgames.bgg.BggEnrichedMatch
 import ch.sbebe.boardgames.bgg.BggEnrichedSearchResult
+import ch.sbebe.boardgames.bgg.BggGameDetails
 import ch.sbebe.boardgames.bgg.BggRepository
 import ch.sbebe.boardgames.data.report.ReportRepository
 import ch.sbebe.boardgames.data.repository.GameRepository
@@ -22,6 +23,9 @@ import ch.sbebe.boardgames.domain.model.Tag
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,8 +47,7 @@ data class BggExpansionInfo(
 
 data class BggSearchResultWithOwnership(
     val match: BggEnrichedMatch,
-    val existsInLibrary: Boolean,
-    val existingGameId: String? = null
+    val existsInLibrary: Boolean
 )
 
 data class GameDetailState(
@@ -82,6 +85,8 @@ data class GameDetailState(
     val isDeleted: Boolean = false,
     val error: String? = null,
     // BGG Search state
+    val bggSearchQuery: String = "",
+    val bggSearchMessage: String? = null,
     val isSearchingBgg: Boolean = false,
     val bggSearchResults: List<BggSearchResultWithOwnership> = emptyList(),
     val showBggSearchDialog: Boolean = false,
@@ -601,55 +606,85 @@ class GameDetailViewModel @Inject constructor(
         }
     }
 
-    // BGG Search functions
+    // The search dialog owns one pending lookup or selection at a time.
+    private var bggSearchJob: Job? = null
+
     fun showBggSearch() {
-        _state.update { it.copy(showBggSearchDialog = true, bggSearchResults = emptyList()) }
+        _state.update { it.copy(showBggSearchDialog = true, bggSearchQuery = it.title) }
+        searchBgg()
     }
 
     fun hideBggSearch() {
-        _state.update { it.copy(showBggSearchDialog = false, bggSearchResults = emptyList(), isSearchingBgg = false) }
+        updateBggQuery("")
+        _state.update { it.copy(showBggSearchDialog = false) }
     }
 
-    fun searchBgg(query: String) {
-        if (query.isBlank()) return
+    fun updateBggQuery(query: String) {
+        bggSearchJob?.cancel()
+        _state.update {
+            it.copy(
+                bggSearchQuery = query,
+                bggSearchResults = emptyList(),
+                bggSearchMessage = null,
+                isSearchingBgg = false
+            )
+        }
+    }
 
-        _state.update { it.copy(isSearchingBgg = true) }
-
-        viewModelScope.launch {
+    fun searchBgg() {
+        val query = _state.value.bggSearchQuery.trim()
+        if (query.isEmpty()) return
+        bggSearchJob?.cancel()
+        _state.update { it.copy(isSearchingBgg = true, bggSearchMessage = null) }
+        bggSearchJob = viewModelScope.launch {
             val result = bggRepository.searchAndEnrich(query)
+            ensureActive()
             result.onSuccess { matches ->
-                // Check ownership for each result
-                val resultsWithOwnership = matches.map { match ->
-                    val existingGame = repository.findByBggId(match.enrichedResult.id)
-                    BggSearchResultWithOwnership(
-                        match = match,
-                        existsInLibrary = existingGame != null,
-                        existingGameId = existingGame?.id
-                    )
-                }
+                val owned = repository.getOwnedBggIds(matches.map { it.enrichedResult.id })
+                ensureActive()
                 _state.update {
                     it.copy(
                         isSearchingBgg = false,
-                        bggSearchResults = resultsWithOwnership
+                        bggSearchResults = matches.map { match ->
+                            BggSearchResultWithOwnership(match, match.enrichedResult.id in owned)
+                        },
+                        bggSearchMessage = if (matches.isEmpty()) "No matches. Try a shorter title." else null
                     )
                 }
             }.onFailure { error ->
                 _state.update {
                     it.copy(
                         isSearchingBgg = false,
-                        error = "BGG search failed: ${error.message}"
+                        bggSearchResults = emptyList(),
+                        bggSearchMessage = "BGG search failed. ${error.message.orEmpty()}"
                     )
                 }
             }
         }
     }
 
-    fun selectBggGame(match: BggEnrichedMatch) {
-        viewModelScope.launch {
-            _state.update { it.copy(isSearchingBgg = true) }
+    suspend fun previewBggGame(id: Int): BggGameDetails? {
+        val game = _state.value.bggSearchResults.firstOrNull { it.match.enrichedResult.id == id }
+            ?.match?.enrichedResult ?: return null
+        val result = bggRepository.getGameDetails(id, gamePath = game.gamePath)
+        currentCoroutineContext().ensureActive()
+        val details = result.getOrNull() ?: return null
+        _state.update { state ->
+            state.copy(bggSearchResults = state.bggSearchResults.map { row ->
+                if (row.match.enrichedResult.id != id) row
+                else row.copy(match = row.match.copy(enrichedResult = BggEnrichedSearchResult.fromDetails(details)))
+            })
+        }
+        return details
+    }
 
-            // Fetch full details from BGG
-            val detailsResult = bggRepository.getGameDetails(match.enrichedResult.id)
+    fun selectBggGame(match: BggEnrichedMatch) {
+        bggSearchJob?.cancel()
+        bggSearchJob = viewModelScope.launch {
+            _state.update { it.copy(isSearchingBgg = true) }
+            val game = match.enrichedResult
+            val detailsResult = bggRepository.getGameDetails(game.id, gamePath = game.gamePath)
+            ensureActive()
             detailsResult.onSuccess { details ->
                 _state.update {
                     // Only overwrite description if BGG has one and we don't, or BGG has a better one
@@ -658,13 +693,13 @@ class GameDetailViewModel @Inject constructor(
                         else -> it.description // Keep existing description
                     }
                     it.copy(
-                        title = match.enrichedResult.name,
-                        bggId = match.enrichedResult.id,
+                        title = details.name,
+                        bggId = details.id,
                         bggRating = details.rating,
                         minPlayers = details.minPlayers,
                         maxPlayers = details.maxPlayers,
                         bestPlayerCount = details.bestPlayerCount,
-                        yearPublished = details.yearPublished,
+                        yearPublished = details.yearPublished ?: game.yearPublished,
                         playingTime = details.playingTime,
                         minAge = details.minAge,
                         weight = details.weight,
@@ -688,8 +723,10 @@ class GameDetailViewModel @Inject constructor(
                 // Still apply basic info even if details fetch fails
                 _state.update {
                     it.copy(
-                        title = match.enrichedResult.name,
-                        bggId = match.enrichedResult.id,
+                        title = game.name,
+                        bggId = game.id,
+                        yearPublished = game.yearPublished,
+                        isExpansion = game.isExpansion,
                         showBggSearchDialog = false,
                         bggSearchResults = emptyList(),
                         isSearchingBgg = false,

@@ -1,7 +1,6 @@
 package ch.sbebe.boardgames.ui.seenelsewhere
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,8 +35,6 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.ui.components.PreviewableGameCard
 import ch.sbebe.boardgames.ui.components.BggRatingStars
 import ch.sbebe.boardgames.ui.components.BorrowedBadge
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
@@ -519,11 +517,9 @@ private fun SeenElsewhereGameItem(
     onClick: () -> Unit,
     onMoveToInventory: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    PreviewableGameCard(
+        game = game,
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier

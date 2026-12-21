@@ -13,6 +13,14 @@ An Android app for managing your board game collection. Scan your game shelf wit
 - Automatic matching against BGG's database
 - Pulls ratings, player counts, playing time, weight, categories, and mechanics
 - Downloads and caches box art images locally
+- Shows title matches immediately with the publication year, BGG ID and any cached details
+- Hold a match for a quick preview. Tap **Use this game** to fill the form or **Close** to keep browsing. A normal tap still selects a match.
+
+### Discover
+- **More picks** rotates three games at a time. Returning to Discover advances the list too.
+- With an AI provider configured, opening Discover requests a mix of familiar styles, hidden gems and something different. Favorites and played games help guide the mix.
+- **New AI picks** requests another set. Browsing the current set makes no further AI requests. The app keeps the last 30 suggested titles on the device and includes them with owned titles in the next request to limit repeats.
+- Without an AI key, picks come from the BGG chart. Both modes skip titles already owned or wishlisted.
 
 ### Collection Management
 - Track games you own, want (wishlist), or have played elsewhere
@@ -23,7 +31,7 @@ An Android app for managing your board game collection. Scan your game shelf wit
 - Tag games with custom labels
 
 ### Smart Filtering
-- Search by title
+- Search by title and hold a game in the collection, wishlist or Seen list to preview it
 - Filter by player count, playing time, complexity, played status
 - Filter by BGG categories and mechanics
 - Sort by name, rating, recently added, or recently played

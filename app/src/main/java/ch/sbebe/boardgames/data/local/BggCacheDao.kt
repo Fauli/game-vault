@@ -13,6 +13,9 @@ interface BggCacheDao {
     @Query("SELECT * FROM bgg_cache WHERE bggId = :bggId")
     suspend fun getCachedGameDetails(bggId: Int): BggCacheEntity?
 
+    @Query("SELECT * FROM bgg_cache WHERE bggId IN (:ids)")
+    suspend fun getCachedGames(ids: List<Int>): List<BggCacheEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGameCache(entity: BggCacheEntity)
 

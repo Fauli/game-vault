@@ -2,6 +2,7 @@ package ch.sbebe.boardgames.data.settings
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -65,6 +66,14 @@ class SettingsRepository @Inject constructor(
 
     private val _aiModel = MutableStateFlow(getAiModel())
     val aiModel: StateFlow<AiModel> = _aiModel.asStateFlow()
+
+    fun recentRecommendations(): List<String> =
+        prefs.getString(KEY_RECENT_RECOMMENDATIONS, null)?.lines().orEmpty()
+
+    fun rememberRecommendations(titles: List<String>) {
+        val recent = (titles + recentRecommendations()).distinct().take(30)
+        prefs.edit { putString(KEY_RECENT_RECOMMENDATIONS, recent.joinToString("\n")) }
+    }
 
     fun getAnthropicApiKey(): String? {
         return encryptedPrefs.getString(KEY_ANTHROPIC_API_KEY, null)
@@ -255,6 +264,7 @@ class SettingsRepository @Inject constructor(
         private const val KEY_BACKUP_FOLDER_URI = "backup_folder_uri"
         private const val KEY_AUTO_BACKUP_ENABLED = "auto_backup_enabled"
         private const val KEY_LAST_BACKUP_TIMESTAMP = "last_backup_timestamp"
+        private const val KEY_RECENT_RECOMMENDATIONS = "recent_recommendations"
         private const val KEY_AI_MODEL = "ai_model"
     }
 }

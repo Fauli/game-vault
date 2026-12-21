@@ -58,7 +58,7 @@ class PlayHistoryViewModel @Inject constructor(
 
     @OptIn(FlowPreview::class)
     private val debouncedSearchQuery = _searchQuery
-        .debounce(300)
+        .debounce { if (it.isBlank()) 0L else 90L }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     @OptIn(ExperimentalCoroutinesApi::class)

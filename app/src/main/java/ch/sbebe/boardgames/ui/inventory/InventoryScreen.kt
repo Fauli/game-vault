@@ -50,7 +50,6 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -95,6 +94,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.foundation.Image
 import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.ui.components.PreviewableGameCard
 import ch.sbebe.boardgames.domain.model.Tag
 import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
@@ -1927,11 +1927,9 @@ private fun GameListItem(
         (game.minPlayers == activePlayerCountFilter && game.maxPlayers == activePlayerCountFilter)
     )
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    PreviewableGameCard(
+        game = game,
+        onClick = onClick,
         colors = if (isBestForFilter) {
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)

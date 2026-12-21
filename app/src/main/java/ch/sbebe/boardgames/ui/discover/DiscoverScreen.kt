@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
@@ -31,7 +30,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -42,12 +41,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import ch.sbebe.boardgames.ai.CollectionPick
 import ch.sbebe.boardgames.bgg.BggGameDetails
 import ch.sbebe.boardgames.bgg.BggHotGame
 import ch.sbebe.boardgames.ui.components.BggRatingStars
@@ -77,6 +79,8 @@ fun DiscoverContent(
     val state by viewModel.state.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(viewModel) { viewModel.onDiscoverOpened() }
 
     // Bottom sheet for game details
     if (state.selectedGame != null) {
@@ -99,159 +103,105 @@ fun DiscoverContent(
     Column(modifier = Modifier.fillMaxSize()) {
         OfflineBanner(isOffline = isOffline)
 
-        when {
-            state.isLoadingHot && state.hotGames.isEmpty() -> {
-                // Initial loading
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        CircularProgressIndicator()
-                        Text(
-                            text = "Loading trending games...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "recommendations") {
+                RecommendationsSection(
+                    state = state,
+                    onNext = viewModel::nextPicks,
+                    onGenerateClick = viewModel::generateRecommendations,
+                    onRecommendationClick = viewModel::selectRecommendation
+                )
+            }
+            item { HorizontalDivider() }
+
+            if (state.hotGames.isEmpty()) {
+                item {
+                    if (state.isLoadingHot) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        Text("Couldn’t load the BGG chart.")
+                        TextButton(onClick = viewModel::refresh) { Text("Try again") }
                     }
                 }
-            }
-            state.error != null && state.hotGames.isEmpty() -> {
-                // Error state
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier.padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+            } else {
+                // Section header
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            Icons.Default.Explore,
-                            contentDescription = "Error loading games",
-                            modifier = Modifier.size(80.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            Icons.Default.Star,
+                            contentDescription = "Top rated",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
                         )
                         Text(
-                            text = "Couldn't load games",
+                            text = "Top Rated on BGG",
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = state.error ?: "Unknown error",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                        Button(onClick = { viewModel.refresh() }) {
-                            Text("Try Again")
-                        }
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Highest rated games on BoardGameGeek",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-            }
-            else -> {
-                // Content
-                Box(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Section header
-                        item {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Star,
-                                    contentDescription = "Top rated",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Text(
-                                    text = "Top Rated on BGG",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
+
+                // Player count filter chips
+                item {
+                    PlayerCountFilterChips(
+                        selectedPlayerCount = state.selectedPlayerCount,
+                        onPlayerCountSelected = { viewModel.setPlayerCountFilter(it) },
+                        isLoading = state.isLoadingGameDetails,
+                        loadProgress = state.gameDetailsLoadProgress,
+                        totalGames = state.hotGames.size
+                    )
+                }
+
+                // Get filtered games
+                val filteredGames = viewModel.getFilteredHotGames()
+
+                // Show first 10 or all games based on state
+                val displayedGames = if (state.showAllGames) {
+                    filteredGames
+                } else {
+                    filteredGames.take(10)
+                }
+
+                items(displayedGames, key = { it.bggId }) { game ->
+                    val isOwned = game.bggId in state.ownedBggIds
+                    val isOnWishlist = game.bggId in state.wishlistBggIds
+
+                    HotGameCard(
+                        game = game,
+                        isOwned = isOwned,
+                        isOnWishlist = isOnWishlist,
+                        onClick = { viewModel.selectGame(game) },
+                        onAddToWishlist = { viewModel.addToWishlist(game) }
+                    )
+                }
+
+                // Show more/less button
+                if (filteredGames.size > 10) {
+                    item {
+                        Button(
+                            onClick = { viewModel.toggleShowAllGames() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        ) {
                             Text(
-                                text = "Highest rated games on BoardGameGeek",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Player count filter chips
-                        item {
-                            PlayerCountFilterChips(
-                                selectedPlayerCount = state.selectedPlayerCount,
-                                onPlayerCountSelected = { viewModel.setPlayerCountFilter(it) },
-                                isLoading = state.isLoadingGameDetails,
-                                loadProgress = state.gameDetailsLoadProgress,
-                                totalGames = state.hotGames.size
-                            )
-                        }
-
-                        // Get filtered games
-                        val filteredGames = viewModel.getFilteredHotGames()
-
-                        // Show first 10 or all games based on state
-                        val displayedGames = if (state.showAllGames) {
-                            filteredGames
-                        } else {
-                            filteredGames.take(10)
-                        }
-
-                        items(displayedGames, key = { it.bggId }) { game ->
-                            val isOwned = game.bggId in state.ownedBggIds
-                            val isOnWishlist = game.bggId in state.wishlistBggIds
-
-                            HotGameCard(
-                                game = game,
-                                isOwned = isOwned,
-                                isOnWishlist = isOnWishlist,
-                                onClick = { viewModel.selectGame(game) },
-                                onAddToWishlist = { viewModel.addToWishlist(game) }
-                            )
-                        }
-
-                        // Show more/less button
-                        if (filteredGames.size > 10) {
-                            item {
-                                Button(
-                                    onClick = { viewModel.toggleShowAllGames() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                ) {
-                                    Text(
-                                        if (state.showAllGames) "Show less" else "Show all ${filteredGames.size} games"
-                                    )
-                                }
-                            }
-                        }
-
-                        // AI Recommendations Section
-                        item {
-                            Spacer(modifier = Modifier.height(24.dp))
-                            HorizontalDivider()
-                            Spacer(modifier = Modifier.height(16.dp))
-                        }
-
-                        item {
-                            RecommendationsSection(
-                                recommendations = state.recommendations,
-                                isLoading = state.isLoadingRecommendations,
-                                hasAiProvider = state.hasAiProvider,
-                                hasGamesInCollection = state.ownedGameTitles.isNotEmpty(),
-                                onGenerateClick = { viewModel.generateRecommendations() },
-                                onRecommendationClick = { title -> viewModel.selectRecommendation(title) }
+                                if (state.showAllGames) "Show less" else "Show all ${filteredGames.size} games"
                             )
                         }
                     }
@@ -401,7 +351,7 @@ private fun GameDetailsBottomSheet(
                     StatItem(
                         icon = Icons.Default.Star,
                         label = "Weight",
-                        value = String.format("%.1f", details.weight)
+                        value = "%.1f".format(details.weight)
                     )
                 }
             }
@@ -452,6 +402,8 @@ private fun GameDetailsBottomSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        } else {
+            Text("Couldn’t load game details from BoardGameGeek.")
         }
 
         // Add to wishlist button
@@ -476,7 +428,8 @@ private fun GameDetailsBottomSheet(
             }
         }
 
-        // Open in BGG link
+        // A recommendation may still be waiting for a BGG match.
+        if (game.bggId <= 0) return@Column
         val uriHandler = LocalUriHandler.current
         Spacer(modifier = Modifier.height(12.dp))
         TextButton(
@@ -661,202 +614,95 @@ private fun HotGameCard(
 
 @Composable
 private fun RecommendationsSection(
-    recommendations: List<String>,
-    isLoading: Boolean,
-    hasAiProvider: Boolean,
-    hasGamesInCollection: Boolean,
+    state: DiscoverState,
+    onNext: () -> Unit,
     onGenerateClick: () -> Unit,
-    onRecommendationClick: (String) -> Unit
+    onRecommendationClick: (CollectionPick) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Section header
+    val canGenerate = state.hasAiProvider && state.ownedGameTitles.isNotEmpty()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                Icons.Default.Lightbulb,
-                contentDescription = "Recommendations",
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(24.dp)
-            )
+            Icon(Icons.Default.Lightbulb, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
             Text(
                 text = "Recommended for You",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "AI-powered suggestions based on your collection",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        val subtitle = when {
+            state.inspiredBy.isNotEmpty() -> "Inspired by ${state.inspiredBy.joinToString(", ")}"
+            state.isLoadingRecommendations -> "Finding games for your collection…"
+            state.recommendations.isNotEmpty() -> "From the BGG chart, beyond your collection and wishlist"
+            !state.hasAiProvider -> "Add an AI key in Settings for personalized picks."
+            state.ownedGameTitles.isEmpty() -> "Add a game to your collection for personalized picks."
+            else -> "Find new games based on your collection."
+        }
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        when {
-            !hasAiProvider -> {
-                // No API key configured
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+        state.recommendations.take(PICKS_PER_PAGE).forEach { pick ->
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onRecommendationClick(pick) },
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            Icons.Default.AutoAwesome,
-                            contentDescription = "AI setup required",
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Set up AI to get recommendations",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Add an API key in Settings to enable AI recommendations",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    state.hotGames.firstOrNull { it.bggId == pick.bggId }?.thumbnail?.let { url ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            modifier = Modifier.size(50.dp).clip(RoundedCornerShape(6.dp)),
+                            contentScale = ContentScale.Fit
                         )
                     }
-                }
-            }
-            !hasGamesInCollection -> {
-                // No games in collection
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            Icons.Default.SportsEsports,
-                            contentDescription = "Games needed",
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Add games to your collection",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Scan your games or add them manually to get personalized recommendations",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-            }
-            isLoading -> {
-                // Loading state
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator()
-                        Text(
-                            text = "Generating recommendations...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            recommendations.isEmpty() -> {
-                // Ready to generate
-                Button(
-                    onClick = onGenerateClick,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = "Generate")
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Generate Recommendations")
-                }
-            }
-            else -> {
-                // Show recommendations
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    recommendations.forEach { recommendation ->
-                        RecommendationCard(
-                            title = recommendation,
-                            onClick = { onRecommendationClick(recommendation) }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Regenerate button
-                    Button(
-                        onClick = onGenerateClick,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Regenerate")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Generate New Recommendations")
+                    Column(Modifier.weight(1f)) {
+                        Text(pick.title, style = MaterialTheme.typography.titleMedium)
+                        if (pick.reason.isNotBlank()) {
+                            Text(pick.reason, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun RecommendationCard(
-    title: String,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                Icons.Default.SportsEsports,
-                contentDescription = "Game recommendation",
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(24.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
+        state.recommendationMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (state.isLoadingRecommendations) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (state.recommendations.size > PICKS_PER_PAGE) {
+                    TextButton(onClick = onNext) {
+                        Icon(Icons.Default.Shuffle, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("More picks")
+                    }
+                }
+                if (canGenerate) {
+                    TextButton(onClick = onGenerateClick) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("New AI picks")
+                    }
+                }
+            }
+            if (!state.hasAiProvider && state.recommendations.isNotEmpty()) {
+                Text(
+                    "Add an AI key in Settings for personalized picks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

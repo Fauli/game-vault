@@ -187,6 +187,9 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE parentGameId = :gameId ORDER BY title ASC")
     fun getExpansionsForGame(gameId: String): Flow<List<GameEntity>>
 
+    @Query("SELECT DISTINCT bggId FROM games WHERE bggId IN (:ids) AND isWishlist = 0 AND isSeenElsewhere = 0")
+    suspend fun getOwnedBggIds(ids: List<Int>): List<Int>
+
     @Query("SELECT * FROM games WHERE bggId = :bggId LIMIT 1")
     suspend fun findByBggId(bggId: Int): GameEntity?
 

@@ -1,0 +1,74 @@
+package ch.sbebe.boardgames.bgg
+
+import ch.sbebe.boardgames.data.local.BggCacheDao
+import ch.sbebe.boardgames.data.local.entity.BggCacheEntity
+import ch.sbebe.boardgames.data.settings.BggDataSource
+import ch.sbebe.boardgames.data.settings.SettingsRepository
+import ch.sbebe.boardgames.util.NetworkMonitor
+import com.google.common.truth.Truth.assertThat
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], manifest = Config.NONE)
+class BggSearchTest {
+    private val api = mockk<BggApi>()
+    private val scraper = mockk<BggScraper>()
+    private val cache = mockk<BggCacheDao>(relaxUnitFun = true)
+    private val network = mockk<NetworkMonitor>()
+    private val settings = mockk<SettingsRepository>()
+    private val repo = BggRepository(api, scraper, cache, network, settings)
+
+    private val dune = BggCacheEntity(
+        bggId = 121, name = "Dune", yearPublished = 1979, rating = 7.6, weight = 3.4,
+        minPlayers = 2, maxPlayers = 6, bestPlayerCount = null, playingTime = 180,
+        minAge = null, thumbnailUrl = null, imageUrl = null, description = "The original"
+    )
+
+    @Test
+    fun `one search and one batch cache read distinguish same-name games without any page downloads`() = runTest {
+        val original = BggSearchResult(121, "Dune", 1979)
+        val remake = BggSearchResult(283355, "Dune", 2019)
+        every { settings.getBggDataSource() } returns BggDataSource.SCRAPER
+        every { network.isCurrentlyOnline() } returns true
+        coEvery { cache.getCachedSearchResults("dune") } returns null
+        coEvery { scraper.searchGames("Dune") } returns Result.success(listOf(original, original, remake))
+        coEvery { cache.getCachedGames(listOf(121, 283355)) } returns listOf(dune)
+
+        val rows = repo.searchAndEnrich(" Dune ").getOrThrow().map { it.enrichedResult }
+        assertThat(rows.map { it.yearPublished }).containsExactly(1979, 2019).inOrder()
+        assertThat(rows.first().rating).isEqualTo(7.6)
+        coVerify(exactly = 1) { cache.getCachedGames(any()) }
+        coVerify(exactly = 0) { cache.getCachedGameDetails(any()) }
+        coVerify(exactly = 0) { scraper.getGameDetails(any()) }
+        coVerify(exactly = 0) { api.getGameDetailsBatch(any()) }
+    }
+
+    @Test
+    fun `preview and selection share a fresh cache entry even without optional metadata`() = runTest {
+        coEvery { cache.getCachedGameDetails(121) } returns dune
+        repeat(2) {
+            assertThat(repo.getGameDetails(121).getOrThrow().description).isEqualTo("The original")
+        }
+        coVerify(exactly = 0) { scraper.getGameDetails(any()) }
+    }
+
+    @Test
+    fun `a blocked detail page can still preview a previously cached edition`() = runTest {
+        every { settings.getBggDataSource() } returns BggDataSource.SCRAPER
+        every { network.isCurrentlyOnline() } returns true
+        coEvery { cache.getCachedGameDetails(121) } returns dune.copy(cachedAt = 0)
+        val path = "/boardgame/121/dune"
+        coEvery { scraper.getGameDetails(121, path) } returns Result.failure(Exception("HTTP 403"))
+
+        assertThat(repo.getGameDetails(121, gamePath = path).getOrThrow().yearPublished).isEqualTo(1979)
+        assertThat(repo.getGameDetails(121, forceRefresh = true, gamePath = path).isFailure).isTrue()
+    }
+}

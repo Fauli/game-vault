@@ -191,7 +191,10 @@ fun GameDetailScreen(
         BggSearchDialog(
             searchResults = state.bggSearchResults,
             isSearching = state.isSearchingBgg,
-            initialQuery = state.title,
+            searchQuery = state.bggSearchQuery,
+            searchMessage = state.bggSearchMessage,
+            onQueryChange = viewModel::updateBggQuery,
+            onPreview = viewModel::previewBggGame,
             onSearch = viewModel::searchBgg,
             onSelect = viewModel::selectBggGame,
             onDismiss = viewModel::hideBggSearch

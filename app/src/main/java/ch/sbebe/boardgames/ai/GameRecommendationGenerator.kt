@@ -79,22 +79,8 @@ class GameRecommendationGenerator @Inject constructor(
         }
     }
 
-    private fun parseRecommendations(response: String): List<String> {
-        return response
-            .lines()
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .map { line ->
-                // Clean up common formatting artifacts
-                line.removePrefix("-")
-                    .removePrefix("•")
-                    .trim()
-                    .let { if (it.matches(Regex("^\\d+\\.?\\s*"))) it.replace(Regex("^\\d+\\.?\\s*"), "") else it }
-                    .trim()
-            }
-            .filter { it.isNotBlank() }
-            .take(5)
-    }
+    private fun parseRecommendations(response: String): List<String> =
+        parseCollectionRecommendations(response).take(5).map { it.title }
 
     private suspend fun generateWithClaude(apiKey: String, prompt: String): Result<String> {
         Log.d(TAG, "Generating recommendations with Claude")
@@ -122,20 +108,22 @@ class GameRecommendationGenerator @Inject constructor(
         return settingsRepository.hasAnthropicApiKey() || settingsRepository.hasOpenAIApiKey()
     }
 
-    /**
-     * Generate recommendations based on a collection of games the user owns.
-     * Takes a list of game titles and generates recommendations for games they might enjoy.
-     */
     suspend fun generateCollectionRecommendations(
         ownedGames: List<String>,
-        categories: List<String> = emptyList(),
-        mechanics: List<String> = emptyList()
-    ): Result<List<String>> {
-        if (ownedGames.isEmpty()) {
-            return Result.success(emptyList())
-        }
+        inspiration: List<String>,
+        recent: List<String>
+    ): Result<List<CollectionPick>> {
+        if (ownedGames.isEmpty()) return Result.success(emptyList())
 
-        val prompt = buildCollectionPrompt(ownedGames, categories, mechanics)
+        val prompt = buildString {
+            appendLine("Suggest nine real standalone board games for this collection.")
+            appendLine("Take inspiration especially from: ${inspiration.joinToString(", ")}.")
+            appendLine("Alternate between a close match, an overlooked gem and a different style of play.")
+            appendLine("Give a specific reason for each pick in eight words or fewer.")
+            appendLine("Return only one line per game in the format Title | Reason, without numbering.")
+            appendLine("Exclude these owned or recently suggested games:")
+            (ownedGames + recent).distinct().forEach { appendLine("- $it") }
+        }
 
         val selectedModel = settingsRepository.getAiModel()
         val claudeKey = settingsRepository.getAnthropicApiKey()
@@ -156,55 +144,15 @@ class GameRecommendationGenerator @Inject constructor(
 
         return result.map { parseCollectionRecommendations(it) }
     }
-
-    private fun buildCollectionPrompt(
-        ownedGames: List<String>,
-        categories: List<String>,
-        mechanics: List<String>
-    ): String {
-        // Show a sample of games for collection context
-        val sampleGames = ownedGames.take(20)
-
-        return buildString {
-            append("Based on this board game collection:\n")
-            sampleGames.forEach { append("- $it\n") }
-            if (ownedGames.size > 20) {
-                append("(and ${ownedGames.size - 20} more games)\n")
-            }
-            append("\n")
-
-            if (categories.isNotEmpty()) {
-                append("Favorite categories: ${categories.take(5).joinToString(", ")}\n")
-            }
-            if (mechanics.isNotEmpty()) {
-                append("Favorite mechanics: ${mechanics.take(5).joinToString(", ")}\n")
-            }
-
-            // Explicit exclusion list with ALL owned games
-            append("\nDO NOT RECOMMEND any of these games (already owned):\n")
-            ownedGames.forEach { append("- $it\n") }
-
-            append("\nRecommend 10 board games this person would likely enjoy.\n")
-            append("Consider the themes, mechanics, and complexity of their collection.\n")
-            append("Focus on well-rated games that complement their existing games.\n")
-            append("Respond with ONLY game titles, one per line, no numbering or bullets.")
-        }
-    }
-
-    private fun parseCollectionRecommendations(response: String): List<String> {
-        return response
-            .lines()
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .map { line ->
-                // Clean up common formatting artifacts
-                line.removePrefix("-")
-                    .removePrefix("•")
-                    .trim()
-                    .let { if (it.matches(Regex("^\\d+\\.?\\s*"))) it.replace(Regex("^\\d+\\.?\\s*"), "") else it }
-                    .trim()
-            }
-            .filter { it.isNotBlank() }
-            .take(10)  // Allow up to 10 recommendations for collection-based
-    }
 }
+
+data class CollectionPick(val title: String, val reason: String = "", val bggId: Int? = null)
+
+internal fun parseCollectionRecommendations(response: String): List<CollectionPick> =
+    response.lineSequence().mapNotNull { line ->
+        val title = line.substringBefore('|').trim()
+            .replace(Regex("""^(?:[-•*]|\d{1,2}[.)])\s+"""), "")
+            .trim(' ', '*')
+        if (title.isEmpty()) null
+        else CollectionPick(title, line.substringAfter('|', "").trim())
+    }.distinctBy { it.title.lowercase() }.take(9).toList()

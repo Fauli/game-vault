@@ -190,24 +190,23 @@ class InventoryViewModelTest {
     }
 
     @Test
-    fun `search triggers repository search`() = runTest {
+    fun `search runs within 100ms and clearing the query restores the collection immediately`() = runTest {
         every { gameRepository.searchInventoryGames("Cat") } returns flowOf(listOf(testGame1))
-
         viewModel = createViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.onSearchQueryChange("Cat")
-        // Debounce is 300ms, advance past it and let coroutines complete
-        testDispatcher.scheduler.advanceTimeBy(500)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        // Wait for the flow to collect
         viewModel.games.test {
-            testDispatcher.scheduler.advanceUntilIdle()
+            testDispatcher.scheduler.runCurrent()
+            viewModel.onSearchQueryChange("Ca")
+            testDispatcher.scheduler.advanceTimeBy(40)
+            viewModel.onSearchQueryChange("Cat")
+            testDispatcher.scheduler.advanceTimeBy(100)
+            assertThat(viewModel.games.value).containsExactly(testGame1)
+            viewModel.onSearchQueryChange("")
+            testDispatcher.scheduler.runCurrent()
+            assertThat(viewModel.games.value).containsExactlyElementsIn(testGames)
             cancelAndIgnoreRemainingEvents()
         }
-
-        coVerify(timeout = 1000) { gameRepository.searchInventoryGames("Cat") }
+        coVerify(exactly = 0) { gameRepository.searchInventoryGames("Ca") }
+        coVerify(exactly = 1) { gameRepository.searchInventoryGames("Cat") }
     }
 
     // ==================== Sort Order Tests ====================

@@ -4,7 +4,8 @@ data class BggSearchResult(
     val id: Int,
     val name: String,
     val yearPublished: Int?,
-    val isExpansion: Boolean = false
+    val isExpansion: Boolean = false,
+    val gamePath: String? = null
 )
 
 /**
@@ -20,14 +21,16 @@ data class BggEnrichedSearchResult(
     val rating: Double? = null,
     val minPlayers: Int? = null,
     val maxPlayers: Int? = null,
-    val playingTime: Int? = null
+    val playingTime: Int? = null,
+    val gamePath: String? = null
 ) {
     companion object {
         fun fromSearchResult(result: BggSearchResult) = BggEnrichedSearchResult(
             id = result.id,
             name = result.name,
             yearPublished = result.yearPublished,
-            isExpansion = result.isExpansion
+            isExpansion = result.isExpansion,
+            gamePath = result.gamePath
         )
 
         fun fromDetails(details: BggGameDetails) = BggEnrichedSearchResult(
@@ -51,7 +54,8 @@ data class BggHotGame(
     val thumbnail: String?,
     val yearPublished: Int?,
     val minPlayers: Int? = null,
-    val maxPlayers: Int? = null
+    val maxPlayers: Int? = null,
+    val gamePath: String? = null
 )
 
 data class BggGameDetails(

@@ -861,6 +861,9 @@ class GameRepository @Inject constructor(
         }
     }
 
+    suspend fun getOwnedBggIds(ids: List<Int>): Set<Int> =
+        if (ids.isEmpty()) emptySet() else gameDao.getOwnedBggIds(ids).toSet()
+
     suspend fun findByBggId(bggId: Int): Game? {
         return gameDao.findByBggId(bggId)?.toDomain()
     }

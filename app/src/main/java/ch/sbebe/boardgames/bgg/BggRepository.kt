@@ -31,7 +31,8 @@ private data class CachedSearchResult(
     val id: Int,
     val name: String,
     val yearPublished: Int?,
-    val isExpansion: Boolean = false
+    val isExpansion: Boolean = false,
+    val gamePath: String? = null
 )
 
 @Singleton
@@ -93,14 +94,13 @@ class BggRepository @Inject constructor(
             Log.d(TAG, "Using BggApi")
             bggApi.searchGames(title)
         }
-        Log.d(TAG, "Search result: $searchResult")
 
         // Only cache non-empty results
         searchResult.onSuccess { results ->
             if (results.isNotEmpty()) {
                 Log.d(TAG, "Caching ${results.size} results")
                 val resultsJson = json.encodeToString(
-                    results.map { CachedSearchResult(it.id, it.name, it.yearPublished, it.isExpansion) }
+                    results.map { CachedSearchResult(it.id, it.name, it.yearPublished, it.isExpansion, it.gamePath) }
                 )
                 bggCacheDao.insertSearchCache(
                     BggSearchCacheEntity(
@@ -123,100 +123,42 @@ class BggRepository @Inject constructor(
         }
     }
 
-    /**
-     * Search BGG and return enriched results with thumbnails and metadata.
-     * Uses batch fetching to minimize API calls:
-     * 1. Perform search (returns basic results)
-     * 2. Check cache for each result
-     * 3. Batch-fetch uncached details in a single API call
-     * 4. Return enriched results
-     */
+    // Keep full game page requests off the search path. Preview and selection fetch
+    // just the chosen edition, and repeat searches can reuse those details.
     suspend fun searchAndEnrich(query: String): Result<List<BggEnrichedMatch>> {
-        Log.d(TAG, "searchAndEnrich called with query: $query")
+        return searchAndMatch(query.trim()).map { matches ->
+            val top = matches.distinctBy { it.searchResult.id }.take(10)
+            if (top.isEmpty()) return@map emptyList()
 
-        // First perform the regular search
-        val searchResult = searchAndMatch(query)
-
-        return searchResult.fold(
-            onSuccess = { matches ->
-                if (matches.isEmpty()) {
-                    return Result.success(emptyList())
-                }
-
-                // Take top 10 results for enrichment
-                val topMatches = matches.take(10)
-                val bggIds = topMatches.map { it.searchResult.id }
-
-                // Check cache for each result
-                val cachedDetails = mutableMapOf<Int, BggGameDetails>()
-                val uncachedIds = mutableListOf<Int>()
-
-                for (bggId in bggIds) {
-                    val cached = bggCacheDao.getCachedGameDetails(bggId)
-                    if (cached != null && !cached.isExpired()) {
-                        cachedDetails[bggId] = cached.toGameDetails()
-                    } else {
-                        uncachedIds.add(bggId)
-                    }
-                }
-
-                Log.d(TAG, "Found ${cachedDetails.size} cached, ${uncachedIds.size} need fetching")
-
-                // Batch-fetch uncached details if online
-                if (uncachedIds.isNotEmpty() && networkMonitor.isCurrentlyOnline()) {
-                    val batchResult = if (shouldUseScraper()) {
-                        // Scraper doesn't support batch fetch, fetch individually
-                        val fetchedDetails = mutableListOf<BggGameDetails>()
-                        for (id in uncachedIds) {
-                            bggScraper.getGameDetails(id).onSuccess { details ->
-                                fetchedDetails.add(details)
-                                bggCacheDao.insertGameCache(details.toCacheEntity())
-                            }
-                        }
-                        Result.success(fetchedDetails)
-                    } else {
-                        bggApi.getGameDetailsBatch(uncachedIds)
-                    }
-
-                    batchResult.onSuccess { detailsList ->
-                        for (details in detailsList) {
-                            cachedDetails[details.id] = details
-                            // Cache the fetched details
-                            bggCacheDao.insertGameCache(details.toCacheEntity())
-                        }
-                    }
-                }
-
-                // Build enriched results
-                val enrichedMatches = topMatches.map { match ->
-                    val details = cachedDetails[match.searchResult.id]
-                    val enrichedResult = if (details != null) {
+            val cached = bggCacheDao.getCachedGames(top.map { it.searchResult.id })
+                .filterNot { it.isExpired() }
+                .associateBy { it.bggId }
+            top.map { match ->
+                val result = match.searchResult
+                val details = cached[result.id]?.toGameDetails()
+                BggEnrichedMatch(
+                    enrichedResult = if (details != null) {
                         BggEnrichedSearchResult.fromDetails(details)
                     } else {
-                        BggEnrichedSearchResult.fromSearchResult(match.searchResult)
-                    }
-                    BggEnrichedMatch(
-                        enrichedResult = enrichedResult,
-                        matchScore = match.matchScore
-                    )
-                }
-
-                Result.success(enrichedMatches.sortedByDescending { it.matchScore })
-            },
-            onFailure = { error ->
-                Result.failure(error)
+                        BggEnrichedSearchResult.fromSearchResult(result).copy(
+                            thumbnailUrl = cachedHotGames?.firstOrNull { it.bggId == result.id }?.thumbnail
+                        )
+                    },
+                    matchScore = match.matchScore
+                )
             }
-        )
+        }
     }
 
-    suspend fun getGameDetails(bggId: Int, forceRefresh: Boolean = false): Result<BggGameDetails> {
-        // Check cache first (unless forcing refresh)
+    suspend fun getGameDetails(
+        bggId: Int,
+        forceRefresh: Boolean = false,
+        gamePath: String? = null
+    ): Result<BggGameDetails> {
         val cached = bggCacheDao.getCachedGameDetails(bggId)
-        if (!forceRefresh) {
-            // Return cache only if not expired AND has bestPlayerCount AND has minAge
-            if (cached != null && !cached.isExpired() && cached.bestPlayerCount != null && cached.minAge != null) {
-                return Result.success(cached.toGameDetails())
-            }
+        // Age and best player count are optional, even on a freshly fetched page.
+        if (!forceRefresh && cached != null && !cached.isExpired()) {
+            return Result.success(cached.toGameDetails())
         }
 
         // If offline and no valid cache, return error
@@ -230,9 +172,13 @@ class BggRepository @Inject constructor(
 
         // Fetch from network using configured data source
         val result = if (shouldUseScraper()) {
-            bggScraper.getGameDetails(bggId)
+            bggScraper.getGameDetails(bggId, gamePath)
         } else {
             bggApi.getGameDetails(bggId)
+        }
+
+        if (result.isFailure && !forceRefresh && cached != null) {
+            return Result.success(cached.toGameDetails())
         }
 
         // Cache the result
@@ -283,7 +229,7 @@ class BggRepository @Inject constructor(
     private fun parseCachedResults(json: String): List<BggSearchResult> {
         return try {
             this.json.decodeFromString<List<CachedSearchResult>>(json).map {
-                BggSearchResult(it.id, it.name, it.yearPublished, it.isExpansion)
+                BggSearchResult(it.id, it.name, it.yearPublished, it.isExpansion, it.gamePath)
             }
         } catch (e: Exception) {
             emptyList()
@@ -396,11 +342,14 @@ class BggRepository @Inject constructor(
     companion object {
         private const val TAG = "BggRepository"
 
+        private val punctuation = Regex("[^a-z0-9\\s]")
+        private val whitespace = Regex("\\s+")
+
         fun normalizeTitle(title: String): String {
             return title
                 .lowercase()
-                .replace(Regex("[^a-z0-9\\s]"), " ")  // Remove punctuation
-                .replace(Regex("\\s+"), " ")          // Collapse whitespace
+                .replace(punctuation, " ")
+                .replace(whitespace, " ")
                 .trim()
         }
     }

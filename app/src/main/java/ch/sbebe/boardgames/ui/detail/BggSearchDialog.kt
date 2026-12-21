@@ -1,7 +1,7 @@
 package ch.sbebe.boardgames.ui.detail
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -39,31 +40,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.bgg.BggEnrichedMatch
+import ch.sbebe.boardgames.bgg.BggGameDetails
+import ch.sbebe.boardgames.ui.components.GamePreviewDialog
 import coil3.compose.AsyncImage
 
 @Composable
 fun BggSearchDialog(
     searchResults: List<BggSearchResultWithOwnership>,
     isSearching: Boolean,
-    initialQuery: String,
-    onSearch: (String) -> Unit,
+    searchQuery: String,
+    searchMessage: String?,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onPreview: suspend (Int) -> BggGameDetails?,
     onSelect: (BggEnrichedMatch) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf(initialQuery) }
-
-    // Auto-search when dialog opens with existing text
-    LaunchedEffect(Unit) {
-        if (initialQuery.isNotBlank()) {
-            onSearch(initialQuery)
-        }
-    }
+    var preview by remember(searchQuery) { mutableStateOf<BggEnrichedMatch?>(null) }
+    val canSearch = searchQuery.isNotBlank() && !isSearching
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -72,23 +73,28 @@ fun BggSearchDialog(
             Column(
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val focus = LocalFocusManager.current
+                val submit = {
+                    focus.clearFocus()
+                    onSearch()
+                }
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = onQueryChange,
                     label = { Text("Game name") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     trailingIcon = {
                         IconButton(
-                            onClick = { onSearch(searchQuery) },
-                            enabled = searchQuery.isNotBlank() && !isSearching
+                            onClick = submit,
+                            enabled = canSearch
                         ) {
                             Icon(Icons.Default.Search, contentDescription = "Search")
                         }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
-                        onSearch = { onSearch(searchQuery) }
+                        onSearch = { if (canSearch) submit() }
                     )
                 )
 
@@ -111,21 +117,27 @@ fun BggSearchDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Search for a game to see results",
+                            text = searchMessage ?: "Search for a game to see results",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
+                    Text(
+                        text = "Tap to select · Hold for a quick preview",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(300.dp)
                     ) {
-                        items(searchResults) { result ->
+                        items(searchResults, key = { it.match.enrichedResult.id }) { result ->
                             BggSearchResultItem(
                                 result = result,
-                                onClick = { onSelect(result.match) }
+                                onClick = { onSelect(result.match) },
+                                onLongClick = { preview = result.match }
                             )
                             HorizontalDivider()
                         }
@@ -134,7 +146,7 @@ fun BggSearchDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSearch(searchQuery) }, enabled = !isSearching) {
+            TextButton(onClick = onSearch, enabled = canSearch) {
                 Text("Search")
             }
         },
@@ -144,12 +156,55 @@ fun BggSearchDialog(
             }
         }
     )
+
+    preview?.let { match ->
+        val game = match.enrichedResult
+        var details by remember(game.id) { mutableStateOf<BggGameDetails?>(null) }
+        var loading by remember(game.id) { mutableStateOf(true) }
+        LaunchedEffect(game.id) {
+            details = onPreview(game.id)
+            loading = false
+        }
+        val full = details
+        GamePreviewDialog(
+            title = full?.name ?: game.name,
+            bggId = game.id,
+            year = full?.yearPublished ?: game.yearPublished,
+            isExpansion = full?.isExpansion ?: game.isExpansion,
+            cover = full?.imageUrl ?: full?.thumbnailUrl ?: game.thumbnailUrl,
+            stats = buildList {
+                val min = full?.minPlayers ?: game.minPlayers
+                val max = full?.maxPlayers ?: game.maxPlayers
+                when {
+                    min != null && max != null && min != max -> add("$min–$max players")
+                    min != null && min == max -> add(if (min == 1) "1 player" else "$min players")
+                    min != null -> add("$min+ players")
+                    max != null -> add("Up to $max players")
+                }
+                (full?.playingTime ?: game.playingTime)?.let { add("$it min") }
+                full?.minAge?.let { add("Ages $it+") }
+                (full?.rating ?: game.rating)?.takeIf { it > 0 }?.let { add("BGG %.1f".format(it)) }
+                full?.weight?.takeIf { it > 0 }?.let { add("Weight %.1f/5".format(it)) }
+            },
+            tags = full?.let { it.categories + it.mechanics }.orEmpty(),
+            description = full?.description,
+            isLoading = loading,
+            unavailable = !loading && full == null,
+            actionLabel = "Use this game",
+            onAction = {
+                preview = null
+                onSelect(match)
+            },
+            onDismiss = { preview = null }
+        )
+    }
 }
 
 @Composable
 private fun BggSearchResultItem(
     result: BggSearchResultWithOwnership,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val match = result.match
     val enriched = match.enrichedResult
@@ -157,7 +212,7 @@ private fun BggSearchResultItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClickLabel = "Quick preview", onLongClick = onLongClick)
             .padding(vertical = 8.dp, horizontal = 4.dp)
             .alpha(if (result.existsInLibrary) 0.6f else 1f),
         verticalAlignment = Alignment.Top
@@ -181,7 +236,7 @@ private fun BggSearchResultItem(
                 )
             } else {
                 Icon(
-                    painter = painterResource(R.drawable.game_vault_icon),
+                    imageVector = Icons.Default.SportsEsports,
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -229,14 +284,15 @@ private fun BggSearchResultItem(
                 }
             }
 
-            // Year
-            enriched.yearPublished?.let { year ->
-                Text(
-                    text = "($year)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = listOfNotNull(
+                    enriched.yearPublished?.toString(),
+                    if (enriched.isExpansion) "Expansion" else null,
+                    "BGG #${enriched.id}"
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             // Metadata row: players, time, rating
             val metadataParts = buildList {

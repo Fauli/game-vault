@@ -297,21 +297,16 @@ class InventoryViewModel @Inject constructor(
         .map { counts -> counts.associate { it.gameId to it.playCount } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    // Debounced search query for better performance
-    @OptIn(FlowPreview::class)
-    private val debouncedSearchQuery = _searchQuery
-        .debounce(300)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
-
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     val games: StateFlow<List<Game>> = combine(
-        combine(debouncedSearchQuery, _sortOrder) { query, sortOrder -> query to sortOrder }
-            .flatMapLatest { (query, _) ->
+        _searchQuery
+            .debounce { if (it.isBlank()) 0L else 90L }
+            .flatMapLatest { query ->
                 // Fetch inventory games only (excludes wishlist and seen elsewhere)
                 if (query.isBlank()) {
                     repository.getInventoryGames()
                 } else {
-                    repository.searchInventoryGames(query)
+                    repository.searchInventoryGames(query.trim())
                 }
             },
         _sortOrder,
