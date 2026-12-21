@@ -12,6 +12,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface GameDao {
+    @Query("""
+        SELECT shelfLocation FROM games
+        WHERE isWishlist = 0 AND isSeenElsewhere = 0 AND shelfLocation IS NOT NULL AND TRIM(shelfLocation) <> ''
+        GROUP BY shelfLocation COLLATE NOCASE
+        ORDER BY MAX(updatedAt) DESC, shelfLocation COLLATE NOCASE
+    """)
+    suspend fun getShelfLocations(): List<String>
+
     @Query("SELECT nicePhotoUri FROM games WHERE nicePhotoUri IS NOT NULL")
     suspend fun getGamePhotoUris(): List<String>
 

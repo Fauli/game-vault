@@ -277,3 +277,11 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
         database.execSQL("CREATE INDEX IF NOT EXISTS index_play_session_images_playSessionId ON play_session_images(playSessionId)")
     }
 }
+
+// Store expansion names as played, so the record survives a rename or removal.
+val MIGRATION_22_23 = object : Migration(22, 23) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE games ADD COLUMN shelfLocation TEXT")
+        database.execSQL("ALTER TABLE play_sessions ADD COLUMN expansionNames TEXT")
+    }
+}

@@ -44,4 +44,7 @@ interface PlaySessionImageDao {
 
     @Query("SELECT * FROM play_session_images ORDER BY createdAt ASC")
     suspend fun getAllImages(): List<PlaySessionImageEntity>
+
+    @Query("SELECT * FROM play_session_images ORDER BY createdAt ASC")
+    fun observeAllImages(): Flow<List<PlaySessionImageEntity>>
 }

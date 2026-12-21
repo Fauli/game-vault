@@ -31,7 +31,7 @@ import ch.sbebe.boardgames.data.local.entity.TagEntity
         GameTagCrossRef::class,
         LoanEntity::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -70,7 +70,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_18_19,
                         MIGRATION_19_20,
                         MIGRATION_20_21,
-                        MIGRATION_21_22
+                        MIGRATION_21_22,
+                        MIGRATION_22_23
                     )
                     .build()
                 INSTANCE = instance

@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class BackupData(
-    val version: Int = 4,  // Bumped version for play session images
+    val version: Int = 5,
     val exportedAt: Long = System.currentTimeMillis(),
     val games: List<GameBackup>,
     val tags: List<TagBackup> = emptyList(),
@@ -37,6 +37,7 @@ data class GameBackup(
     @SerialName("isPlayedElsewhere")
     val isSeenElsewhere: Boolean = false,
     val nicePhotoUri: String? = null,
+    val shelfLocation: String? = null,
     val notes: String? = null,
     val categoriesJson: String? = null,
     val mechanicsJson: String? = null,
@@ -76,6 +77,7 @@ data class PlaySessionBackup(
     val players: String? = null,
     val winner: String? = null,
     val notes: String? = null,
+    val expansionNames: List<String> = emptyList(),
     val durationMinutes: Int? = null,
     val createdAt: Long
 )

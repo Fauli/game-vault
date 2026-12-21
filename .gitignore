@@ -2,6 +2,7 @@
 *.apk
 *.ap_
 *.aab
+Game-Vault-*-server.zip
 
 # Files for the ART/Dalvik VM
 *.dex

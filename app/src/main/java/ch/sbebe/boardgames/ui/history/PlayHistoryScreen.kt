@@ -4,6 +4,12 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +100,9 @@ fun PlayHistoryScreen(
     val sessionToEdit by viewModel.sessionToEdit.collectAsState()
     val sessionToEditImages by viewModel.sessionToEditImages.collectAsState()
 
+    var showGallery by remember { mutableStateOf(false) }
+    BackHandler(enabled = showGallery) { showGallery = false }
+    val expansionOptions by viewModel.expansionOptions.collectAsState()
     var showSortMenu by remember { mutableStateOf(false) }
     val view = LocalView.current
     val listState = rememberLazyListState()
@@ -121,13 +130,18 @@ fun PlayHistoryScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Play History") },
+                title = { Text(if (showGallery) "Play Photos" else "Play History") },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = { if (showGallery) showGallery = false else onNavigateBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
+                    if (!showGallery) {
+                        IconButton(onClick = { showGallery = true }) {
+                            Icon(Icons.Default.PhotoLibrary, contentDescription = "Photo gallery")
+                        }
+                    }
                     Box {
                         IconButton(onClick = { showSortMenu = true }) {
                             Icon(Icons.Default.FilterList, contentDescription = "Sort")
@@ -172,7 +186,7 @@ fun PlayHistoryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Search by game title...") },
+                placeholder = { Text("Game, player, winner or notes…") },
                 leadingIcon = {
                     Icon(
                         Icons.Default.Search,
@@ -206,6 +220,10 @@ fun PlayHistoryScreen(
                     ) {
                         CircularProgressIndicator()
                     }
+                }
+                showGallery -> {
+                    val photos by viewModel.gallery.collectAsState()
+                    HistoryGallery(photos)
                 }
                 sessions.isEmpty() -> {
                     Box(
@@ -286,12 +304,15 @@ fun PlayHistoryScreen(
             players = session.players,
             winner = session.winner,
             notes = session.notes,
+            playedAt = session.playedAt,
+            expansionNames = session.expansionNames,
             durationMinutes = session.durationMinutes,
             images = sessionToEditImages
         )
         LogPlayDialog(
             gameTitle = session.gameTitle,
             existingSession = editData,
+            expansionOptions = expansionOptions,
             onDismiss = { viewModel.cancelEditSession() },
             onConfirm = { input ->
                 viewModel.updatePlaySession(
@@ -300,6 +321,8 @@ fun PlayHistoryScreen(
                     players = input.players,
                     winner = input.winner,
                     notes = input.notes,
+                    playedAt = input.playedAt,
+                    expansionNames = input.expansionNames,
                     durationMinutes = input.durationMinutes,
                     newImageUris = input.newImageUris,
                     deletedImageIds = input.deletedImageIds
@@ -528,6 +551,9 @@ private fun PlaySessionListItem(
                     }
                 }
 
+                if (session.expansionNames.isNotEmpty()) {
+                    Text("With ${session.expansionNames.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                }
                 // Winner
                 session.winner?.let { winner ->
                     Spacer(modifier = Modifier.height(4.dp))
@@ -559,6 +585,39 @@ private fun PlaySessionListItem(
                     Spacer(Modifier.width(4.dp))
                     Text(session.imageCount.toString())
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryGallery(photos: List<GalleryPhoto>) {
+    var selected by remember(photos) { mutableStateOf<Int?>(null) }
+    selected?.let { index ->
+        FullScreenPhotoViewer(
+            images = photos.map { it.uri },
+            initialIndex = index,
+            onDismiss = { selected = null }
+        )
+    }
+    if (photos.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No photos for these plays") }
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(112.dp),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        itemsIndexed(photos) { index, photo ->
+            Column(Modifier.clickable { selected = index }) {
+                AsyncImage(
+                    model = photo.uri, contentDescription = "Open photo of ${photo.title}",
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    contentScale = ContentScale.Crop
+                )
+                Text(photo.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                Text(photo.date, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

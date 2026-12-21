@@ -30,6 +30,7 @@ data class PlaySessionEntity(
     val players: String? = null,  // Comma-separated player names
     val winner: String? = null,
     val notes: String? = null,
+    val expansionNames: List<String>? = null,
     val durationMinutes: Int? = null,
     val createdAt: Long = System.currentTimeMillis()
 )

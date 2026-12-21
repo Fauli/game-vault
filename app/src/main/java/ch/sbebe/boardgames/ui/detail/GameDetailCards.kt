@@ -351,8 +351,8 @@ fun BggInfoCard(
     playingTimeDisplay: String?,
     complexityLabel: String?,
     weight: Double?,
-    showPlayingTime: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showPlayingTime: Boolean = true
 ) {
     if (bggId == null) return
 

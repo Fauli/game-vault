@@ -71,4 +71,19 @@ class BggSearchTest {
         assertThat(repo.getGameDetails(121, gamePath = path).getOrThrow().yearPublished).isEqualTo(1979)
         assertThat(repo.getGameDetails(121, forceRefresh = true, gamePath = path).isFailure).isTrue()
     }
+
+    @Test
+    fun `403 pauses detail requests and uses the official API only with a configured token`() = runTest {
+        every { settings.getBggDataSource() } returns BggDataSource.SCRAPER
+        every { settings.hasBggApiToken() } returnsMany listOf(false, true)
+        every { network.isCurrentlyOnline() } returns true
+        coEvery { cache.getCachedGameDetails(any()) } returns null
+        coEvery { scraper.getGameDetails(121, null) } returns Result.failure(BggError.NetworkError(null, 403))
+        coEvery { api.getGameDetails(13) } returns Result.failure(BggError.NotFound)
+        assertThat(repo.getGameDetails(121).isFailure).isTrue()
+        assertThat(repo.getGameDetails(13).exceptionOrNull()).isEqualTo(BggError.NotFound)
+        coVerify(exactly = 1) { scraper.getGameDetails(any(), any()) }
+        coVerify(exactly = 0) { api.getGameDetails(121) }
+        coVerify(exactly = 1) { api.getGameDetails(13) }
+    }
 }

@@ -74,6 +74,7 @@ class BackupRepository @Inject constructor(
                 isWishlist = entity.isWishlist,
                 isSeenElsewhere = entity.isSeenElsewhere,
                 nicePhotoUri = entity.nicePhotoUri,
+                shelfLocation = entity.shelfLocation,
                 notes = entity.notes,
                 categoriesJson = entity.categoriesJson,
                 mechanicsJson = entity.mechanicsJson,
@@ -122,6 +123,7 @@ class BackupRepository @Inject constructor(
                 players = entity.players,
                 winner = entity.winner,
                 notes = entity.notes,
+                expansionNames = entity.expansionNames.orEmpty(),
                 durationMinutes = entity.durationMinutes,
                 createdAt = entity.createdAt
             )
@@ -181,6 +183,22 @@ class BackupRepository @Inject constructor(
                 "Could not open file for writing"
             }.use { archive.write(data, it, includePhotos) }
             data.games.size
+        }
+    }
+
+    suspend fun verify(uri: Uri): Result<BackupCheck> = withContext(Dispatchers.IO) {
+        backupMutex.withLock {
+            runCatching {
+                val staging = File(context.cacheDir, "verify-${UUID.randomUUID()}")
+                check(staging.mkdir()) { "Could not create verification folder" }
+                try {
+                    checkNotNull(context.contentResolver.openInputStream(uri)) {
+                        "Could not open backup"
+                    }.use { archive.inspect(it, staging) }
+                } finally {
+                    staging.deleteRecursively()
+                }
+            }
         }
     }
 
@@ -262,6 +280,7 @@ class BackupRepository @Inject constructor(
                     MergeStrategy.OVERWRITE -> incoming.toEntity()
                     MergeStrategy.MERGE -> mergeGameEntity(existing, incoming)
                     MergeStrategy.SKIP_EXISTING -> existing.copy(
+                        shelfLocation = existing.shelfLocation ?: incoming.shelfLocation,
                         nicePhotoUri = incoming.nicePhotoUri,
                         localBggImagePath = incoming.localBggImagePath
                     )
@@ -357,6 +376,7 @@ class BackupRepository @Inject constructor(
             isWishlist = backup.isWishlist || existing.isWishlist,
             isSeenElsewhere = backup.isSeenElsewhere || existing.isSeenElsewhere,
             nicePhotoUri = backup.nicePhotoUri,
+            shelfLocation = backup.shelfLocation ?: existing.shelfLocation,
             notes = backup.notes ?: existing.notes,
             categoriesJson = backup.categoriesJson ?: existing.categoriesJson,
             mechanicsJson = backup.mechanicsJson ?: existing.mechanicsJson,
@@ -393,6 +413,7 @@ class BackupRepository @Inject constructor(
         isWishlist = isWishlist,
         isSeenElsewhere = isSeenElsewhere,
         nicePhotoUri = nicePhotoUri,
+        shelfLocation = shelfLocation,
         notes = notes,
         categoriesJson = categoriesJson,
         mechanicsJson = mechanicsJson,
@@ -424,6 +445,7 @@ class BackupRepository @Inject constructor(
         players = players,
         winner = winner,
         notes = notes,
+        expansionNames = expansionNames.takeIf { it.isNotEmpty() },
         durationMinutes = durationMinutes,
         createdAt = createdAt
     )
@@ -501,17 +523,11 @@ class BackupRepository @Inject constructor(
             "Could not create backup file"
         }
         try {
-            checkNotNull(resolver.openOutputStream(uri)) { "Could not write backup" }.use { output ->
-                file.inputStream().use { input ->
-                    val buffer = ByteArray(65536)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
-                        if (count == -1) break
-                        output.write(buffer, 0, count)
-                    }
-                }
-            }
+            writeVerifiedBackup(
+                file,
+                openOutput = { checkNotNull(resolver.openOutputStream(uri)) { "Could not write backup" } },
+                openInput = { checkNotNull(resolver.openInputStream(uri)) { "Cannot read back backup" } }
+            )
         } catch (failure: Throwable) {
             runCatching { DocumentsContract.deleteDocument(resolver, uri) }
             throw failure

@@ -52,7 +52,7 @@ glance = "1.2.0"
 # Testing
 junit = "4.13.2"
 mockk = "1.14.13"
-byte-buddy = "1.18.2"
+byte-buddy = "1.18.17"
 truth = "1.4.5"
 turbine = "1.2.1"
 androidx-test-core = "1.7.0"

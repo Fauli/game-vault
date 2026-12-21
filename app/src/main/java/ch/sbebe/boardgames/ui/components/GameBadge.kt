@@ -35,9 +35,9 @@ import ch.sbebe.boardgames.ui.theme.CategoryTeal
 fun GameBadge(
     text: String,
     backgroundColor: Color,
+    modifier: Modifier = Modifier,
     contentColor: Color = Color.White,
-    icon: ImageVector? = null,
-    modifier: Modifier = Modifier
+    icon: ImageVector? = null
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -67,8 +67,8 @@ fun GameBadge(
 
 @Composable
 fun PlayedBadge(
-    lastPlayedDisplay: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lastPlayedDisplay: String? = null
 ) {
     GameBadge(
         text = lastPlayedDisplay ?: "Played",

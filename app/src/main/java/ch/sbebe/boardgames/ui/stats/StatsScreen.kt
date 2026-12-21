@@ -113,8 +113,8 @@ fun StatsContent(
 @Composable
 private fun StatsContentInternal(
     state: StatsState,
-    onNavigateToPlayHistory: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onNavigateToPlayHistory: () -> Unit = {}
 ) {
     // State for badge detail dialog
     var selectedBadge by remember { mutableStateOf<AchievementBadge?>(null) }

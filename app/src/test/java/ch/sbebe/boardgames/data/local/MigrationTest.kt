@@ -527,4 +527,17 @@ class MigrationTest {
 
         cursor.close()
     }
+
+    @Test
+    fun `migration 22 to 23 keeps games and sessions with no shelf or expansions`() {
+        db.execSQL("CREATE TABLE play_sessions (id TEXT PRIMARY KEY, gameId TEXT NOT NULL)")
+        db.execSQL("INSERT INTO play_sessions VALUES ('old', 'g')")
+        MIGRATION_22_23.migrate(db)
+        db.query("SELECT id, expansionNames FROM play_sessions").use {
+            assertThat(it.moveToFirst()).isTrue()
+            assertThat(it.getString(0)).isEqualTo("old")
+            assertThat(it.isNull(1)).isTrue()
+        }
+        db.query("SELECT shelfLocation FROM games").use { assertThat(it.columnCount).isEqualTo(1) }
+    }
 }

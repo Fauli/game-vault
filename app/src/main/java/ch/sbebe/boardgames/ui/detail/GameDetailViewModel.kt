@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.ui.detail
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
@@ -64,6 +65,7 @@ data class GameDetailState(
     val myRating: Int? = null,
     val played: Boolean = false,
     val lastPlayedAt: java.time.Instant? = null,
+    val shelfLocation: String = "",
     val notes: String = "",
     val nicePhotoUri: String? = null,
     val bggRating: Double? = null,
@@ -305,7 +307,10 @@ class GameDetailViewModel @Inject constructor(
     private fun loadPlaySessions(id: String) {
         viewModelScope.launch {
             playSessionRepository.getPlaySessionsForGame(id).collect { sessions ->
+                val previous = _state.value.playSessions.firstOrNull()?.playedAt
                 _state.update { it.copy(playSessions = sessions, totalPlayCount = sessions.size) }
+                // A change can come from the full history screen while this detail view is retained.
+                if (previous != sessions.firstOrNull()?.playedAt && existingGame != null) refreshPlayedStatus(id)
             }
         }
         viewModelScope.launch {
@@ -330,6 +335,7 @@ class GameDetailViewModel @Inject constructor(
                             myRating = game.myRating,
                             played = game.played,
                             lastPlayedAt = game.lastPlayedAt,
+                            shelfLocation = game.shelfLocation.orEmpty(),
                             notes = game.notes ?: "",
                             nicePhotoUri = game.nicePhotoUri,
                             bggRating = game.bggRating,
@@ -429,6 +435,12 @@ class GameDetailViewModel @Inject constructor(
                 lastPlayedAt = if (played) java.time.Instant.now() else it.lastPlayedAt
             )
         }
+    }
+
+    suspend fun getShelfLocations() = repository.getShelfLocations()
+
+    fun onShelfChange(value: String) {
+        _state.update { it.copy(shelfLocation = value.take(100)) }
     }
 
     fun onNotesChange(notes: String) {
@@ -740,7 +752,7 @@ class GameDetailViewModel @Inject constructor(
         if (currentPhotoUri != null) {
             // Delete the file if it's in our app storage
             try {
-                val file = File(Uri.parse(currentPhotoUri).path ?: "")
+                val file = File(currentPhotoUri.toUri().path ?: "")
                 if (file.exists() && file.absolutePath.contains(context.filesDir.absolutePath)) {
                     file.delete()
                 }
@@ -860,6 +872,7 @@ class GameDetailViewModel @Inject constructor(
                     savedGameId = game.id
                     // Update with all fields
                     val updatedGame = game.copy(
+                        shelfLocation = currentState.shelfLocation.trim().ifBlank { null },
                         myRating = currentState.myRating,
                         played = currentState.played,
                         lastPlayedAt = currentState.lastPlayedAt,
@@ -903,6 +916,7 @@ class GameDetailViewModel @Inject constructor(
                             myRating = currentState.myRating,
                             played = currentState.played,
                             lastPlayedAt = currentState.lastPlayedAt,
+                            shelfLocation = currentState.shelfLocation.trim().ifBlank { null },
                             notes = currentState.notes.ifBlank { null },
                             nicePhotoUri = currentState.nicePhotoUri,
                             bggId = currentState.bggId,
@@ -1022,6 +1036,8 @@ class GameDetailViewModel @Inject constructor(
         players: String,
         winner: String,
         notes: String,
+        playedAt: java.time.Instant,
+        expansionNames: List<String>,
         durationMinutes: Int?,
         newImageUris: List<Uri> = emptyList(),
         deletedImageIds: List<String> = emptyList()
@@ -1040,6 +1056,8 @@ class GameDetailViewModel @Inject constructor(
                     val existingSession = _state.value.sessionToEdit
                     if (existingSession != null) {
                         val updatedSession = existingSession.copy(
+                            playedAt = playedAt,
+                            expansionNames = expansionNames,
                             playerCount = playerCount,
                             players = playerList,
                             winner = winner.ifBlank { null },
@@ -1061,6 +1079,8 @@ class GameDetailViewModel @Inject constructor(
                 } else {
                     // Create new session
                     val createdSession = playSessionRepository.createPlaySession(
+                        playedAt = playedAt,
+                        expansionNames = expansionNames,
                         gameId = gameId,
                         playerCount = playerCount,
                         players = playerList,
@@ -1074,25 +1094,7 @@ class GameDetailViewModel @Inject constructor(
                         savedPhotos = playSessionRepository.addImagesToSession(createdSession.id, newImageUris).size
                     }
 
-                    // Update lastPlayedAt and played status for new plays only
-                    val now = java.time.Instant.now()
-                    existingGame?.let { game ->
-                        repository.updateGame(
-                            game.copy(
-                                played = true,
-                                lastPlayedAt = now
-                            )
-                        )
-                        existingGame = game.copy(played = true, lastPlayedAt = now)
-                    }
-                    _state.update {
-                        it.copy(
-                            played = true,
-                            lastPlayedAt = now
-                        )
-                    }
                 }
-
                 _state.update {
                     it.copy(
                         showLogPlayDialog = false,
@@ -1116,6 +1118,12 @@ class GameDetailViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun refreshPlayedStatus(id: String) {
+        val saved = repository.getGameById(id) ?: return
+        existingGame = saved
+        _state.update { it.copy(played = saved.played, lastPlayedAt = saved.lastPlayedAt) }
     }
 
     fun deletePlaySession(session: PlaySession) {

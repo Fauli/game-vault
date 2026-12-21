@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.data.repository
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -80,11 +81,14 @@ class GameRepository @Inject constructor(
         return gameDao.getGameById(id)?.toDomain()
     }
 
+    suspend fun getShelfLocations(): List<String> = gameDao.getShelfLocations()
+
     suspend fun createGame(
         title: String,
         notes: String? = null,
         isWishlist: Boolean = false,
-        isSeenElsewhere: Boolean = false
+        isSeenElsewhere: Boolean = false,
+        shelfLocation: String? = null
     ): Game {
         val now = System.currentTimeMillis()
         val entity = GameEntity(
@@ -94,6 +98,7 @@ class GameRepository @Inject constructor(
             notes = notes,
             isWishlist = isWishlist,
             isSeenElsewhere = isSeenElsewhere,
+            shelfLocation = shelfLocation?.trim()?.ifBlank { null },
             createdAt = now,
             updatedAt = now
         )
@@ -121,7 +126,8 @@ class GameRepository @Inject constructor(
         isExpansion: Boolean = false,
         parentBggId: Int? = null,
         isWishlist: Boolean = false,
-        isSeenElsewhere: Boolean = false
+        isSeenElsewhere: Boolean = false,
+        shelfLocation: String? = null
     ): Game {
         // Check for existing game with this BGG ID
         val existing = gameDao.getGameByBggId(bggId)
@@ -155,6 +161,7 @@ class GameRepository @Inject constructor(
             parentBggId = parentBggId,
             isWishlist = isWishlist,
             isSeenElsewhere = isSeenElsewhere,
+            shelfLocation = shelfLocation?.trim()?.ifBlank { null },
             createdAt = now,
             updatedAt = now
         )
@@ -221,6 +228,7 @@ class GameRepository @Inject constructor(
             isWishlist = isWishlist,
             isSeenElsewhere = isSeenElsewhere,
             nicePhotoUri = nicePhotoUri,
+            shelfLocation = shelfLocation,
             notes = notes,
             categories = categoriesJson?.let {
                 try { json.decodeFromString<List<String>>(it) }
@@ -265,6 +273,7 @@ class GameRepository @Inject constructor(
             isWishlist = isWishlist,
             isSeenElsewhere = isSeenElsewhere,
             nicePhotoUri = nicePhotoUri,
+            shelfLocation = shelfLocation,
             notes = notes,
             categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null,
             mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null,
@@ -702,7 +711,7 @@ class GameRepository @Inject constructor(
         return try {
             val file = when {
                 localPath.startsWith("file://") -> {
-                    val uri = android.net.Uri.parse(localPath)
+                    val uri = localPath.toUri()
                     java.io.File(uri.path ?: return false)
                 }
                 localPath.startsWith("/") -> {
@@ -758,7 +767,7 @@ class GameRepository @Inject constructor(
             if (photoFiles.isEmpty()) return 0
             // Include wishlist and seen games without reading every game's full metadata.
             val validPhotoFiles = gameDao.getGamePhotoUris()
-                .mapNotNullTo(mutableSetOf()) { Uri.parse(it).lastPathSegment }
+                .mapNotNullTo(mutableSetOf()) { it.toUri().lastPathSegment }
 
             // Delete files that aren't referenced by any game
             for (file in photoFiles) {

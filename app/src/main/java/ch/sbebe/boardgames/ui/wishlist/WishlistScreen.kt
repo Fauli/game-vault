@@ -200,13 +200,13 @@ fun WishlistContent(
 private fun WishlistContentInternal(
     wishlistGames: List<Game>,
     searchQuery: String,
-    playCounts: Map<String, Int> = emptyMap(),
     onSearchQueryChange: (String) -> Unit,
     onGameClick: (String) -> Unit,
     onMoveToInventory: (String) -> Unit,
     onDeleteGame: (String) -> Unit,
-    isOffline: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playCounts: Map<String, Int> = emptyMap(),
+    isOffline: Boolean = false
 ) {
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var gameToMove by remember { mutableStateOf<Game?>(null) }

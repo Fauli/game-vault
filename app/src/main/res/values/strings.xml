@@ -6,5 +6,4 @@
     <string name="widget_name">Game of the Day</string>
     <string name="widget_description">Shows a random game from your collection daily</string>
     <string name="widget_loading">Loading…</string>
-    <string name="widget_no_games">Add games to see suggestions!</string>
 </resources>

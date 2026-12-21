@@ -59,6 +59,7 @@ fun BggSearchDialog(
     searchMessage: String?,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onBggSettings: () -> Unit,
     onPreview: suspend (Int) -> BggGameDetails?,
     onSelect: (BggEnrichedMatch) -> Unit,
     onDismiss: () -> Unit
@@ -190,6 +191,7 @@ fun BggSearchDialog(
             description = full?.description,
             isLoading = loading,
             unavailable = !loading && full == null,
+            onBggSettings = onBggSettings,
             actionLabel = "Use this game",
             onAction = {
                 preview = null

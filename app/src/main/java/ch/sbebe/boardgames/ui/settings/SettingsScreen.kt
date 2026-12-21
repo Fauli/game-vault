@@ -122,7 +122,7 @@ fun SettingsScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showHowToUseDialog by remember { mutableStateOf(false) }
     var newTagName by remember { mutableStateOf("") }
-    var newTagColor by remember { mutableStateOf(TagEntity.COLOR_BLUE) }
+    var newTagColor by remember { androidx.compose.runtime.mutableLongStateOf(TagEntity.COLOR_BLUE) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -134,6 +134,32 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
         uri?.let { viewModel.exportToZip(it) }
+    }
+
+    val backupTypes = arrayOf("application/json", "application/zip", "application/x-zip-compressed", "application/octet-stream")
+    val verifyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::verifyBackup)
+    }
+    state.verification?.let { check ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissVerification,
+            title = { Text("Backup check") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val type = if (check.photoArchive) "ZIP" else "JSON"
+                    Text("$type · ${java.text.DateFormat.getDateTimeInstance().format(Date(check.exportedAt))}")
+                    Text("Games  ${check.games}   ·   Plays  ${check.plays}   ·   Images  ${check.photos}")
+                    when {
+                        check.missing > 0 -> Text("Missing or unreadable personal photos · ${check.missing}",
+                            color = MaterialTheme.colorScheme.error)
+                        !check.photoArchive -> Text("JSON contains records only. Use ZIP for photos.")
+                        else -> Text("Archive and record links checked. All referenced personal photos have readable image headers.")
+                    }
+                    Text("No changes were made to your collection.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = viewModel::dismissVerification) { Text("Done") } }
+        )
     }
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -568,9 +594,9 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (bggDataSource == BggDataSource.SCRAPER) {
-                            "Web scraper works without registration. Use this while waiting for API approval."
+                            "Web access works without registration. If BGG declines a detail page, Game Vault can use a saved API token."
                         } else {
-                            "API requires a token from boardgamegeek.com/applications (3-6 weeks approval)."
+                            "Use your BoardGameGeek API token to load game details."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -738,9 +764,7 @@ fun SettingsScreen(
 
                         FilledTonalButton(
                             onClick = {
-                                importLauncher.launch(
-                                    arrayOf("application/json", "application/zip", "application/x-zip-compressed", "application/octet-stream")
-                                )
+                                importLauncher.launch(backupTypes)
                             },
                             enabled = !state.isExporting && !state.isImporting && !state.isExportingZip,
                             modifier = Modifier.weight(1f)
@@ -795,6 +819,11 @@ fun SettingsScreen(
                             Text("Export ZIP with photos (~$sizeDisplay)")
                         }
                     }
+                    TextButton(
+                        onClick = { verifyLauncher.launch(backupTypes) },
+                        enabled = !state.isVerifying && !state.isImporting && !state.isRestoring,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (state.isVerifying) "Checking backup…" else "Verify backup file") }
                 }
             }
 
@@ -1307,11 +1336,15 @@ fun SettingsScreen(
                 ) {
                     HowToUseSection(
                         title = "Inventory",
-                        description = "Add games with + or scan your shelf. Long-press a search result to preview a game."
+                        description = "Add games with + or scan your shelf. Search by title or shelf location. Long-press for a preview. Open the sort menu to save your filters."
+                    )
+                    HowToUseSection(
+                        title = "Game Night",
+                        description = "Tap the dice in Collection. Choose your group size, time limit and complexity. Tap a pick to open it. Roll again moves to the next group."
                     )
                     HowToUseSection(
                         title = "Scanning Games",
-                        description = "Tap \"Scan\" to photograph your game shelf. AI will detect games and match them with BoardGameGeek. Requires an API key (Claude or OpenAI) configured in Settings."
+                        description = "Tap \"Scan\" to photograph your game shelf. AI matches games with BoardGameGeek. Choose one shelf for the new games before adding them. Requires an API key (Claude or OpenAI) configured in Settings."
                     )
                     HowToUseSection(
                         title = "Wishlist",
@@ -1323,11 +1356,11 @@ fun SettingsScreen(
                     )
                     HowToUseSection(
                         title = "Play History",
-                        description = "Open a game and tap Log Play to record a session with up to five photos. Go to Stats → Play History and tap the camera on a play to see its photos."
+                        description = "Open a game and tap Log Play. Choose a date, reuse the previous group, select expansions and add up to five photos. In Stats → Play History, search by player, winner, game or notes. Tap the gallery icon to browse matching photos."
                     )
                     HowToUseSection(
                         title = "Backups",
-                        description = "In Settings, choose Export ZIP with photos to save your library and pictures together. Import reads ZIP and JSON. For automatic photo backups, choose a folder and switch on Include photos and Auto-backup on changes."
+                        description = "In Settings, choose Export ZIP with photos to save your library and pictures together. Use Verify backup file to check a ZIP or JSON before importing. For automatic photo backups, choose a folder and switch on Include photos and Auto-backup on changes."
                     )
                 }
             }

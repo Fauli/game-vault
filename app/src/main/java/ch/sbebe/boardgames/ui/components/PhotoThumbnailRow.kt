@@ -40,11 +40,11 @@ import coil3.compose.AsyncImage
 @Composable
 fun PhotoThumbnailRow(
     images: List<String>,
+    onImageClick: (index: Int) -> Unit,
+    modifier: Modifier = Modifier,
     maxVisible: Int = 3,
     thumbnailSize: Dp = 40.dp,
-    onImageClick: (index: Int) -> Unit,
-    onAddClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onAddClick: (() -> Unit)? = null
 ) {
     val visibleImages = images.take(maxVisible)
     val overflowCount = images.size - maxVisible

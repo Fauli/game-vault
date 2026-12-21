@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Transaction
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -31,6 +32,27 @@ interface PlaySessionDao {
 
     @Update
     suspend fun updatePlaySession(playSession: PlaySessionEntity)
+
+    @Query("""
+        UPDATE games SET
+            lastPlayedAt = (SELECT MAX(playedAt) FROM play_sessions WHERE gameId = :gameId),
+            played = EXISTS(SELECT 1 FROM play_sessions WHERE gameId = :gameId)
+        WHERE id = :gameId
+    """)
+    suspend fun refreshPlayedDate(gameId: String)
+
+    @Transaction
+    suspend fun recordPlay(session: PlaySessionEntity, editing: Boolean) {
+        if (editing) updatePlaySession(session) else insertPlaySession(session)
+        refreshPlayedDate(session.gameId)
+    }
+
+    @Transaction
+    suspend fun removePlay(id: String) {
+        val session = getPlaySessionById(id) ?: return
+        deletePlaySessionById(id)
+        refreshPlayedDate(session.gameId)
+    }
 
     @Delete
     suspend fun deletePlaySession(playSession: PlaySessionEntity)
@@ -194,6 +216,7 @@ interface PlaySessionDao {
             ps.players,
             ps.winner,
             ps.notes,
+            ps.expansionNames,
             ps.durationMinutes,
             ps.createdAt,
             (SELECT COUNT(*) FROM play_session_images WHERE playSessionId = ps.id) as imageCount
@@ -236,6 +259,7 @@ data class PlaySessionWithGame(
     val players: String?,
     val winner: String?,
     val notes: String?,
+    val expansionNames: List<String>? = null,
     val durationMinutes: Int?,
     val createdAt: Long,
     val imageCount: Int = 0

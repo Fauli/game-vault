@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ch.sbebe.boardgames.ui.theme.Orange400
@@ -18,12 +19,12 @@ import ch.sbebe.boardgames.ui.theme.Orange400
 @Composable
 fun StarRating(
     rating: Int,
+    modifier: Modifier = Modifier,
     maxRating: Int = 10,
     starCount: Int = 5,
     starSize: Dp = 16.dp,
     filledColor: Color = Orange400,
-    emptyColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-    modifier: Modifier = Modifier
+    emptyColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
 ) {
     // Convert rating (e.g., 8 out of 10) to stars (e.g., 4 out of 5)
     val starsToShow = (rating.toFloat() / maxRating * starCount)
@@ -55,11 +56,11 @@ fun StarRating(
 @Composable
 fun BggRatingStars(
     rating: Double,
+    modifier: Modifier = Modifier,
     starCount: Int = 5,
     starSize: Dp = 14.dp,
     filledColor: Color = MaterialTheme.colorScheme.tertiary,
-    emptyColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-    modifier: Modifier = Modifier
+    emptyColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
 ) {
     // BGG ratings are out of 10, convert to stars
     val starsToShow = (rating / 10.0 * starCount).toFloat()
@@ -80,7 +81,7 @@ fun BggRatingStars(
             }
             Icon(
                 imageVector = icon,
-                contentDescription = if (index == 0) "BGG rating ${String.format("%.1f", rating)}" else null,
+                contentDescription = if (index == 0) "BGG rating ${String.format(LocalConfiguration.current.locales[0], "%.1f", rating)}" else null,
                 tint = tint,
                 modifier = Modifier.size(starSize)
             )

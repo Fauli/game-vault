@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.data.backup
 
 import android.content.Context
+import ch.sbebe.boardgames.ui.history.matchesHistory
 import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +12,7 @@ import ch.sbebe.boardgames.data.local.entity.LoanEntity
 import ch.sbebe.boardgames.data.local.entity.PlaySessionEntity
 import ch.sbebe.boardgames.data.local.entity.PlaySessionImageEntity
 import ch.sbebe.boardgames.data.local.entity.TagEntity
+import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.data.settings.SettingsRepository
 import com.google.common.truth.Truth.assertThat
@@ -168,5 +170,86 @@ class PhotoBackupTest {
         repo.deletePlaySession(play.id)
         assertThat(table.exists()).isFalse()
         assertThat(box.exists()).isTrue()
+    }
+
+    @Test
+    fun `new games share shelf suggestions without moving existing editions`() = runBlocking<Unit> {
+        val games = GameRepository(db.gameDao(), db.loanDao(), repository, mockk(), context)
+        val first = games.createGame("Game A", shelfLocation = "  Kallax B1 ")
+        val second = games.createGameWithBgg("Game B", 85, null, shelfLocation = "Kallax B1")
+        games.createGameWithBgg("Duplicate", 85, null, shelfLocation = "Other shelf")
+        games.createGame("No shelf", shelfLocation = " ")
+        games.createGame("Wish", isWishlist = true, shelfLocation = "Skip me")
+        games.createGame("Borrowed", isSeenElsewhere = true, shelfLocation = "Skip me too")
+        assertThat(first.shelfLocation).isEqualTo("Kallax B1")
+        assertThat(games.getGameById(second.id)?.shelfLocation).isEqualTo("Kallax B1")
+        assertThat(games.getShelfLocations()).containsExactly("Kallax B1")
+    }
+
+    @Test
+    fun `shelf and expansion records survive backup and verification leaves the library alone`() = runBlocking<Unit> {
+        db.gameDao().insertGame(game.copy(shelfLocation = "Left shelf B2"))
+        val extras = listOf("Traders, Builders", "River")
+        db.playSessionDao().insertPlaySession(play.copy(expansionNames = extras, players = "Ada,Ken"))
+        repository.exportToUri(Uri.fromFile(backup)).getOrThrow()
+        db.clearAllTables()
+        val check = repository.verify(Uri.fromFile(backup)).getOrThrow()
+        assertThat(check.games).isEqualTo(1)
+        assertThat(check.plays).isEqualTo(1)
+        assertThat(check.photoArchive).isFalse()
+        assertThat(db.gameDao().getAllGamesForBackup().first()).isEmpty()
+        repository.importFromUri(Uri.fromFile(backup)).getOrThrow()
+        assertThat(db.gameDao().getGameById(game.id)?.shelfLocation).isEqualTo("Left shelf B2")
+        val repo = PlaySessionRepository(db.playSessionDao(), db.playSessionImageDao(), repository, context)
+        val restored = repo.getAllPlaySessionsWithGames().first().single()
+        assertThat(restored.expansionNames).isEqualTo(extras)
+        for (term in listOf("test", "keN", "adA", "FUN", "river")) {
+            assertThat(restored.matchesHistory(term)).isTrue()
+        }
+        assertThat(restored.matchesHistory("unknown")).isFalse()
+    }
+
+    @Test
+    fun `backdating edits and deletions recompute the last played date`() = runBlocking<Unit> {
+        db.gameDao().insertGame(game)
+        val repo = PlaySessionRepository(db.playSessionDao(), db.playSessionImageDao(), repository, context)
+        val now = java.time.Instant.now()
+        val latest = repo.createPlaySession(game.id, now)
+        val earlier = repo.createPlaySession(game.id, now.minusSeconds(86400))
+        assertThat(db.gameDao().getGameById(game.id)?.lastPlayedAt).isEqualTo(now.toEpochMilli())
+        repo.updatePlaySession(latest.copy(playedAt = now.minusSeconds(172800)))
+        assertThat(db.gameDao().getGameById(game.id)?.lastPlayedAt).isEqualTo(earlier.playedAt.toEpochMilli())
+        repo.deletePlaySession(earlier.id)
+        assertThat(db.gameDao().getGameById(game.id)?.lastPlayedAt).isEqualTo(now.minusSeconds(172800).toEpochMilli())
+        repo.deletePlaySession(latest.id)
+        assertThat(db.gameDao().getGameById(game.id)?.lastPlayedAt).isNull()
+    }
+
+    @Test
+    fun `verify detects a missing photo and rejects a truncated zip`() = runBlocking<Unit> {
+        db.gameDao().insertGame(game)
+        db.playSessionDao().insertPlaySession(play)
+        db.playSessionImageDao().insertImage(PlaySessionImageEntity("one", play.id, "file:///old/a.jpg"))
+        repository.exportToUri(Uri.fromFile(backup)).getOrThrow()
+        assertThat(repository.verify(Uri.fromFile(backup)).getOrThrow().missing).isEqualTo(1)
+        backup.writeText("PKinvalid")
+        assertThat(repository.verify(Uri.fromFile(backup)).isFailure).isTrue()
+        assertThat(db.playSessionDao().getPlaySessionById(play.id)).isEqualTo(play)
+    }
+
+    @Test
+    fun `document write detects full storage truncated uploads and changed contents`() = runBlocking<Unit> {
+        backup.writeBytes(ByteArray(200000) { (it % 251).toByte() })
+        val output = java.io.ByteArrayOutputStream()
+        writeVerifiedBackup(backup, { output }, { output.toByteArray().inputStream() })
+        for (bad in listOf(output.toByteArray().copyOf(65000), ByteArray(output.size()))) {
+            val failure = runCatching { writeVerifiedBackup(backup, { output }, { bad.inputStream() }) }
+            assertThat(failure.isFailure).isTrue()
+        }
+        val full = object : java.io.OutputStream() {
+            override fun write(value: Int) { throw java.io.IOException("Storage full") }
+        }
+        val failed = runCatching { writeVerifiedBackup(backup, { full }, { error("Unexpected read") }) }
+        assertThat(failed.exceptionOrNull()).isInstanceOf(java.io.IOException::class.java)
     }
 }

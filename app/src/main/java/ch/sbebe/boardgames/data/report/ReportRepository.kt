@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.data.report
 
+import androidx.core.graphics.scale
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -80,7 +81,7 @@ class ReportRepository @Inject constructor(
 
         // Use a tall canvas for long descriptions, will crop to actual content
         val maxHeight = 2400
-        val bitmap = Bitmap.createBitmap(cardWidth, maxHeight, Bitmap.Config.ARGB_8888)
+        val bitmap = androidx.core.graphics.createBitmap(cardWidth, maxHeight)
         val canvas = Canvas(bitmap)
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -190,7 +191,7 @@ class ReportRepository @Inject constructor(
             game.bggRating?.let { rating ->
                 drawRatingBoxImproved(
                     canvas, ratingX, yOffset, ratingBoxWidth, ratingBoxHeight,
-                    String.format("%.1f", rating), "BGG Rating",
+                    String.format(java.util.Locale.getDefault(), "%.1f", rating), "BGG Rating",
                     getRatingColor(rating), paint
                 )
                 ratingX += ratingBoxWidth + ratingSpacing
@@ -265,7 +266,7 @@ class ReportRepository @Inject constructor(
         bitmap.recycle()
 
         // Apply rounded corners to final bitmap
-        val finalBitmap = Bitmap.createBitmap(cardWidth, actualHeight, Bitmap.Config.ARGB_8888)
+        val finalBitmap = androidx.core.graphics.createBitmap(cardWidth, actualHeight)
         val finalCanvas = Canvas(finalBitmap)
         val finalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         val shader = BitmapShader(croppedBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -633,7 +634,7 @@ class ReportRepository @Inject constructor(
             }
         }
 
-        val bitmap = Bitmap.createBitmap(REPORT_WIDTH, height, Bitmap.Config.ARGB_8888)
+        val bitmap = androidx.core.graphics.createBitmap(REPORT_WIDTH, height)
         val canvas = Canvas(bitmap)
 
         // Draw background
@@ -700,7 +701,7 @@ class ReportRepository @Inject constructor(
         val logoSize = 80
         val logoBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.top_left_logo)
         if (logoBitmap != null) {
-            val scaledLogo = Bitmap.createScaledBitmap(logoBitmap, logoSize, logoSize, true)
+            val scaledLogo = logoBitmap.scale(logoSize, logoSize)
             val logoX = (REPORT_WIDTH - logoSize) / 2f
             val logoY = 20f
             canvas.drawBitmap(scaledLogo, logoX, logoY, paint)
@@ -732,7 +733,7 @@ class ReportRepository @Inject constructor(
         val statItems = listOf(
             Pair("${stats.totalGames}", "Games"),
             Pair("${stats.playedPercentage}%", "Played"),
-            Pair(stats.avgBggRating?.let { String.format("%.1f", it) } ?: "-", "Avg Rating")
+            Pair(stats.avgBggRating?.let { String.format(java.util.Locale.getDefault(), "%.1f", it) } ?: "-", "Avg Rating")
         )
 
         statItems.forEachIndexed { index, pair ->
@@ -959,7 +960,7 @@ class ReportRepository @Inject constructor(
             ) ?: return null
 
             // Final scale to exact target size with high quality
-            val finalBitmap = Bitmap.createScaledBitmap(sampledBitmap, targetSize, targetSize, true)
+            val finalBitmap = sampledBitmap.scale(targetSize, targetSize)
             if (finalBitmap != sampledBitmap) {
                 sampledBitmap.recycle()
             }
@@ -1000,7 +1001,7 @@ class ReportRepository @Inject constructor(
         val scaledWidth = (width * scale).toInt()
         val scaledHeight = (height * scale).toInt()
 
-        val scaled = Bitmap.createScaledBitmap(bitmap, scaledWidth, scaledHeight, true)
+        val scaled = bitmap.scale(scaledWidth, scaledHeight)
         bitmap.recycle()
 
         // Crop to exact target size
@@ -1177,8 +1178,8 @@ class ReportRepository @Inject constructor(
             val stats = listOf(
                 "Total Games: ${data.stats.totalGames}",
                 "Played: ${data.stats.playedCount} (${data.stats.playedPercentage}%)",
-                "Average BGG Rating: ${data.stats.avgBggRating?.let { String.format("%.1f", it) } ?: "N/A"}",
-                "Average My Rating: ${data.stats.avgMyRating?.let { String.format("%.1f", it) } ?: "N/A"}",
+                "Average BGG Rating: ${data.stats.avgBggRating?.let { String.format(java.util.Locale.getDefault(), "%.1f", it) } ?: "N/A"}",
+                "Average My Rating: ${data.stats.avgMyRating?.let { String.format(java.util.Locale.getDefault(), "%.1f", it) } ?: "N/A"}",
                 "Total Play Sessions: ${data.stats.totalPlaySessions}"
             )
 
@@ -1244,7 +1245,7 @@ class ReportRepository @Inject constructor(
                 val ratingText = buildString {
                     append("${index + 1}. ${game.title}")
                     game.myRating?.let { append(" - My: $it") }
-                    game.bggRating?.let { append(" | BGG: ${String.format("%.1f", it)}") }
+                    game.bggRating?.let { append(" | BGG: ${String.format(java.util.Locale.getDefault(), "%.1f", it)}") }
                 }
                 canvas.drawText(ratingText, margin, yOffset, paint)
                 yOffset += 16f
@@ -1276,7 +1277,7 @@ class ReportRepository @Inject constructor(
             for ((index, game) in topWishlist.withIndex()) {
                 val ratingText = buildString {
                     append("${index + 1}. ${game.title}")
-                    game.bggRating?.let { append(" - BGG: ${String.format("%.1f", it)}") }
+                    game.bggRating?.let { append(" - BGG: ${String.format(java.util.Locale.getDefault(), "%.1f", it)}") }
                 }
                 canvas.drawText(ratingText, margin, yOffset, paint)
                 yOffset += 16f
@@ -1479,7 +1480,7 @@ class ReportRepository @Inject constructor(
         val ratingsText = buildString {
             game.myRating?.let { append("My: $it") }
             if (game.myRating != null && game.bggRating != null) append(" | ")
-            game.bggRating?.let { append("BGG: ${String.format("%.1f", it)}") }
+            game.bggRating?.let { append("BGG: ${String.format(java.util.Locale.getDefault(), "%.1f", it)}") }
         }
         if (ratingsText.isNotEmpty()) {
             paint.color = Color.BLACK

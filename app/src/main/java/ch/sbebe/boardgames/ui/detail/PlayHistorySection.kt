@@ -44,11 +44,11 @@ import ch.sbebe.boardgames.ui.components.PhotoThumbnailRow
 @Composable
 fun PlayHistorySection(
     playSessions: List<PlaySession>,
-    sessionImages: Map<String, List<SessionImageData>> = emptyMap(),
     totalPlays: Int,
     onEditSession: (PlaySession) -> Unit,
     onDeleteSession: (PlaySession) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sessionImages: Map<String, List<SessionImageData>> = emptyMap()
 ) {
     var isExpanded by remember { mutableStateOf(true) }
     var showPhotoViewer by remember { mutableStateOf(false) }
@@ -234,6 +234,9 @@ private fun PlaySessionItem(
                 }
 
                 // Notes
+                if (session.expansionNames.isNotEmpty()) {
+                    Text("With ${session.expansionNames.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                }
                 if (!session.notes.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(

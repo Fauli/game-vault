@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.ui.scan
 
+import ch.sbebe.boardgames.ui.components.ShelfLocationField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -317,6 +318,17 @@ fun ScanResultsScreen(
                                 count = newGames.size,
                                 iconTint = Orange400
                             )
+                        }
+
+                        if (viewModel.canAssignShelf) {
+                            item {
+                                ShelfLocationField(
+                                    location = state.shelfLocation,
+                                    onChange = viewModel::onShelfChange,
+                                    loadShelves = viewModel::getShelfLocations,
+                                    label = "Shelf for new games (optional)"
+                                )
+                            }
                         }
 
                         items(newGames, key = { it.detection.id }) { detectionWithBgg ->

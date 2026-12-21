@@ -147,8 +147,8 @@ fun FullScreenPhotoViewer(
                         }
                     }
 
-                    // Page indicator dots (bottom)
-                    if (images.size > 1) {
+                    // Larger galleries use the page counter in the toolbar.
+                    if (images.size in 2..10) {
                         Row(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)

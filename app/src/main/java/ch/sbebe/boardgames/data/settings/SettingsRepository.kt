@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,11 +32,10 @@ class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-
-    private val encryptedPrefs = createEncryptedPrefs()
+    private val credentials = CredentialStore(
+        context, listOf(KEY_ANTHROPIC_API_KEY, KEY_BGG_API_TOKEN, KEY_OPENAI_API_KEY)
+    )
+    val credentialsUnavailable get() = credentials.unavailable
 
     private val _anthropicApiKey = MutableStateFlow(getAnthropicApiKey())
     val anthropicApiKey: StateFlow<String?> = _anthropicApiKey.asStateFlow()
@@ -80,60 +77,36 @@ class SettingsRepository @Inject constructor(
         prefs.edit { putString(KEY_RECENT_RECOMMENDATIONS, recent.joinToString("\n")) }
     }
 
-    fun getAnthropicApiKey(): String? {
-        return encryptedPrefs.getString(KEY_ANTHROPIC_API_KEY, null)
-    }
+    fun getAnthropicApiKey(): String? = credentials.get(KEY_ANTHROPIC_API_KEY)
 
-    fun setAnthropicApiKey(apiKey: String?) {
-        encryptedPrefs.edit().apply {
-            if (apiKey.isNullOrBlank()) {
-                remove(KEY_ANTHROPIC_API_KEY)
-            } else {
-                putString(KEY_ANTHROPIC_API_KEY, apiKey.trim())
-            }
-            apply()
-        }
-        _anthropicApiKey.value = apiKey?.trim()
+    fun setAnthropicApiKey(value: String?): Boolean {
+        if (!credentials.set(KEY_ANTHROPIC_API_KEY, value)) return false
+        _anthropicApiKey.value = getAnthropicApiKey()
+        return true
     }
 
     fun hasAnthropicApiKey(): Boolean {
         return !getAnthropicApiKey().isNullOrBlank()
     }
 
-    fun getBggApiToken(): String? {
-        return encryptedPrefs.getString(KEY_BGG_API_TOKEN, null)
-    }
+    fun getBggApiToken(): String? = credentials.get(KEY_BGG_API_TOKEN)
 
-    fun setBggApiToken(token: String?) {
-        encryptedPrefs.edit().apply {
-            if (token.isNullOrBlank()) {
-                remove(KEY_BGG_API_TOKEN)
-            } else {
-                putString(KEY_BGG_API_TOKEN, token.trim())
-            }
-            apply()
-        }
-        _bggApiToken.value = token?.trim()
+    fun setBggApiToken(value: String?): Boolean {
+        if (!credentials.set(KEY_BGG_API_TOKEN, value)) return false
+        _bggApiToken.value = getBggApiToken()
+        return true
     }
 
     fun hasBggApiToken(): Boolean {
         return !getBggApiToken().isNullOrBlank()
     }
 
-    fun getOpenAIApiKey(): String? {
-        return encryptedPrefs.getString(KEY_OPENAI_API_KEY, null)
-    }
+    fun getOpenAIApiKey(): String? = credentials.get(KEY_OPENAI_API_KEY)
 
-    fun setOpenAIApiKey(apiKey: String?) {
-        encryptedPrefs.edit().apply {
-            if (apiKey.isNullOrBlank()) {
-                remove(KEY_OPENAI_API_KEY)
-            } else {
-                putString(KEY_OPENAI_API_KEY, apiKey.trim())
-            }
-            apply()
-        }
-        _openAiApiKey.value = apiKey?.trim()
+    fun setOpenAIApiKey(value: String?): Boolean {
+        if (!credentials.set(KEY_OPENAI_API_KEY, value)) return false
+        _openAiApiKey.value = getOpenAIApiKey()
+        return true
     }
 
     fun hasOpenAIApiKey(): Boolean {
@@ -150,7 +123,7 @@ class SettingsRepository @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
-        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        prefs.edit { putString(KEY_THEME_MODE, mode.name) }
         _themeMode.value = mode
     }
 
@@ -164,7 +137,7 @@ class SettingsRepository @Inject constructor(
     }
 
     fun setBggDataSource(source: BggDataSource) {
-        prefs.edit().putString(KEY_BGG_DATA_SOURCE, source.name).apply()
+        prefs.edit { putString(KEY_BGG_DATA_SOURCE, source.name) }
         _bggDataSource.value = source
     }
 
@@ -222,7 +195,7 @@ class SettingsRepository @Inject constructor(
     }
 
     fun setAutoBackupEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled) }
         _isAutoBackupEnabled.value = enabled
     }
 
@@ -253,41 +226,11 @@ class SettingsRepository @Inject constructor(
     }
 
     fun setAiModel(model: AiModel) {
-        prefs.edit().putString(KEY_AI_MODEL, model.name).apply()
+        prefs.edit { putString(KEY_AI_MODEL, model.name) }
         _aiModel.value = model
     }
 
-    /**
-     * Creates encrypted SharedPreferences with error recovery.
-     * If the keystore key is corrupted (e.g., after app reinstall),
-     * deletes the corrupted preferences file and creates a fresh one.
-     */
-    private fun createEncryptedPrefs(): android.content.SharedPreferences {
-        return try {
-            EncryptedSharedPreferences.create(
-                context,
-                SECURE_PREFS_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        } catch (e: Exception) {
-            // Keystore key corrupted - delete the preferences file and retry
-            val prefsFile = java.io.File(context.filesDir.parent, "shared_prefs/$SECURE_PREFS_NAME.xml")
-            prefsFile.delete()
-
-            EncryptedSharedPreferences.create(
-                context,
-                SECURE_PREFS_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        }
-    }
-
     companion object {
-        private const val SECURE_PREFS_NAME = "secure_settings"
         private const val KEY_ANTHROPIC_API_KEY = "anthropic_api_key"
         private const val KEY_BGG_API_TOKEN = "bgg_api_token"
         private const val KEY_OPENAI_API_KEY = "openai_api_key"

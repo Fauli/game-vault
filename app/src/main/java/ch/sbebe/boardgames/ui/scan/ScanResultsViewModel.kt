@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.ui.scan
 
+import androidx.core.net.toUri
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -45,6 +46,7 @@ data class ScanResultsState(
     val needsOpenAiApiKey: Boolean = false,
     val hasAnalysisFailed: Boolean = false,
     val hasAnalyzed: Boolean = false,
+    val shelfLocation: String = "",
     val gamesAddedCount: Int = 0
 )
 
@@ -64,6 +66,14 @@ class ScanResultsViewModel @Inject constructor(
     // Determine which list to add games to
     private val isWishlist: Boolean = targetList == "wishlist"
     private val isSeenElsewhere: Boolean = targetList == "seen-elsewhere"
+
+    val canAssignShelf = !isWishlist && !isSeenElsewhere
+
+    suspend fun getShelfLocations() = gameRepository.getShelfLocations()
+
+    fun onShelfChange(value: String) {
+        if (canAssignShelf) _state.update { it.copy(shelfLocation = value.take(100)) }
+    }
 
     private val _state = MutableStateFlow(ScanResultsState(sessionId = sessionId))
     val state: StateFlow<ScanResultsState> = _state.asStateFlow()
@@ -118,7 +128,7 @@ class ScanResultsViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                val result = provider.analyzeImage(Uri.parse(imageUri))
+                val result = provider.analyzeImage(imageUri.toUri())
 
                 val detectionEntities = result.detections.map { detection ->
                     ScanDetectionEntity(
@@ -233,59 +243,64 @@ class ScanResultsViewModel @Inject constructor(
         }
     }
 
+    private suspend fun addDetection(detectionWithBgg: DetectionWithBgg, shelf: String) {
+        val detection = detectionWithBgg.detection
+        val bggMatch = detectionWithBgg.bggMatch
+
+        // Create game with BGG data if available
+        val game: ch.sbebe.boardgames.domain.model.Game
+        var imageUrl: String? = null
+
+        if (bggMatch != null) {
+            // Fetch full details from BGG
+            val details = bggRepository.getGameDetails(bggMatch.searchResult.id).getOrNull()
+            imageUrl = details?.imageUrl
+            game = gameRepository.createGameWithBgg(
+                title = bggMatch.searchResult.name,
+                bggId = bggMatch.searchResult.id,
+                bggRating = details?.rating,
+                minPlayers = details?.minPlayers,
+                maxPlayers = details?.maxPlayers,
+                bestPlayerCount = details?.bestPlayerCount,
+                yearPublished = details?.yearPublished ?: bggMatch.searchResult.yearPublished,
+                playingTime = details?.playingTime,
+                minAge = details?.minAge,
+                weight = details?.weight,
+                description = details?.description,
+                bggImageUrl = imageUrl,
+                categories = details?.categories ?: emptyList(),
+                mechanics = details?.mechanics ?: emptyList(),
+                isExpansion = details?.isExpansion ?: bggMatch.searchResult.isExpansion,
+                parentBggId = details?.parentBggId,
+                isWishlist = isWishlist,
+                isSeenElsewhere = isSeenElsewhere,
+                shelfLocation = shelf
+            )
+        } else {
+            game = gameRepository.createGame(
+                title = detection.rawTitle,
+                isWishlist = isWishlist,
+                isSeenElsewhere = isSeenElsewhere,
+                shelfLocation = shelf
+            )
+        }
+
+        scanRepository.confirmDetection(detection.id, game.id)
+
+        // Download BGG image if available
+        imageUrl?.let { url ->
+            gameRepository.downloadBggImage(game.id, url)
+        }
+    }
+
     fun confirmDetection(detectionWithBgg: DetectionWithBgg) {
         viewModelScope.launch {
             try {
-                val detection = detectionWithBgg.detection
-                val bggMatch = detectionWithBgg.bggMatch
-
-                // Create game with BGG data if available
-                val game: ch.sbebe.boardgames.domain.model.Game
-                var imageUrl: String? = null
-
-                if (bggMatch != null) {
-                    // Fetch full details from BGG
-                    val details = bggRepository.getGameDetails(bggMatch.searchResult.id).getOrNull()
-                    imageUrl = details?.imageUrl
-                    game = gameRepository.createGameWithBgg(
-                        title = bggMatch.searchResult.name,
-                        bggId = bggMatch.searchResult.id,
-                        bggRating = details?.rating,
-                        minPlayers = details?.minPlayers,
-                        maxPlayers = details?.maxPlayers,
-                        bestPlayerCount = details?.bestPlayerCount,
-                        yearPublished = details?.yearPublished,
-                        playingTime = details?.playingTime,
-                        minAge = details?.minAge,
-                        weight = details?.weight,
-                        description = details?.description,
-                        bggImageUrl = imageUrl,
-                        categories = details?.categories ?: emptyList(),
-                        mechanics = details?.mechanics ?: emptyList(),
-                        isExpansion = details?.isExpansion ?: false,
-                        parentBggId = details?.parentBggId,
-                        isWishlist = isWishlist,
-                        isSeenElsewhere = isSeenElsewhere
-                    )
-                } else {
-                    game = gameRepository.createGame(
-                        title = detection.rawTitle,
-                        isWishlist = isWishlist,
-                        isSeenElsewhere = isSeenElsewhere
-                    )
-                }
-
-                scanRepository.confirmDetection(detection.id, game.id)
-
-                // Download BGG image if available
-                imageUrl?.let { url ->
-                    gameRepository.downloadBggImage(game.id, url)
-                }
-
+                addDetection(detectionWithBgg, _state.value.shelfLocation)
                 // Remove from list and increment count
                 _state.update { state ->
                     state.copy(
-                        detections = state.detections.filter { it.detection.id != detection.id },
+                        detections = state.detections.filter { it.detection.id != detectionWithBgg.detection.id },
                         gamesAddedCount = state.gamesAddedCount + 1
                     )
                 }
@@ -314,6 +329,7 @@ class ScanResultsViewModel @Inject constructor(
 
     fun confirmAll() {
         viewModelScope.launch {
+            val shelf = _state.value.shelfLocation
             val currentDetections = _state.value.detections.filter { !it.existsInLibrary }.toList()
             var addedCount = 0
             var failedCount = 0
@@ -321,50 +337,8 @@ class ScanResultsViewModel @Inject constructor(
 
             for (detectionWithBgg in currentDetections) {
                 try {
-                    val detection = detectionWithBgg.detection
-                    val bggMatch = detectionWithBgg.bggMatch
-
-                    val game: ch.sbebe.boardgames.domain.model.Game
-                    var imageUrl: String? = null
-
-                    if (bggMatch != null) {
-                        val details = bggRepository.getGameDetails(bggMatch.searchResult.id).getOrNull()
-                        imageUrl = details?.imageUrl
-                        game = gameRepository.createGameWithBgg(
-                            title = bggMatch.searchResult.name,
-                            bggId = bggMatch.searchResult.id,
-                            bggRating = details?.rating,
-                            minPlayers = details?.minPlayers,
-                            maxPlayers = details?.maxPlayers,
-                            bestPlayerCount = details?.bestPlayerCount,
-                            yearPublished = details?.yearPublished,
-                            playingTime = details?.playingTime,
-                            minAge = details?.minAge,
-                            weight = details?.weight,
-                            description = details?.description,
-                            bggImageUrl = imageUrl,
-                            categories = details?.categories ?: emptyList(),
-                            mechanics = details?.mechanics ?: emptyList(),
-                            isExpansion = details?.isExpansion ?: false,
-                            parentBggId = details?.parentBggId,
-                            isWishlist = isWishlist,
-                            isSeenElsewhere = isSeenElsewhere
-                        )
-                    } else {
-                        game = gameRepository.createGame(
-                            title = detection.rawTitle,
-                            isWishlist = isWishlist,
-                            isSeenElsewhere = isSeenElsewhere
-                        )
-                    }
-
-                    scanRepository.confirmDetection(detection.id, game.id)
+                    addDetection(detectionWithBgg, shelf)
                     addedCount++
-
-                    // Download BGG image if available
-                    imageUrl?.let { url ->
-                        gameRepository.downloadBggImage(game.id, url)
-                    }
                 } catch (e: Exception) {
                     failedCount++
                     failedTitles.add(detectionWithBgg.detection.rawTitle)

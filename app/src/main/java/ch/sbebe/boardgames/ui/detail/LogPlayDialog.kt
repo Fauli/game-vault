@@ -1,6 +1,16 @@
 package ch.sbebe.boardgames.ui.detail
 
 import android.net.Uri
+import android.app.DatePickerDialog
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Checkbox
+import ch.sbebe.boardgames.domain.model.PlaySession
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +69,8 @@ data class LogPlayInput(
     val players: String,
     val winner: String,
     val notes: String,
+    val playedAt: Instant,
+    val expansionNames: List<String>,
     val durationMinutes: Int?,
     val newImageUris: List<Uri> = emptyList(),
     val deletedImageIds: List<String> = emptyList()
@@ -70,6 +82,8 @@ data class PlaySessionEditData(
     val players: List<String>,
     val winner: String?,
     val notes: String?,
+    val playedAt: Instant,
+    val expansionNames: List<String>,
     val durationMinutes: Int?,
     val images: List<SessionImageData> = emptyList()
 )
@@ -83,6 +97,8 @@ data class SessionImageData(
 fun LogPlayDialog(
     gameTitle: String,
     existingSession: PlaySessionEditData? = null,
+    lastSession: PlaySession? = null,
+    expansionOptions: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onConfirm: (LogPlayInput) -> Unit
 ) {
@@ -92,6 +108,14 @@ fun LogPlayDialog(
     var winner by remember { mutableStateOf(existingSession?.winner ?: "") }
     var notes by remember { mutableStateOf(existingSession?.notes ?: "") }
     var durationText by remember { mutableStateOf(existingSession?.durationMinutes?.toString() ?: "") }
+
+    val context = LocalContext.current
+    val zone = ZoneId.systemDefault()
+    val original = remember { existingSession?.playedAt ?: Instant.now() }
+    var date by remember { mutableStateOf(original.atZone(zone).toLocalDate()) }
+    val options = (expansionOptions + existingSession?.expansionNames.orEmpty()).distinct()
+    var expansions by remember { mutableStateOf(existingSession?.expansionNames.orEmpty().toSet()) }
+    var showExpansions by remember { mutableStateOf(false) }
 
     // Photo state
     var existingImages by remember { mutableStateOf(existingSession?.images ?: emptyList()) }
@@ -153,7 +177,39 @@ fun LogPlayDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth()) {
+                    TextButton(onClick = {
+                        DatePickerDialog(context, { _, year, month, day ->
+                            date = LocalDate.of(year, month + 1, day)
+                        }, date.year, date.monthValue - 1, date.dayOfMonth).apply {
+                            datePicker.maxDate = System.currentTimeMillis()
+                        }.show()
+                    }) {
+                        val day = if (date == LocalDate.now()) "Today"
+                            else date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                        Text("Date · $day")
+                    }
+                    if (!isEditMode && lastSession != null) {
+                        TextButton(onClick = {
+                            players = lastSession.players.joinToString(", ")
+                            playerCount = lastSession.playerCount ?: lastSession.players.size.coerceAtLeast(1)
+                            expansions = lastSession.expansionNames.intersect(options.toSet())
+                        }) { Text("Repeat last") }
+                    }
+                }
+                if (options.isNotEmpty()) {
+                    TextButton(onClick = { showExpansions = !showExpansions }) {
+                        Text("Expansions · ${expansions.size} selected")
+                    }
+                    if (showExpansions) options.forEach { name ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(name in expansions, onCheckedChange = {
+                                expansions = if (it) expansions + name else expansions - name
+                            })
+                            Text(name)
+                        }
+                    }
+                }
 
                 // Player count
                 Row(
@@ -355,6 +411,10 @@ fun LogPlayDialog(
                             onConfirm(
                                 LogPlayInput(
                                     sessionId = existingSession?.id,
+                                    playedAt = if (original.atZone(zone).toLocalDate() == date) original
+                                        else date.atTime(original.atZone(zone).toLocalTime()).atZone(zone)
+                                            .toInstant().coerceAtMost(Instant.now()),
+                                    expansionNames = expansions.toList(),
                                     playerCount = playerCount,
                                     players = players.trim(),
                                     winner = winner.trim(),

@@ -40,6 +40,8 @@ data class SettingsState(
     val isSaved: Boolean = false,
     val isExporting: Boolean = false,
     val isExportingZip: Boolean = false,
+    val isVerifying: Boolean = false,
+    val verification: ch.sbebe.boardgames.data.backup.BackupCheck? = null,
     val isImporting: Boolean = false,
     val exportSuccess: Int? = null,
     val zipExportSuccess: Int? = null,
@@ -101,6 +103,7 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
+        if (settingsRepository.credentialsUnavailable) credentialError()
         val existingKey = settingsRepository.getAnthropicApiKey()
         val existingOpenAiKey = settingsRepository.getOpenAIApiKey()
         val existingBggToken = settingsRepository.getBggApiToken()
@@ -116,13 +119,17 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    private fun credentialError() {
+        _state.update { it.copy(error = "Could not save credentials. Unlock the device and try again.") }
+    }
+
     fun onApiKeyChange(key: String) {
         _state.update { it.copy(apiKey = key, isSaved = false) }
     }
 
     fun saveApiKey() {
         val key = _state.value.apiKey
-        settingsRepository.setAnthropicApiKey(key.ifBlank { null })
+        if (!settingsRepository.setAnthropicApiKey(key.ifBlank { null })) return credentialError()
         _state.update {
             it.copy(
                 isSaved = true,
@@ -132,7 +139,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun clearApiKey() {
-        settingsRepository.setAnthropicApiKey(null)
+        if (!settingsRepository.setAnthropicApiKey(null)) return credentialError()
         _state.update {
             it.copy(
                 apiKey = "",
@@ -148,7 +155,7 @@ class SettingsViewModel @Inject constructor(
 
     fun saveOpenAiApiKey() {
         val key = _state.value.openAiApiKey
-        settingsRepository.setOpenAIApiKey(key.ifBlank { null })
+        if (!settingsRepository.setOpenAIApiKey(key.ifBlank { null })) return credentialError()
         _state.update {
             it.copy(
                 isSaved = true,
@@ -158,7 +165,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun clearOpenAiApiKey() {
-        settingsRepository.setOpenAIApiKey(null)
+        if (!settingsRepository.setOpenAIApiKey(null)) return credentialError()
         _state.update {
             it.copy(
                 openAiApiKey = "",
@@ -174,7 +181,7 @@ class SettingsViewModel @Inject constructor(
 
     fun saveBggToken() {
         val token = _state.value.bggToken
-        settingsRepository.setBggApiToken(token.ifBlank { null })
+        if (!settingsRepository.setBggApiToken(token.ifBlank { null })) return credentialError()
         _state.update {
             it.copy(
                 isSaved = true,
@@ -184,7 +191,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun clearBggToken() {
-        settingsRepository.setBggApiToken(null)
+        if (!settingsRepository.setBggApiToken(null)) return credentialError()
         _state.update {
             it.copy(
                 bggToken = "",
@@ -212,6 +219,21 @@ class SettingsViewModel @Inject constructor(
             )
         }
     }
+
+    fun verifyBackup(uri: Uri) {
+        _state.update { it.copy(isVerifying = true, verification = null) }
+        viewModelScope.launch {
+            val result = backupRepository.verify(uri)
+            _state.update {
+                it.copy(
+                    isVerifying = false, verification = result.getOrNull(),
+                    error = result.exceptionOrNull()?.let { "Backup check failed. ${it.message.orEmpty().take(120)}" }
+                )
+            }
+        }
+    }
+
+    fun dismissVerification() = _state.update { it.copy(verification = null) }
 
     fun importFromFile(uri: Uri, mergeStrategy: MergeStrategy = MergeStrategy.SKIP_EXISTING) {
         _state.update { it.copy(isImporting = true, error = null) }

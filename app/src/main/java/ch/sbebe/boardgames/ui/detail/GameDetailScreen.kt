@@ -99,6 +99,7 @@ import ch.sbebe.boardgames.ui.components.BorrowedBadge
 import ch.sbebe.boardgames.ui.components.LendGameDialog
 import ch.sbebe.boardgames.ui.components.LentOutBadge
 import ch.sbebe.boardgames.ui.components.ReturnBorrowedGameDialog
+import ch.sbebe.boardgames.ui.components.ShelfLocationField
 import ch.sbebe.boardgames.ui.components.SelectableTagChip
 import ch.sbebe.boardgames.ui.components.TagChip
 import coil3.compose.AsyncImage
@@ -108,6 +109,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun GameDetailScreen(
     onNavigateBack: () -> Unit,
+    onBggSettings: () -> Unit,
     onNavigateToPlayHistory: () -> Unit,
     onNavigateToGame: (String) -> Unit = {},
     isWishlistMode: Boolean = false,
@@ -206,6 +208,7 @@ fun GameDetailScreen(
             searchQuery = state.bggSearchQuery,
             searchMessage = state.bggSearchMessage,
             onQueryChange = viewModel::updateBggQuery,
+            onBggSettings = onBggSettings,
             onPreview = viewModel::previewBggGame,
             onSearch = viewModel::searchBgg,
             onSelect = viewModel::selectBggGame,
@@ -222,6 +225,8 @@ fun GameDetailScreen(
                 players = session.players,
                 winner = session.winner,
                 notes = session.notes,
+                playedAt = session.playedAt,
+                expansionNames = session.expansionNames,
                 durationMinutes = session.durationMinutes,
                 images = state.sessionToEditImages
             )
@@ -229,6 +234,8 @@ fun GameDetailScreen(
         LogPlayDialog(
             gameTitle = state.title,
             existingSession = editData,
+            lastSession = state.playSessions.firstOrNull(),
+            expansionOptions = state.expansions.filter { !it.isWishlist && !it.isSeenElsewhere }.map { it.title },
             onDismiss = viewModel::hideLogPlayDialog,
             onConfirm = { input ->
                 viewModel.logPlay(
@@ -237,6 +244,8 @@ fun GameDetailScreen(
                     players = input.players,
                     winner = input.winner,
                     notes = input.notes,
+                    playedAt = input.playedAt,
+                    expansionNames = input.expansionNames,
                     durationMinutes = input.durationMinutes,
                     newImageUris = input.newImageUris,
                     deletedImageIds = input.deletedImageIds
@@ -1097,6 +1106,15 @@ fun GameDetailScreen(
                     }
                 }
 
+                if (!state.isWishlistMode && !state.isSeenElsewhereMode) {
+                    ShelfLocationField(
+                        location = state.shelfLocation,
+                        onChange = viewModel::onShelfChange,
+                        loadShelves = viewModel::getShelfLocations
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+
                 // Notes
                 OutlinedTextField(
                     value = state.notes,
@@ -1386,6 +1404,10 @@ fun GameDetailScreen(
                         lastPlayedAt = state.lastPlayedAt,
                         onLogPlay = viewModel::showLogPlayDialog
                     )
+
+                    if (state.shelfLocation.isNotBlank()) {
+                        Text("Shelf · ${state.shelfLocation}", style = MaterialTheme.typography.titleSmall)
+                    }
 
                     // Play History
                     if (state.playSessions.isNotEmpty()) {

@@ -80,7 +80,7 @@ data class BggGameDetails(
 )
 
 sealed class BggError : Exception() {
-    data class NetworkError(override val cause: Throwable?) : BggError() {
+    data class NetworkError(override val cause: Throwable?, val status: Int? = null) : BggError() {
         override val message: String
             get() = cause?.let { "${it::class.simpleName}: ${it.message}" } ?: "Unknown network error"
     }

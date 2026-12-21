@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.ai.openai
 
+import androidx.core.graphics.scale
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -132,7 +133,7 @@ Confidence scoring:
         val newWidth = (width * scale).toInt()
         val newHeight = (height * scale).toInt()
 
-        return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
+        return bitmap.scale(newWidth, newHeight)
     }
 
     private fun parseDetectionResponse(response: OpenAiResponse): AiDetectionResult {

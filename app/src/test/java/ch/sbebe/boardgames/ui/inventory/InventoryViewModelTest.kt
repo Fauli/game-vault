@@ -173,6 +173,19 @@ class InventoryViewModelTest {
     }
 
     @Test
+    fun `search matches part of a shelf address regardless of case`() = runTest {
+        val shelved = testGame1.copy(shelfLocation = "Kallax 2 · B3")
+        every { gameRepository.getInventoryGames() } returns flowOf(listOf(shelved, testGame2))
+        viewModel = createViewModel()
+        viewModel.games.test {
+            viewModel.onSearchQueryChange(" b3 ")
+            testDispatcher.scheduler.runCurrent()
+            assertThat(viewModel.games.value).containsExactly(shelved)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `300 games share one subscription across counts, sorting and immediate searches`() = runTest {
         var subscriptions = 0
         val games = MutableStateFlow((1..300).map { n ->
@@ -485,39 +498,39 @@ class InventoryViewModelTest {
         assertThat(viewModel.filters.value.selectedTagIds).isEmpty()
     }
 
-    // ==================== Game Suggestion Tests ====================
-
     @Test
-    fun `suggest random game picks from current filtered games`() = runTest {
+    fun `dice opens and closes Game Night`() = runTest {
         viewModel = createViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        // Wait for games to load
-        viewModel.games.test {
-            testDispatcher.scheduler.advanceUntilIdle()
-            expectMostRecentItem()
-        }
-
-        viewModel.suggestRandomGame()
-
-        assertThat(viewModel.suggestedGame.value).isNotNull()
-        assertThat(viewModel.suggestedGame.value?.title).isIn(listOf("Catan", "Wingspan", "Gloomhaven"))
+        viewModel.openGameNight()
+        assertThat(viewModel.showGameNight.value).isTrue()
+        viewModel.closeGameNight()
+        assertThat(viewModel.showGameNight.value).isFalse()
     }
 
     @Test
-    fun `clear suggestion removes suggested game`() = runTest {
+    fun `Game Night respects player limits duration and availability`() {
+        val candidate = testGame1.copy(minPlayers = 2, maxPlayers = 4, playingTime = 45)
+        val games = listOf(
+            candidate, candidate.copy(id = "lent", lentToPersonName = "Max"),
+            candidate.copy(id = "long", playingTime = 120),
+            candidate.copy(id = "small", maxPlayers = 3),
+            candidate.copy(id = "expansion", isExpansion = true)
+        )
+        assertThat(gameNight(games, 4, 60, ComplexityFilter.ANY).map { it.game })
+            .containsExactly(candidate)
+    }
+
+    @Test
+    fun `saved filters retain tags and sorting and clear search on apply`() = runTest {
         viewModel = createViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.games.test {
-            testDispatcher.scheduler.advanceUntilIdle()
-            expectMostRecentItem()
-        }
-
-        viewModel.suggestRandomGame()
-        viewModel.clearSuggestion()
-
-        assertThat(viewModel.suggestedGame.value).isNull()
+        val preset = FilterPreset(InventoryFilters(playerCount = 4, selectedTagIds = setOf("x")), SortOrder.MY_RATING)
+        val json = kotlinx.serialization.json.Json
+        val copy = json.decodeFromString(FilterPreset.serializer(), json.encodeToString(FilterPreset.serializer(), preset))
+        viewModel.onSearchQueryChange("abc")
+        viewModel.applyPreset(copy)
+        assertThat(viewModel.filters.value).isEqualTo(preset.filters)
+        assertThat(viewModel.sortOrder.value).isEqualTo(preset.order)
+        assertThat(viewModel.searchQuery.value).isEmpty()
     }
 
     // ==================== Game Action Tests ====================

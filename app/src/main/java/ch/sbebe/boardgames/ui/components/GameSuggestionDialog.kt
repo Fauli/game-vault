@@ -1,227 +1,92 @@
 package ch.sbebe.boardgames.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import ch.sbebe.boardgames.domain.model.Game
+import ch.sbebe.boardgames.ui.inventory.ComplexityFilter
+import ch.sbebe.boardgames.ui.inventory.gameNight
 import coil3.compose.AsyncImage
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GameSuggestionDialog(
-    game: Game,
+fun GameNightSheet(
+    games: List<Game>,
     onDismiss: () -> Unit,
-    onTryAnother: () -> Unit,
-    onLetsPlay: () -> Unit
+    onGameClick: (String) -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+    var players by remember { mutableStateOf<Int?>(null) }
+    var minutes by remember { mutableStateOf<Int?>(null) }
+    var complexity by remember { mutableStateOf(ComplexityFilter.ANY) }
+    var round by remember(games, players, minutes, complexity) { mutableIntStateOf(0) }
+    val ranked = remember(games, players, minutes, complexity, round) {
+        gameNight(games, players, minutes, complexity)
+    }
+    var offset by remember(ranked) { mutableIntStateOf(0) }
+    val picks = ranked.subList(offset, minOf(offset + 3, ranked.size))
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Header
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
+            Text("Game Night", style = MaterialTheme.typography.headlineSmall)
+            Text("From your current results, excluding lent games and expansions.", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                NightMenu(players?.let { if (it == 1) "1 player" else "$it players" } ?: "Players", listOf("Any") + (1..12).map { "$it" }) {
+                    players = it.toIntOrNull()
+                }
+                NightMenu(
+                    minutes?.let { "≤ $it min" } ?: "Time limit",
+                    listOf("Any", "15", "30", "45", "60", "90", "120", "180"),
+                    optionLabel = { if (it == "Any") it else "≤ $it min" }
                 ) {
-                    Icon(
-                        Icons.Default.Casino,
-                        contentDescription = "Random pick",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Tonight's Pick",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    minutes = it.toIntOrNull()
                 }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Game image
-                Box(
-                    modifier = Modifier
-                        .size(140.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val imageModel = game.nicePhotoUri
-                        ?: game.localBggImagePath
-                        ?: game.bggImageUrl
-
-                    if (imageModel != null) {
-                        AsyncImage(
-                            model = imageModel,
-                            contentDescription = "Box art for ${game.title}",
-                            modifier = Modifier.size(140.dp),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            Icons.Default.SportsEsports,
-                            contentDescription = "No image for ${game.title}",
-                            modifier = Modifier.size(56.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                NightMenu(if (complexity == ComplexityFilter.ANY) "Complexity" else complexity.label, ComplexityFilter.entries.map { it.label }) { label ->
+                    complexity = ComplexityFilter.entries.first { it.label == label }
+                }
+            }
+            if (picks.isEmpty()) {
+                Text("No matching games at home. Try a wider time limit or clear your collection filters.")
+            }
+            picks.forEach { (game, reason) ->
+                Card(onClick = { onDismiss(); onGameClick(game.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val cover = game.nicePhotoUri ?: game.localBggImagePath ?: game.bggImageUrl
+                        if (cover != null) {
+                            AsyncImage(cover, null, Modifier.size(60.dp))
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(game.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            val facts = listOfNotNull(game.playerCountDisplay, game.playingTimeDisplay, game.shelfLocation)
+                            if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Game title
-                Text(
-                    text = game.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Game info chips
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    game.playerCountDisplay?.let { players ->
-                        InfoChip(
-                            icon = Icons.Default.Group,
-                            text = players
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                    }
-                    game.playingTimeDisplay?.let { time ->
-                        InfoChip(
-                            icon = Icons.Default.Schedule,
-                            text = time
-                        )
-                    }
-                }
-
-                game.complexityLabel?.let { complexity ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = complexity,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                game.bggRating?.let { rating ->
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "BGG: ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        BggRatingStars(rating = rating, starSize = 14.dp)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = String.format("%.1f", rating),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Description (if available)
-                game.description?.let { description ->
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 120.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp)
-                    ) {
-                        Text(
-                            text = description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Start
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onTryAnother,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            Icons.Default.Casino,
-                            contentDescription = "Reroll",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Reroll")
-                    }
-                    Button(
-                        onClick = onLetsPlay,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            Icons.Default.PlayArrow,
-                            contentDescription = "Play",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Let's Play!")
-                    }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onDismiss) { Text("Close") }
+                if (ranked.size > 3) {
+                    val next = offset + 3
+                    Button(onClick = {
+                        if (next >= ranked.size) {
+                            offset = 0
+                            round++
+                        } else offset = next
+                    }) { Text(if (next >= ranked.size) "Start over" else "Roll again") }
                 }
             }
         }
@@ -229,28 +94,24 @@ fun GameSuggestionDialog(
 }
 
 @Composable
-private fun InfoChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    text: String
+private fun RowScope.NightMenu(
+    label: String,
+    options: List<String>,
+    optionLabel: (String) -> String = { it },
+    select: (String) -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = text,
-            modifier = Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onSecondaryContainer
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer
-        )
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.weight(1f)) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+        ) { Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center) }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(optionLabel(option)) }, onClick = { select(option); expanded = false })
+            }
+        }
     }
 }

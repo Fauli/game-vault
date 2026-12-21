@@ -254,17 +254,17 @@ fun SeenElsewhereContent(
 private fun SeenElsewhereContentInternal(
     seenElsewhereGames: List<Game>,
     searchQuery: String,
-    playCounts: Map<String, Int> = emptyMap(),
-    borrowedFilter: BorrowedFilter = BorrowedFilter.ALL,
-    hasBorrowedGames: Boolean = false,
     onSearchQueryChange: (String) -> Unit,
-    onBorrowedFilterChange: (BorrowedFilter) -> Unit = {},
     onGameClick: (String) -> Unit,
     onMoveToInventory: (String) -> Unit,
     onMoveToWishlist: (String) -> Unit,
     onDeleteGame: (String) -> Unit,
-    isOffline: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playCounts: Map<String, Int> = emptyMap(),
+    borrowedFilter: BorrowedFilter = BorrowedFilter.ALL,
+    hasBorrowedGames: Boolean = false,
+    onBorrowedFilterChange: (BorrowedFilter) -> Unit = {},
+    isOffline: Boolean = false
 ) {
     var gameToDelete by remember { mutableStateOf<Game?>(null) }
     var gameToMoveToWishlist by remember { mutableStateOf<Game?>(null) }

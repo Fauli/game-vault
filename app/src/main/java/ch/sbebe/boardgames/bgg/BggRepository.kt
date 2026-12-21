@@ -150,6 +150,8 @@ class BggRepository @Inject constructor(
         }
     }
 
+    @Volatile private var detailsBlockedUntil = 0L
+
     suspend fun getGameDetails(
         bggId: Int,
         forceRefresh: Boolean = false,
@@ -170,11 +172,22 @@ class BggRepository @Inject constructor(
             return Result.failure(BggError.NetworkError(Exception("No internet connection and no cached data")))
         }
 
-        // Fetch from network using configured data source
-        val result = if (shouldUseScraper()) {
-            bggScraper.getGameDetails(bggId, gamePath)
-        } else {
+        val result = if (!shouldUseScraper()) {
             bggApi.getGameDetails(bggId)
+        } else {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val page = if (now < detailsBlockedUntil) null else bggScraper.getGameDetails(bggId, gamePath)
+            val error = page?.exceptionOrNull() as? BggError.NetworkError
+            if (page == null || error?.status == 403) {
+                if (page != null) detailsBlockedUntil = now + 5 * 60_000L
+                when {
+                    cached != null && !forceRefresh -> return Result.success(cached.toGameDetails())
+                    settingsRepository.hasBggApiToken() -> bggApi.getGameDetails(bggId)
+                    else -> Result.failure(BggError.NetworkError(
+                        Exception("BGG declined this page. Configure the official API in Settings."), 403
+                    ))
+                }
+            } else page
         }
 
         if (result.isFailure && !forceRefresh && cached != null) {

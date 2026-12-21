@@ -22,6 +22,7 @@ data class Game(
     val isWishlist: Boolean = false,
     val isSeenElsewhere: Boolean = false,
     val nicePhotoUri: String? = null,
+    val shelfLocation: String? = null,
     val notes: String? = null,
     val categories: List<String> = emptyList(),
     val mechanics: List<String> = emptyList(),
@@ -106,9 +107,10 @@ data class Game(
         get() {
             if (lastPlayedAt == null) return "Never"
 
-            val now = Instant.now()
-            val duration = java.time.Duration.between(lastPlayedAt, now)
-            val days = duration.toDays()
+            val zone = java.time.ZoneId.systemDefault()
+            val days = java.time.temporal.ChronoUnit.DAYS.between(
+                lastPlayedAt.atZone(zone).toLocalDate(), java.time.LocalDate.now(zone)
+            )
 
             return when {
                 days == 0L -> "Today"

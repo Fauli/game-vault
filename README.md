@@ -16,6 +16,8 @@ An Android app for managing your board game collection. Scan your game shelf wit
 - Shows title matches immediately with the publication year, BGG ID and any cached details
 - Hold a match for a quick preview. Tap **Use this game** to fill the form or **Close** to keep browsing. A normal tap still selects a match.
 
+When a BGG detail page returns HTTP 403, the app pauses detail page requests for five minutes. It can use cached metadata or the official API with a configured token. A failed quick preview offers a settings shortcut.
+
 ### Discover
 - **More picks** rotates three games at a time. Returning to Discover advances the list too.
 - With an AI provider configured, opening Discover requests a mix of familiar styles, hidden gems and something different. Favorites and played games help guide the mix.
@@ -35,6 +37,13 @@ An Android app for managing your board game collection. Scan your game shelf wit
 - Filter by player count, playing time, complexity, played status
 - Filter by BGG categories and mechanics
 - Sort by name, rating, recently added, or recently played
+
+### Game Night and play history
+
+- Tap the dice in Collection. Game Night uses the current search and filters, skips lent games and expansions, and favors player fit, ratings and time since the last play. Set a maximum duration, group size or complexity. Roll again to see the next group.
+- Type a shelf address or pick a recent one when editing a game. After scanning a shelf, assign it to all new games in one step. Search for it in Collection or long-press a game to see the shelf. The sort menu includes **Saved filters**. Presets remember filters and sort order on this device.
+- **Log Play** lets you pick a past date and record linked expansions. **Repeat last** copies that game's latest player names, count and available expansions. It leaves winner, duration, notes and photos empty.
+- **Stats → Play History** searches titles, players, winners, notes and expansion names. The photo gallery follows the current search and sort order.
 
 ### Statistics
 - Collection overview and play history
@@ -98,7 +107,7 @@ Use the original signing key to update an existing installation. Set `RELEASE_ST
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.6 can import those ZIP files and older JSON backups. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
+Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.7 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
 
 ## Configuration
 
@@ -115,6 +124,9 @@ The app supports two AI vision providers for shelf scanning:
    - Enter in Settings > AI Provider > OpenAI API Key
 
 ### Backup & Restore
+
+- **Verify backup file** checks a ZIP or JSON file without importing. It validates record links, ZIP checksums and image headers, and reports missing personal photos. It cannot guarantee a cloud provider has finished syncing or that every pixel decodes.
+- The app reads a new folder backup back and compares length and checksum before removing the previous copy. Allow free space for staging a complete archive and its images during verification or restore.
 
 - Tap **Log Play** in game details. **Stats → Play History** lists your plays. Tap the camera count to view a session’s photos.
 - **Settings → Data & Backup → Export ZIP with photos** includes linked game photos, available downloaded covers and session photos. Session photos are stored as compressed JPEGs. **Export JSON** includes games, tags, plays and loans. JSON alone cannot recover photos on a new phone.

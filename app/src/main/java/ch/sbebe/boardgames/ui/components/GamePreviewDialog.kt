@@ -46,6 +46,7 @@ fun PreviewableGameCard(
             isExpansion = game.isExpansion,
             cover = game.nicePhotoUri ?: game.localBggImagePath ?: game.bggImageUrl,
             stats = listOfNotNull(
+                game.shelfLocation?.let { "Shelf · $it" },
                 game.playerCountDisplay, game.playingTimeDisplay, game.minAgeDisplay,
                 game.complexityLabel, game.bggRating?.let { "BGG %.1f".format(it) },
                 game.myRating?.let { "Your rating $it/10" },
@@ -67,7 +68,6 @@ fun PreviewableGameCard(
             onLongClickLabel = "Quick preview",
             onLongClick = { preview = true }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = colors,
         content = content
     )
@@ -87,6 +87,7 @@ fun GamePreviewDialog(
     onAction: () -> Unit,
     onDismiss: () -> Unit,
     isLoading: Boolean = false,
+    onBggSettings: (() -> Unit)? = null,
     unavailable: Boolean = false
 ) {
     AlertDialog(
@@ -127,6 +128,9 @@ fun GamePreviewDialog(
                 }
                 if (unavailable) {
                     Text("More details are unavailable right now.")
+                    if (onBggSettings != null) {
+                        TextButton(onClick = onBggSettings) { Text("Check BGG API settings") }
+                    }
                     if (bggId != null) {
                         val uriHandler = LocalUriHandler.current
                         TextButton(onClick = {

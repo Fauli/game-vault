@@ -20,6 +20,7 @@ data class PlaySessionWithGameInfo(
     val players: List<String>,
     val winner: String?,
     val notes: String?,
+    val expansionNames: List<String> = emptyList(),
     val durationMinutes: Int?,
     val createdAt: Instant,
     val imageCount: Int = 0
@@ -30,10 +31,10 @@ data class PlaySessionWithGameInfo(
      */
     val playedAtDisplay: String
         get() {
-            val now = Instant.now()
-            val duration = java.time.Duration.between(playedAt, now)
-            val days = duration.toDays()
-
+            val zone = ZoneId.systemDefault()
+            val days = java.time.temporal.ChronoUnit.DAYS.between(
+                playedAt.atZone(zone).toLocalDate(), java.time.LocalDate.now(zone)
+            )
             return when {
                 days == 0L -> "Today"
                 days == 1L -> "Yesterday"

@@ -1,5 +1,7 @@
 package ch.sbebe.boardgames.widget
 
+import androidx.core.net.toUri
+import androidx.core.graphics.scale
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -16,6 +18,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -119,7 +122,7 @@ class GameOfDayWidget : GlanceAppWidget() {
         } else {
             (maxSize * ratio).toInt() to maxSize
         }
-        return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
+        return bitmap.scale(newWidth, newHeight)
     }
 
     companion object {
@@ -136,6 +139,12 @@ class GameOfDayWidget : GlanceAppWidget() {
         private val AccentGold = ColorProvider(Color(0xFFFFD700))
         private val OverlayDark = ColorProvider(Color(0xCC000000)) // 80% black
         private val OverlayDarker = ColorProvider(Color(0xE6000000)) // 90% black
+    }
+
+    @Composable
+    private fun formatRating(rating: Double): String {
+        val locale = LocalContext.current.resources.configuration.locales[0]
+        return String.format(locale, "%.1f", rating)
     }
 
     @Composable
@@ -248,7 +257,7 @@ class GameOfDayWidget : GlanceAppWidget() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (state.rating != null) {
                         Text(
-                            text = "★${String.format("%.1f", state.rating)}",
+                            text = "★${formatRating(state.rating)}",
                             style = TextStyle(
                                 color = AccentGold,
                                 fontSize = 10.sp,
@@ -346,7 +355,7 @@ class GameOfDayWidget : GlanceAppWidget() {
                 // Rating row
                 if (state.rating != null) {
                     Text(
-                        text = "★ ${String.format("%.1f", state.rating)}",
+                        text = "★ ${formatRating(state.rating)}",
                         style = TextStyle(
                             color = AccentGold,
                             fontSize = 12.sp,
@@ -443,7 +452,7 @@ class GameOfDayWidget : GlanceAppWidget() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (state.rating != null) {
                         Text(
-                            text = "★ ${String.format("%.1f", state.rating)}",
+                            text = "★ ${formatRating(state.rating)}",
                             style = TextStyle(
                                 color = AccentGold,
                                 fontSize = 12.sp,
@@ -474,7 +483,7 @@ class GameOfDayWidget : GlanceAppWidget() {
 
     private fun createOpenGameIntent(gameId: String): Intent {
         return Intent(Intent.ACTION_VIEW).apply {
-            data = Uri.parse("boardgamevault://game/$gameId")
+            data = "boardgamevault://game/$gameId".toUri()
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
     }

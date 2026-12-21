@@ -122,6 +122,7 @@ fun NavGraph(
             val isWishlist = backStackEntry.arguments?.getBoolean("isWishlist") ?: false
             val isSeenElsewhere = backStackEntry.arguments?.getBoolean("isSeenElsewhere") ?: false
             GameDetailScreen(
+                onBggSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateBack = {
                     navController.popBackStack()
                 },

@@ -1,7 +1,10 @@
 package ch.sbebe.boardgames.data.backup
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -23,7 +26,7 @@ private const val MAX_ENTRIES = 50_000
 
 // Only app-owned files are eligible for export, reuse on the same phone, or deletion.
 internal fun Context.managedPhoto(folder: String, value: String?): File? {
-    val uri = Uri.parse(value ?: return null)
+    val uri = value?.toUri() ?: return null
     if (uri.scheme != "file") return null
     val file = File(uri.path ?: return null).canonicalFile
     val legacy = folder == GAME_PHOTOS && file.parentFile == filesDir.canonicalFile &&
@@ -41,8 +44,17 @@ private fun BackupData.photoReferences() = sequence {
 }
 
 private data class Reference(val folder: String, val uri: String, val required: Boolean) {
-    val entry: String get() = "$folder/${Uri.parse(uri).lastPathSegment}"
+    val entry: String get() = "$folder/${uri.toUri().lastPathSegment}"
 }
+
+data class BackupCheck(
+    val games: Int,
+    val plays: Int,
+    val photos: Int,
+    val missing: Int,
+    val exportedAt: Long,
+    val photoArchive: Boolean
+)
 
 internal class PhotoArchive(private val context: Context, private val json: Json) {
     private fun files(data: BackupData, strict: Boolean): Map<String, File> = buildMap {
@@ -104,7 +116,7 @@ internal class PhotoArchive(private val context: Context, private val json: Json
         return ZipFile(archive).use { zip ->
             require(zip.size() <= MAX_ENTRIES) { "Too many backup entries" }
             val names = mutableSetOf<String>()
-            var remaining = MAX_TOTAL
+            var remaining = minOf(MAX_TOTAL, (staging.usableSpace - 8L * 1024 * 1024).coerceAtLeast(0))
             for (entry in zip.entries()) {
                 val name = entry.name
                 val folder = name.substringBefore('/')
@@ -115,7 +127,7 @@ internal class PhotoArchive(private val context: Context, private val json: Json
                     "Invalid or duplicate backup entry"
                 }
                 val limit = if (name == METADATA) MAX_JSON else MAX_PHOTO
-                require(entry.size in 0..minOf(limit, remaining)) { "Invalid backup size" }
+                require(entry.size in 0..minOf(limit, remaining)) { "Invalid backup size or insufficient space" }
                 remaining -= entry.size
             }
             val manifest = requireNotNull(zip.getEntry(METADATA)) { "Missing backup.json" }
@@ -133,9 +145,24 @@ internal class PhotoArchive(private val context: Context, private val json: Json
         }
     }
 
+    fun inspect(input: InputStream, staging: File): BackupCheck {
+        val (data, photos) = read(input, staging)
+        val references = data.photoReferences().filter { it.required }.map { it.entry }.toSet()
+        val available = photos.filterValues { file ->
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+            bounds.outWidth > 0 && bounds.outHeight > 0
+        }
+        return BackupCheck(
+            games = data.games.size, plays = data.playSessions.size, photos = available.size,
+            missing = (references - available.keys).size, exportedAt = data.exportedAt,
+            photoArchive = File(staging, "input.zip").exists()
+        )
+    }
+
     private fun decode(metadata: ByteArrayOutputStream): BackupData {
         val data = json.decodeFromString<BackupData>(metadata.toString("UTF-8"))
-        require(data.version in 1..4) { "Unsupported backup version" }
+        require(data.version in 1..5) { "Unsupported backup version" }
         val bggIds = data.games.mapNotNull { it.bggId }
         require(bggIds.distinct().size == bggIds.size &&
             data.games.distinctBy { it.id }.size == data.games.size &&
@@ -143,6 +170,14 @@ internal class PhotoArchive(private val context: Context, private val json: Json
             data.playSessionImages.distinctBy { it.id }.size == data.playSessionImages.size &&
             data.tags.distinctBy { it.id }.size == data.tags.size &&
             data.loans.distinctBy { it.id }.size == data.loans.size) { "Duplicate IDs in backup" }
+        val games = data.games.mapTo(mutableSetOf()) { it.id }
+        val tags = data.tags.mapTo(mutableSetOf()) { it.id }
+        val sessions = data.playSessions.mapTo(mutableSetOf()) { it.id }
+        require(data.games.all { it.parentGameId == null || (it.parentGameId in games && it.parentGameId != it.id) } &&
+            data.gameTags.all { it.tagId in tags && it.gameId in games } &&
+            data.playSessions.all { it.gameId in games } &&
+            data.playSessionImages.all { it.playSessionId in sessions } &&
+            data.loans.all { it.gameId in games }) { "Broken links in backup" }
         return data
     }
 
@@ -192,4 +227,32 @@ internal class PhotoRestore(private val context: Context, private val staged: Ma
     }
 
     fun rollback() = created.values.forEach { it.delete() }
+}
+
+// A document provider can accept writes but truncate the destination during close.
+// Read the new document before allowing the caller to retire the previous copy.
+internal suspend fun writeVerifiedBackup(
+    source: File,
+    openOutput: () -> OutputStream,
+    openInput: () -> InputStream
+) {
+    val expectedSize = source.length()
+    suspend fun checksum(input: InputStream, output: OutputStream? = null): Pair<Long, Long> {
+        val crc = CRC32()
+        val buffer = ByteArray(65536)
+        var length = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = input.read(buffer)
+            if (count == -1) break
+            length += count
+            check(length <= expectedSize) { "Unexpected backup length" }
+            output?.write(buffer, 0, count)
+            crc.update(buffer, 0, count)
+        }
+        return length to crc.value
+    }
+    val written = openOutput().use { output -> source.inputStream().use { checksum(it, output) } }
+    val received = openInput().use { checksum(it) }
+    check(written.first == expectedSize && written == received) { "Incomplete backup write" }
 }

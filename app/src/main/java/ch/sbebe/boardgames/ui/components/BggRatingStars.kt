@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun BggRatingStars(
     rating: Double,
-    starSize: Dp = 14.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    starSize: Dp = 14.dp
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,

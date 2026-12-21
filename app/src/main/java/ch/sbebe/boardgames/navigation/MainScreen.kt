@@ -35,7 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -96,6 +99,10 @@ fun MainScreen(
 
     // Local UI state for dropdown menus (transient, doesn't need to survive config changes)
     var showSortMenu by remember { mutableStateOf(false) }
+    var showPresets by remember { mutableStateOf(false) }
+    if (showPresets) {
+        ch.sbebe.boardgames.ui.inventory.SavedFiltersDialog(inventoryViewModel) { showPresets = false }
+    }
 
     Scaffold(
         topBar = {
@@ -106,7 +113,8 @@ fun MainScreen(
                         showSortMenu = showSortMenu,
                         onShowSortMenuChange = { showSortMenu = it },
                         onSortOrderChange = { inventoryViewModel.onSortOrderChange(it) },
-                        onRandomGame = { inventoryViewModel.suggestRandomGame() },
+                        onPresets = { showPresets = true },
+                        onRandomGame = { inventoryViewModel.openGameNight() },
                         onSettings = onNavigateToSettings
                     )
                 }
@@ -155,6 +163,7 @@ fun MainScreen(
             }
         },
         bottomBar = {
+            val compact = compactNavigation()
             NavigationBar {
                 BottomNavItem.entries.forEach { item ->
                     val isSelected = currentTab == item
@@ -179,7 +188,15 @@ fun MainScreen(
                                 contentDescription = item.label
                             )
                         },
-                        label = { Text(item.label) }
+                        label = {
+                            val label = if (!compact) item.label else when (item) {
+                                BottomNavItem.Inventory -> "Games"
+                                BottomNavItem.Discover -> "Picks"
+                                BottomNavItem.Wishlist -> "Wishes"
+                                else -> item.label
+                            }
+                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     )
                 }
             }
@@ -297,6 +314,7 @@ private fun InventoryTopAppBar(
     showSortMenu: Boolean,
     onShowSortMenuChange: (Boolean) -> Unit,
     onSortOrderChange: (SortOrder) -> Unit,
+    onPresets: () -> Unit,
     onRandomGame: () -> Unit,
     onSettings: () -> Unit
 ) {
@@ -308,10 +326,11 @@ private fun InventoryTopAppBar(
                 sortOptions = SortOrder.entries,
                 expanded = showSortMenu,
                 onExpandedChange = onShowSortMenuChange,
+                onPresets = onPresets,
                 onSortSelected = onSortOrderChange
             )
             IconButton(onClick = onRandomGame) {
-                Icon(Icons.Default.Casino, contentDescription = "Suggest a game")
+                Icon(Icons.Default.Casino, contentDescription = "Game Night")
             }
             IconButton(onClick = onSettings) {
                 Icon(Icons.Default.Settings, contentDescription = "Settings")
@@ -355,7 +374,16 @@ private fun <T> SortableTopAppBar(
  * Reusable title with logo for all top app bars.
  */
 @Composable
+private fun compactNavigation(): Boolean =
+    LocalWindowInfo.current.containerDpSize.width < 340.dp * LocalDensity.current.fontScale
+
+@Composable
 private fun LogoTitle(title: String) {
+    if (compactNavigation()) {
+        Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -378,6 +406,7 @@ private fun <T> SortDropdown(
     sortOptions: List<T>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
+    onPresets: (() -> Unit)? = null,
     onSortSelected: (T) -> Unit
 ) where T : Enum<T>, T : LabeledSortOrder {
     Box {
@@ -388,6 +417,12 @@ private fun <T> SortDropdown(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) }
         ) {
+            if (onPresets != null) {
+                DropdownMenuItem(text = { Text("Saved filters") }, onClick = {
+                    onExpandedChange(false)
+                    onPresets()
+                })
+            }
             sortOptions.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.label) },

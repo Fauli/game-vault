@@ -48,6 +48,7 @@ data class GameEntity(
     val isWishlist: Boolean = false,
     val isSeenElsewhere: Boolean = false,
     val nicePhotoUri: String? = null,
+    val shelfLocation: String? = null,
     val notes: String? = null,
     val categoriesJson: String? = null,
     val mechanicsJson: String? = null,

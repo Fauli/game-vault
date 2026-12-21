@@ -58,7 +58,7 @@ class BggScraper @Inject constructor(
 
             if (!response.status.isSuccess()) {
                 Log.e(TAG, "Search request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}"), response.status.value))
             }
 
             val responseText = response.bodyAsText()
@@ -106,7 +106,7 @@ class BggScraper @Inject constructor(
 
             if (!response.status.isSuccess()) {
                 Log.e(TAG, "Details request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}"), response.status.value))
             }
 
             val html = response.bodyAsText()
@@ -453,7 +453,7 @@ class BggScraper @Inject constructor(
 
             if (!response.status.isSuccess()) {
                 Log.e(TAG, "Top games request failed with status: ${response.status}")
-                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}")))
+                return Result.failure(BggError.NetworkError(Exception("HTTP ${response.status.value}"), response.status.value))
             }
 
             val html = response.bodyAsText()

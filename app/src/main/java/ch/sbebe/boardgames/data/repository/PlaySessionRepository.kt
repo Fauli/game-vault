@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.data.repository
 
+import androidx.core.graphics.scale
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -75,6 +76,7 @@ class PlaySessionRepository @Inject constructor(
         players: List<String> = emptyList(),
         winner: String? = null,
         notes: String? = null,
+        expansionNames: List<String> = emptyList(),
         durationMinutes: Int? = null
     ): PlaySession {
         val entity = PlaySessionEntity(
@@ -85,22 +87,23 @@ class PlaySessionRepository @Inject constructor(
             players = if (players.isEmpty()) null else players.joinToString(","),
             winner = winner,
             notes = notes,
+            expansionNames = expansionNames.ifEmpty { null },
             durationMinutes = durationMinutes,
             createdAt = System.currentTimeMillis()
         )
-        playSessionDao.insertPlaySession(entity)
+        playSessionDao.recordPlay(entity, editing = false)
         backups.scheduleAutoBackup()
         return entity.toDomain()
     }
 
     suspend fun updatePlaySession(playSession: PlaySession) {
-        playSessionDao.updatePlaySession(playSession.toEntity())
+        playSessionDao.recordPlay(playSession.toEntity(), editing = true)
         backups.scheduleAutoBackup()
     }
 
     suspend fun deletePlaySession(id: String) {
         val images = playSessionImageDao.getImagesForSessionOnce(id)
-        playSessionDao.deletePlaySessionById(id)
+        playSessionDao.removePlay(id)
         cleanupRemovedImages(images)
         backups.scheduleAutoBackup()
     }
@@ -108,6 +111,7 @@ class PlaySessionRepository @Inject constructor(
     suspend fun deletePlaySessionsForGame(gameId: String) {
         val images = imagesForRemoval(gameId)
         playSessionDao.deletePlaySessionsForGame(gameId)
+        playSessionDao.refreshPlayedDate(gameId)
         cleanupRemovedImages(images)
         backups.scheduleAutoBackup()
     }
@@ -208,6 +212,10 @@ class PlaySessionRepository @Inject constructor(
     /**
      * Get all session images (for backup purposes).
      */
+    fun galleryPhotos() = playSessionImageDao.observeAllImages().map { images ->
+        images.groupBy({ it.playSessionId }, { it.imageUri })
+    }
+
     suspend fun getAllSessionImages(): List<PlaySessionImage> {
         return playSessionImageDao.getAllImages().map { it.toDomain() }
     }
@@ -245,7 +253,7 @@ class PlaySessionRepository @Inject constructor(
                     val scale = MAX_IMAGE_DIMENSION.toFloat() / max(bitmap.width, bitmap.height)
                     val newWidth = (bitmap.width * scale).toInt()
                     val newHeight = (bitmap.height * scale).toInt()
-                    Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true).also {
+                    bitmap.scale(newWidth, newHeight).also {
                         if (it != bitmap) bitmap.recycle()
                     }
                 } else {
@@ -425,6 +433,7 @@ class PlaySessionRepository @Inject constructor(
             players = players?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),
             winner = winner,
             notes = notes,
+            expansionNames = expansionNames.orEmpty(),
             durationMinutes = durationMinutes,
             createdAt = Instant.ofEpochMilli(createdAt)
         )
@@ -443,6 +452,7 @@ class PlaySessionRepository @Inject constructor(
             players = players?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),
             winner = winner,
             notes = notes,
+            expansionNames = expansionNames.orEmpty(),
             durationMinutes = durationMinutes,
             createdAt = Instant.ofEpochMilli(createdAt),
             imageCount = imageCount
@@ -458,6 +468,7 @@ class PlaySessionRepository @Inject constructor(
             players = if (players.isEmpty()) null else players.joinToString(","),
             winner = winner,
             notes = notes,
+            expansionNames = expansionNames.ifEmpty { null },
             durationMinutes = durationMinutes,
             createdAt = createdAt.toEpochMilli()
         )

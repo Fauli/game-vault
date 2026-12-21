@@ -97,7 +97,7 @@ import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.PreviewableGameCard
 import ch.sbebe.boardgames.domain.model.Tag
-import ch.sbebe.boardgames.ui.components.GameSuggestionDialog
+import ch.sbebe.boardgames.ui.components.GameNightSheet
 import ch.sbebe.boardgames.ui.components.InventoryEmptyState
 import ch.sbebe.boardgames.ui.components.LazyColumnScrollbar
 import ch.sbebe.boardgames.ui.components.LendGameDialog
@@ -126,7 +126,7 @@ fun InventoryScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
     val filters by viewModel.filters.collectAsState()
-    val suggestedGame by viewModel.suggestedGame.collectAsState()
+    val showGameNight by viewModel.showGameNight.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
     val filterCounts by viewModel.filterOptions.collectAsState()
     val inventoryTags by viewModel.tags.collectAsState()
@@ -203,10 +203,10 @@ fun InventoryScreen(
                         }
                     }
                     IconButton(
-                        onClick = { viewModel.suggestRandomGame() },
+                        onClick = { viewModel.openGameNight() },
                         enabled = games.isNotEmpty()
                     ) {
-                        Icon(Icons.Default.Casino, contentDescription = "Suggest a game")
+                        Icon(Icons.Default.Casino, contentDescription = "Game Night")
                     }
                     IconButton(onClick = onWishlistClick) {
                         Icon(Icons.Default.ShoppingCart, contentDescription = "Wishlist")
@@ -254,7 +254,7 @@ fun InventoryScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = viewModel::onSearchQueryChange,
-                placeholder = { Text("Search games...") },
+                placeholder = { Text("Title or shelf…") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -956,16 +956,8 @@ fun InventoryScreen(
     }
 
     // Game suggestion dialog
-    suggestedGame?.let { game ->
-        GameSuggestionDialog(
-            game = game,
-            onDismiss = { viewModel.clearSuggestion() },
-            onTryAnother = { viewModel.suggestRandomGame() },
-            onLetsPlay = {
-                viewModel.clearSuggestion()
-                onGameClick(game.id)
-            }
-        )
+    if (showGameNight) {
+        GameNightSheet(games, viewModel::closeGameNight, onGameClick)
     }
 
     // Delete confirmation dialog
@@ -1019,7 +1011,7 @@ fun InventoryContent(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
     val filters by viewModel.filters.collectAsState()
-    val suggestedGame by viewModel.suggestedGame.collectAsState()
+    val showGameNight by viewModel.showGameNight.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
     val filterCounts by viewModel.filterOptions.collectAsState()
     val inventoryTags by viewModel.tags.collectAsState()
@@ -1092,7 +1084,7 @@ fun InventoryContent(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = viewModel::onSearchQueryChange,
-            placeholder = { Text("Search games...") },
+            placeholder = { Text("Title or shelf…") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -1769,16 +1761,8 @@ fun InventoryContent(
     }
 
     // Game suggestion dialog
-    suggestedGame?.let { game ->
-        GameSuggestionDialog(
-            game = game,
-            onDismiss = { viewModel.clearSuggestion() },
-            onTryAnother = { viewModel.suggestRandomGame() },
-            onLetsPlay = {
-                viewModel.clearSuggestion()
-                onGameClick(game.id)
-            }
-        )
+    if (showGameNight) {
+        GameNightSheet(games, viewModel::closeGameNight, onGameClick)
     }
 
     // Delete confirmation dialog
@@ -2027,11 +2011,11 @@ private fun GameListItem(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Star rating row + lent out info
+                // Put both ratings together to leave space for the last-played badge.
                 if (game.myRating != null || game.lentToPersonName != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    FlowRow(
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // Rating
                         game.myRating?.let { rating ->
@@ -2049,7 +2033,8 @@ private fun GameListItem(
                             }
                         }
 
-                        // Lent out info (right after rating)
+                        game.bggRating?.let { CollectionRating(it) }
+
                         game.lentToPersonName?.let { personName ->
                             Text(
                                 text = "@ $personName",
@@ -2061,10 +2046,11 @@ private fun GameListItem(
                     Spacer(modifier = Modifier.height(4.dp))
                 }
 
-                // Player count and badges row
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Keep each badge together on narrow screens.
+                FlowRow(
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     game.playerCountDisplay?.let { playerCount ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2103,21 +2089,8 @@ private fun GameListItem(
                             lastPlayedDisplay = if (game.lastPlayedAt != null) game.lastPlayedDisplay else null
                         )
                     }
-                    game.bggRating?.let { rating ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.Star,
-                                contentDescription = "BGG Rating",
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "${"%.1f".format(rating)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    if (game.myRating == null && game.lentToPersonName == null) {
+                        game.bggRating?.let { CollectionRating(it) }
                     }
                 }
 
@@ -2143,5 +2116,21 @@ private fun GameListItem(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CollectionRating(rating: Double) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Star, "BGG Rating", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = remember(rating, locale) { String.format(locale, "%.1f", rating) },
+            maxLines = 1,
+            softWrap = false,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

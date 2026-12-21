@@ -122,6 +122,7 @@ data class PlayerCountFilter(
     val isActive: Boolean get() = playerCount != null
 }
 
+@kotlinx.serialization.Serializable
 data class InventoryFilters(
     val playerCount: Int? = null,
     val bestPlayerCountOnly: Boolean = false,
@@ -199,8 +200,8 @@ class InventoryViewModel @Inject constructor(
     private val _filters = MutableStateFlow(InventoryFilters())
     val filters: StateFlow<InventoryFilters> = _filters.asStateFlow()
 
-    private val _suggestedGame = MutableStateFlow<Game?>(null)
-    val suggestedGame: StateFlow<Game?> = _suggestedGame.asStateFlow()
+    private val _showGameNight = MutableStateFlow(false)
+    val showGameNight = _showGameNight.asStateFlow()
 
     // Keep for backwards compatibility with existing UI
     val playerCountFilter: StateFlow<PlayerCountFilter> = _filters
@@ -222,7 +223,8 @@ class InventoryViewModel @Inject constructor(
         gamesList.filter { game ->
             if (!filters.showExpansions && game.isExpansion) return@filter false
             if (term.isNotEmpty() && !game.title.contains(term, ignoreCase = true) &&
-                !game.normalizedTitle.contains(term, ignoreCase = true)
+                !game.normalizedTitle.contains(term, ignoreCase = true) &&
+                game.shelfLocation?.contains(term, ignoreCase = true) != true
             ) return@filter false
 
             val matchesPlayerCount = when {
@@ -343,20 +345,18 @@ class InventoryViewModel @Inject constructor(
         _filters.value = _filters.value.copy(selectedMechanics = emptySet())
     }
 
+    fun applyPreset(preset: FilterPreset) {
+        _searchQuery.value = ""
+        _filters.value = preset.filters
+        _sortOrder.value = preset.order
+    }
+
     fun clearAllFilters() {
         _filters.value = InventoryFilters()
     }
 
-    fun suggestRandomGame() {
-        val currentGames = games.value
-        if (currentGames.isNotEmpty()) {
-            _suggestedGame.value = currentGames.random()
-        }
-    }
-
-    fun clearSuggestion() {
-        _suggestedGame.value = null
-    }
+    fun openGameNight() { _showGameNight.value = true }
+    fun closeGameNight() { _showGameNight.value = false }
 
     fun togglePlayedStatus(game: Game) {
         viewModelScope.launch {
