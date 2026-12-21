@@ -107,11 +107,11 @@ Use the original signing key to update an existing installation. Set `RELEASE_ST
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.9 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
+Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.9.1 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
 
 ### Library upgrades and recovery
 
-Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Versions 1.7 through 1.9 share schema 23. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
+Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Versions 1.7 through 1.9.1 share schema 23. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
 
 Before changing the schema, Game Vault saves the library as a ZIP in private app storage and checks the contents. A failed write or verification stops the upgrade. Free space and tap **Try again**. Only the latest successful snapshot is kept. Installing a release with the same schema leaves it untouched. The snapshot includes the same records as manual library backups, with available photos. Already missing photos and individual files over 64 MiB are skipped. If the archive would exceed 2 GiB or 50,000 entries, the snapshot contains library data only. Settings shows how many personal photos are missing.
 

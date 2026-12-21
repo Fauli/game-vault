@@ -1,13 +1,21 @@
 package ch.sbebe.boardgames.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigationevent.NavigationEvent
 import ch.sbebe.boardgames.ui.detail.GameDetailScreen
 import ch.sbebe.boardgames.ui.inventory.InventoryScreen
 import ch.sbebe.boardgames.ui.scan.CameraScreen
@@ -40,6 +48,18 @@ sealed class Screen(val route: String) {
     data object SeenElsewhere : Screen("seen-elsewhere")
 }
 
+private const val SCREEN_SLIDE_MS = 220
+
+// The gesture provides the progress, so keep the slide linear and follow the physical edge.
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.slideBack(edge: Int): ExitTransition {
+    val direction = when (edge) {
+        NavigationEvent.EDGE_LEFT -> SlideDirection.Right
+        NavigationEvent.EDGE_RIGHT -> SlideDirection.Left
+        else -> SlideDirection.End
+    }
+    return slideOutOfContainer(direction, tween(SCREEN_SLIDE_MS, easing = LinearEasing))
+}
+
 @Composable
 fun NavGraph(
     navController: NavHostController = rememberNavController(),
@@ -56,7 +76,14 @@ fun NavGraph(
 
     NavHost(
         navController = navController,
-        startDestination = Screen.Main.route
+        startDestination = Screen.Main.route,
+        // Only the top screen moves. Keep the previous screen visible underneath.
+        enterTransition = { slideIntoContainer(SlideDirection.Start, tween(SCREEN_SLIDE_MS)) },
+        exitTransition = { ExitTransition.KeepUntilTransitionsFinished },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { slideOutOfContainer(SlideDirection.End, tween(SCREEN_SLIDE_MS)) },
+        predictivePopEnterTransition = { EnterTransition.None },
+        predictivePopExitTransition = { edge -> slideBack(edge) }
     ) {
         // Main screen with bottom navigation
         composable(Screen.Main.route) {

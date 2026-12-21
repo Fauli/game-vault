@@ -1,6 +1,7 @@
 package ch.sbebe.boardgames.navigation
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.navigation.compose.NavHost
@@ -272,34 +275,45 @@ fun MainScreen(
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None }
+            popExitTransition = { ExitTransition.None },
+            predictivePopEnterTransition = { EnterTransition.None },
+            predictivePopExitTransition = { edge -> slideBack(edge) }
         ) {
-            composable(BottomNavItem.Inventory.route) {
+            tab(BottomNavItem.Inventory) {
                 InventoryContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, false, false) },
                     viewModel = inventoryViewModel
                 )
             }
-            composable(BottomNavItem.Wishlist.route) {
+            tab(BottomNavItem.Wishlist) {
                 WishlistContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, true, false) },
                     viewModel = wishlistViewModel
                 )
             }
-            composable(BottomNavItem.SeenElsewhere.route) {
+            tab(BottomNavItem.SeenElsewhere) {
                 SeenElsewhereContent(
                     onGameClick = { gameId -> onNavigateToGameDetail(gameId, false, true) },
                     viewModel = seenElsewhereViewModel
                 )
             }
-            composable(BottomNavItem.Discover.route) {
+            tab(BottomNavItem.Discover) {
                 DiscoverContent(
                     viewModel = hiltViewModel(mainOwner)
                 )
             }
-            composable(BottomNavItem.Stats.route) {
+            tab(BottomNavItem.Stats) {
                 StatsContent(onNavigateToPlayHistory = onNavigateToPlayHistory)
             }
+        }
+    }
+}
+
+// Both tabs are composed during a back swipe. The shared Scaffold paints behind both.
+private fun NavGraphBuilder.tab(item: BottomNavItem, content: @Composable () -> Unit) {
+    composable(item.route) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            content()
         }
     }
 }
