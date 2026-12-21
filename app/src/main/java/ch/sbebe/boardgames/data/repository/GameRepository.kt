@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import ch.sbebe.boardgames.data.backup.BackupRepository
-import ch.sbebe.boardgames.data.local.CategoryMechanicPair
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.LoanDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
@@ -16,7 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
@@ -85,7 +84,7 @@ class GameRepository @Inject constructor(
     fun searchInventoryGames(query: String): Flow<List<Game>> {
         return gameDao.searchInventoryGames(query).map { entities ->
             entities.map { it.toDomain() }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     suspend fun getGameById(id: String): Game? {
@@ -325,13 +324,13 @@ class GameRepository @Inject constructor(
     fun getWishlistGames(): Flow<List<Game>> {
         return gameDao.getWishlistGames().map { entities ->
             entities.map { it.toDomain() }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun getInventoryGames(): Flow<List<Game>> {
         return gameDao.getInventoryGames().map { entities ->
             entities.map { it.toDomain() }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun getWishlistCount(): Flow<Int> = gameDao.getWishlistCount()
@@ -364,7 +363,7 @@ class GameRepository @Inject constructor(
     fun getSeenElsewhereGames(): Flow<List<Game>> {
         return gameDao.getSeenElsewhereGames().map { entities ->
             entities.map { it.toDomain() }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun getSeenElsewhereCount(): Flow<Int> = gameDao.getSeenElsewhereCount()
@@ -591,7 +590,7 @@ class GameRepository @Inject constructor(
             }
 
             Pair(categoryCounts, mechanicCounts)
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     suspend fun updateDescription(gameId: String, description: String) {
@@ -765,34 +764,6 @@ class GameRepository @Inject constructor(
     }
 
     // Categories and mechanics methods
-    fun getAllCategories(): Flow<List<String>> {
-        return gameDao.getAllGames().map { entities ->
-            entities
-                .flatMap { entity ->
-                    entity.categoriesJson?.let {
-                        try { json.decodeFromString<List<String>>(it) }
-                        catch (e: Exception) { emptyList() }
-                    } ?: emptyList()
-                }
-                .distinct()
-                .sorted()
-        }
-    }
-
-    fun getAllMechanics(): Flow<List<String>> {
-        return gameDao.getAllGames().map { entities ->
-            entities
-                .flatMap { entity ->
-                    entity.mechanicsJson?.let {
-                        try { json.decodeFromString<List<String>>(it) }
-                        catch (e: Exception) { emptyList() }
-                    } ?: emptyList()
-                }
-                .distinct()
-                .sorted()
-        }
-    }
-
     suspend fun updateCategoriesAndMechanics(gameId: String, categories: List<String>, mechanics: List<String>) {
         val categoriesJson = if (categories.isNotEmpty()) json.encodeToString(categories) else null
         val mechanicsJson = if (mechanics.isNotEmpty()) json.encodeToString(mechanics) else null
@@ -816,24 +787,16 @@ class GameRepository @Inject constructor(
     suspend fun cleanupOrphanedPhotos(): Int {
         var deletedCount = 0
         try {
-            // Get all photo URIs from the database
-            val allGames = gameDao.getAllGames().first()
-            val validPhotoFiles = allGames.mapNotNull { game ->
-                game.nicePhotoUri?.let { uriString ->
-                    try {
-                        val uri = Uri.parse(uriString)
-                        uri.lastPathSegment
-                    } catch (e: Exception) {
-                        null
-                    }
-                }
-            }.toSet()
-
             // Find all game photo files in the app's files directory
             val photosDir = context.filesDir
             val photoFiles = photosDir.listFiles { file ->
                 file.name.startsWith("game_photo_") && file.extension in listOf("jpg", "jpeg", "png")
             } ?: emptyArray()
+
+            if (photoFiles.isEmpty()) return 0
+            // Include wishlist and seen games without reading every game's full metadata.
+            val validPhotoFiles = gameDao.getGamePhotoUris()
+                .mapNotNullTo(mutableSetOf()) { Uri.parse(it).lastPathSegment }
 
             // Delete files that aren't referenced by any game
             for (file in photoFiles) {

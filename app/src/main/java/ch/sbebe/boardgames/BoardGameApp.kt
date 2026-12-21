@@ -58,6 +58,8 @@ class BoardGameApp : Application(), Configuration.Provider {
         val periodicRequest = PeriodicWorkRequestBuilder<BggEnrichmentWorker>(
             1, TimeUnit.DAYS
         )
+            // The one-time request above already covers the first run.
+            .setInitialDelay(1, TimeUnit.DAYS)
             .setConstraints(constraints)
             .build()
 

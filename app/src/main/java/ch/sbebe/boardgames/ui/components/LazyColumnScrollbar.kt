@@ -18,24 +18,6 @@ fun LazyColumnScrollbar(
     listState: LazyListState,
     modifier: Modifier = Modifier
 ) {
-    val totalItems = listState.layoutInfo.totalItemsCount
-    val visibleItems = listState.layoutInfo.visibleItemsInfo.size
-
-    // Don't show scrollbar if all items are visible or no items
-    if (totalItems == 0 || totalItems <= visibleItems) return
-
-    val firstVisibleIndex = listState.firstVisibleItemIndex
-
-    // Calculate thumb position (0f to 1f)
-    val scrollProgress = if (totalItems <= visibleItems) {
-        0f
-    } else {
-        firstVisibleIndex.toFloat() / (totalItems - visibleItems).toFloat()
-    }
-
-    // Calculate thumb height as fraction of track
-    val thumbHeightFraction = (visibleItems.toFloat() / totalItems.toFloat()).coerceIn(0.1f, 0.9f)
-
     val thumbColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
 
     Canvas(
@@ -44,6 +26,14 @@ fun LazyColumnScrollbar(
             .width(6.dp)
             .padding(end = 2.dp, top = 4.dp, bottom = 4.dp)
     ) {
+        // Observe scrolling in the draw phase so it doesn't trigger composition every frame.
+        val layout = listState.layoutInfo
+        val totalItems = layout.totalItemsCount
+        val visibleItems = layout.visibleItemsInfo.size
+        if (visibleItems == 0 || totalItems <= visibleItems) return@Canvas
+        val scrollProgress = (listState.firstVisibleItemIndex.toFloat() / (totalItems - visibleItems))
+            .coerceIn(0f, 1f)
+        val thumbHeightFraction = (visibleItems.toFloat() / totalItems).coerceIn(0.1f, 0.9f)
         val trackHeight = size.height
         val thumbHeight = trackHeight * thumbHeightFraction
         val maxOffset = trackHeight - thumbHeight

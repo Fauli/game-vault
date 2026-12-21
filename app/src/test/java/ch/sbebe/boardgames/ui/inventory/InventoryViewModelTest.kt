@@ -13,10 +13,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -97,26 +99,7 @@ class InventoryViewModelTest {
         every { networkMonitor.isOnline } returns MutableStateFlow(true)
         every { tagRepository.getAllTags() } returns flowOf(emptyList())
         every { tagRepository.getGameTagMappings() } returns flowOf(emptyMap())
-        every { gameRepository.getAllCategories() } returns flowOf(listOf("Strategy", "Animals", "Adventure"))
-        every { gameRepository.getAllMechanics() } returns flowOf(listOf("Trading", "Engine Building", "Campaign"))
         every { gameRepository.getInventoryGames() } returns flowOf(testGames)
-        every { gameRepository.searchInventoryGames(any()) } returns flowOf(emptyList())
-
-        // Mock filter count flows
-        for (i in 1..10) {
-            every { gameRepository.getCountForPlayerCount(i) } returns flowOf(0)
-        }
-        every { gameRepository.getCountForQuickGames() } returns flowOf(0)
-        every { gameRepository.getCountForMediumGames() } returns flowOf(1)
-        every { gameRepository.getCountForLongGames() } returns flowOf(1)
-        every { gameRepository.getCountForEpicGames() } returns flowOf(1)
-        every { gameRepository.getCountForLightGames() } returns flowOf(0)
-        every { gameRepository.getCountForMediumLightGames() } returns flowOf(2)
-        every { gameRepository.getCountForMediumWeightGames() } returns flowOf(0)
-        every { gameRepository.getCountForHeavyGames() } returns flowOf(1)
-        every { gameRepository.getCountForPlayedGames() } returns flowOf(2)
-        every { gameRepository.getCountForUnplayedGames() } returns flowOf(1)
-        every { gameRepository.getExpansionCount() } returns flowOf(0)
     }
 
     @After
@@ -125,7 +108,7 @@ class InventoryViewModelTest {
     }
 
     private fun createViewModel(): InventoryViewModel {
-        return InventoryViewModel(gameRepository, tagRepository, playSessionRepository, networkMonitor)
+        return InventoryViewModel(gameRepository, tagRepository, playSessionRepository, networkMonitor, testDispatcher)
     }
 
     // ==================== Basic State Tests ====================
@@ -190,23 +173,83 @@ class InventoryViewModelTest {
     }
 
     @Test
-    fun `search runs within 100ms and clearing the query restores the collection immediately`() = runTest {
-        every { gameRepository.searchInventoryGames("Cat") } returns flowOf(listOf(testGame1))
+    fun `300 games share one subscription across counts, sorting and immediate searches`() = runTest {
+        var subscriptions = 0
+        val games = MutableStateFlow((1..300).map { n ->
+            testGame1.copy(id = "game-$n", title = "Catan: $n", normalizedTitle = "catan $n")
+        })
+        every { gameRepository.getInventoryGames() } returns games.onStart { subscriptions++ }
         viewModel = createViewModel()
-        viewModel.games.test {
-            testDispatcher.scheduler.runCurrent()
-            viewModel.onSearchQueryChange("Ca")
-            testDispatcher.scheduler.advanceTimeBy(40)
-            viewModel.onSearchQueryChange("Cat")
-            testDispatcher.scheduler.advanceTimeBy(100)
-            assertThat(viewModel.games.value).containsExactly(testGame1)
-            viewModel.onSearchQueryChange("")
-            testDispatcher.scheduler.runCurrent()
-            assertThat(viewModel.games.value).containsExactlyElementsIn(testGames)
+        viewModel.filterOptions.test {
+            viewModel.games.test {
+                testDispatcher.scheduler.runCurrent()
+                assertThat(viewModel.games.value).hasSize(300)
+                viewModel.onSearchQueryChange("  CATAN 300 ")
+                testDispatcher.scheduler.runCurrent()
+                assertThat(viewModel.games.value.single().id).isEqualTo("game-300")
+                assertThat(viewModel.filterOptions.value.playedCount).isEqualTo(300)
+                games.value = games.value.dropLast(1)
+                testDispatcher.scheduler.runCurrent()
+                assertThat(viewModel.games.value).isEmpty()
+                assertThat(viewModel.filterOptions.value.playedCount).isEqualTo(299)
+                viewModel.onSortOrderChange(SortOrder.RECENT)
+                viewModel.onSearchQueryChange("")
+                testDispatcher.scheduler.runCurrent()
+                assertThat(viewModel.games.value).hasSize(299)
+                cancelAndIgnoreRemainingEvents()
+            }
             cancelAndIgnoreRemainingEvents()
         }
-        coVerify(exactly = 0) { gameRepository.searchInventoryGames("Ca") }
-        coVerify(exactly = 1) { gameRepository.searchInventoryGames("Cat") }
+        assertThat(subscriptions).isEqualTo(1)
+        verify(exactly = 0) { gameRepository.searchInventoryGames(any()) }
+        verify(exactly = 0) { gameRepository.getCountForPlayerCount(any()) }
+    }
+
+    @Test
+    fun `tags use the shared mapping for both display and filtering and react to edits`() = runTest {
+        val tags = MutableStateFlow(listOf(Tag("a", "Alpha", 1L), Tag("z", "Zulu", 2L)))
+        val assignments = MutableStateFlow(mapOf("game-1" to setOf("z", "a")))
+        every { tagRepository.getAllTags() } returns tags
+        every { tagRepository.getGameTagMappings() } returns assignments
+        viewModel = createViewModel()
+        viewModel.games.test {
+            viewModel.onTagFilterToggle("z")
+            testDispatcher.scheduler.runCurrent()
+            assertThat(viewModel.tags.value.byGame["game-1"]).isEqualTo(tags.value)
+            assertThat(viewModel.games.value).containsExactly(testGame1)
+            assignments.value = mapOf("game-2" to setOf("z"))
+            tags.value = listOf(Tag("z", "New name", 2L))
+            testDispatcher.scheduler.runCurrent()
+            assertThat(viewModel.games.value).containsExactly(testGame2)
+            assertThat(viewModel.tags.value.byGame["game-2"]?.single()?.name).isEqualTo("New name")
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(exactly = 0) { tagRepository.getTagsForGame(any()) }
+    }
+
+    @Test
+    fun `dropdown counts match filtering at time, weight, age and player boundaries`() {
+        val games = listOf(
+            testGame1.copy(playingTime = 29, weight = 1.499, minAge = 3, lentToPersonName = "A"),
+            testGame1.copy(playingTime = 30, weight = 1.5, minAge = 8),
+            testGame1.copy(playingTime = 60, weight = 2.499, minAge = 10),
+            testGame1.copy(playingTime = 61, weight = 2.5, minAge = 12),
+            testGame1.copy(playingTime = 120, weight = 3.499, minAge = 14),
+            testGame1.copy(playingTime = 121, weight = 3.5, minAge = 16, isExpansion = true),
+            testGame1.copy(playingTime = null, weight = null, minAge = null, minPlayers = null, maxPlayers = null)
+        )
+        val options = inventoryFilterOptions(games)
+        assertThat(options.playingTimeCounts.values).containsExactly(1, 2, 2, 1).inOrder()
+        assertThat(options.complexityCounts.values).containsExactly(1, 2, 2, 1).inOrder()
+        assertThat(options.minAgeCounts.values).containsExactly(1, 1, 2, 3, 4, 5).inOrder()
+        assertThat(options.playerCounts[1]).isEqualTo(1)
+        assertThat(options.playerCounts[4]).isEqualTo(7)
+        assertThat(options.playerCounts[5]).isEqualTo(1)
+        assertThat(options.lentOutCount).isEqualTo(1)
+        assertThat(options.atHomeCount).isEqualTo(6)
+        assertThat(options.expansionCount).isEqualTo(1)
+        assertThat(options.categories).containsExactly("Negotiation", "Strategy").inOrder()
+        assertThat(options.mechanics).containsExactly("Route Building", "Trading").inOrder()
     }
 
     // ==================== Sort Order Tests ====================

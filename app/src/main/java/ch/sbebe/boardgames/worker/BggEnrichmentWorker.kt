@@ -58,12 +58,10 @@ class BggEnrichmentWorker @AssistedInject constructor(
                     var enriched = false
 
                     // Update categories and mechanics if available
-                    if (details.categories.isNotEmpty() || details.mechanics.isNotEmpty()) {
-                        gameRepository.updateCategoriesAndMechanics(
-                            gameId = game.id,
-                            categories = details.categories,
-                            mechanics = details.mechanics
-                        )
+                    val categories = details.categories.ifEmpty { game.categories }
+                    val mechanics = details.mechanics.ifEmpty { game.mechanics }
+                    if (categories != game.categories || mechanics != game.mechanics) {
+                        gameRepository.updateCategoriesAndMechanics(game.id, categories, mechanics)
                         enriched = true
                         Log.d(TAG, "Enriched '${game.title}' with ${details.categories.size} categories, ${details.mechanics.size} mechanics")
                     }

@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface GameDao {
+    @Query("SELECT nicePhotoUri FROM games WHERE nicePhotoUri IS NOT NULL")
+    suspend fun getGamePhotoUris(): List<String>
+
     @Query("SELECT * FROM games WHERE isWishlist = 0 ORDER BY title ASC")
     fun getAllGames(): Flow<List<GameEntity>>
 

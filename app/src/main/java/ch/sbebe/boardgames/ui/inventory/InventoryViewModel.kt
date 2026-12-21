@@ -5,24 +5,22 @@ import androidx.lifecycle.viewModelScope
 import ch.sbebe.boardgames.data.repository.GameRepository
 import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.data.repository.TagRepository
+import ch.sbebe.boardgames.di.DefaultDispatcher
 import ch.sbebe.boardgames.domain.model.Game
-import ch.sbebe.boardgames.domain.model.Tag
+import ch.sbebe.boardgames.navigation.LabeledSortOrder
 import ch.sbebe.boardgames.util.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import ch.sbebe.boardgames.navigation.LabeledSortOrder
 import javax.inject.Inject
 
 enum class SortOrder(override val label: String) : LabeledSortOrder {
@@ -65,8 +63,8 @@ enum class ComplexityFilter(val label: String) {
         if (weight == null) return false
         return when (this) {
             LIGHT -> weight < 1.5
-            MEDIUM_LIGHT -> weight in 1.5..2.49
-            MEDIUM -> weight in 2.5..3.49
+            MEDIUM_LIGHT -> weight >= 1.5 && weight < 2.5
+            MEDIUM -> weight >= 2.5 && weight < 3.5
             HEAVY -> weight >= 3.5
             ANY -> true
         }
@@ -151,7 +149,9 @@ data class InventoryFilters(
     ).count { it }
 }
 
-data class FilterCounts(
+data class InventoryFilterOptions(
+    val categories: List<String> = emptyList(),
+    val mechanics: List<String> = emptyList(),
     val playerCounts: Map<Int, Int> = emptyMap(),
     val playingTimeCounts: Map<PlayingTimeFilter, Int> = emptyMap(),
     val complexityCounts: Map<ComplexityFilter, Int> = emptyMap(),
@@ -166,23 +166,29 @@ data class FilterCounts(
 @HiltViewModel
 class InventoryViewModel @Inject constructor(
     private val repository: GameRepository,
-    private val tagRepository: TagRepository,
+    tagRepository: TagRepository,
     private val playSessionRepository: PlaySessionRepository,
-    private val networkMonitor: NetworkMonitor
+    networkMonitor: NetworkMonitor,
+    @DefaultDispatcher computation: CoroutineDispatcher
 ) : ViewModel() {
 
     val isOffline: StateFlow<Boolean> = networkMonitor.isOnline
         .map { !it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    val allTags: StateFlow<List<Tag>> = tagRepository.getAllTags()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Decode each Room emission once, off the main thread. The UI consumers
+    // below keep this shared stream alive across short navigation changes.
+    private val inventory = repository.getInventoryGames()
+        .flowOn(computation)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 
-    val allCategories: StateFlow<List<String>> = repository.getAllCategories()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val filterOptions = inventory.map(::inventoryFilterOptions)
+        .flowOn(computation)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InventoryFilterOptions())
 
-    val allMechanics: StateFlow<List<String>> = repository.getAllMechanics()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val tags = combine(tagRepository.getAllTags(), tagRepository.getGameTagMappings(), ::inventoryTags)
+        .flowOn(computation)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InventoryTags())
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -201,120 +207,24 @@ class InventoryViewModel @Inject constructor(
         .map { PlayerCountFilter(it.playerCount) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PlayerCountFilter())
 
-    // Filter counts for showing in filter chips
-    private val playerCountsFlow = combine(
-        combine(
-            repository.getCountForPlayerCount(1),
-            repository.getCountForPlayerCount(2),
-            repository.getCountForPlayerCount(3),
-            repository.getCountForPlayerCount(4),
-            repository.getCountForPlayerCount(5)
-        ) { c1, c2, c3, c4, c5 -> mapOf(1 to c1, 2 to c2, 3 to c3, 4 to c4, 5 to c5) },
-        combine(
-            repository.getCountForPlayerCount(6),
-            repository.getCountForPlayerCount(7),
-            repository.getCountForPlayerCount(8),
-            repository.getCountForPlayerCount(9),
-            repository.getCountForPlayerCount(10)
-        ) { c6, c7, c8, c9, c10 -> mapOf(6 to c6, 7 to c7, 8 to c8, 9 to c9, 10 to c10) }
-    ) { first, second -> first + second }
-
-    private val playingTimeCountsFlow = combine(
-        repository.getCountForQuickGames(),
-        repository.getCountForMediumGames(),
-        repository.getCountForLongGames(),
-        repository.getCountForEpicGames()
-    ) { quick, medium, long, epic ->
-        mapOf(
-            PlayingTimeFilter.QUICK to quick,
-            PlayingTimeFilter.MEDIUM to medium,
-            PlayingTimeFilter.LONG to long,
-            PlayingTimeFilter.EPIC to epic
-        )
-    }
-
-    private val complexityCountsFlow = combine(
-        repository.getCountForLightGames(),
-        repository.getCountForMediumLightGames(),
-        repository.getCountForMediumWeightGames(),
-        repository.getCountForHeavyGames()
-    ) { light, mediumLight, medium, heavy ->
-        mapOf(
-            ComplexityFilter.LIGHT to light,
-            ComplexityFilter.MEDIUM_LIGHT to mediumLight,
-            ComplexityFilter.MEDIUM to medium,
-            ComplexityFilter.HEAVY to heavy
-        )
-    }
-
-    private val minAgeCountsFlow = combine(
-        repository.getCountForAge3Games(),
-        repository.getCountForAge6Games(),
-        repository.getCountForAge8Games(),
-        repository.getCountForAge10Games(),
-        repository.getCountForAge12Games(),
-        repository.getCountForAge14Games()
-    ) { counts ->
-        mapOf(
-            MinAgeFilter.AGE_3 to counts[0],
-            MinAgeFilter.AGE_6 to counts[1],
-            MinAgeFilter.AGE_8 to counts[2],
-            MinAgeFilter.AGE_10 to counts[3],
-            MinAgeFilter.AGE_12 to counts[4],
-            MinAgeFilter.AGE_14 to counts[5]
-        )
-    }
-
-    val filterCounts: StateFlow<FilterCounts> = combine(
-        playerCountsFlow,
-        playingTimeCountsFlow,
-        complexityCountsFlow,
-        minAgeCountsFlow,
-        repository.getCountForPlayedGames(),
-        repository.getCountForUnplayedGames(),
-        repository.getLentOutCount(),
-        repository.getAtHomeCount(),
-        repository.getExpansionCount()
-    ) { flows ->
-        FilterCounts(
-            playerCounts = flows[0] as Map<Int, Int>,
-            playingTimeCounts = flows[1] as Map<PlayingTimeFilter, Int>,
-            complexityCounts = flows[2] as Map<ComplexityFilter, Int>,
-            minAgeCounts = flows[3] as Map<MinAgeFilter, Int>,
-            playedCount = flows[4] as Int,
-            unplayedCount = flows[5] as Int,
-            lentOutCount = flows[6] as Int,
-            atHomeCount = flows[7] as Int,
-            expansionCount = flows[8] as Int
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FilterCounts())
-
-    private val gameTagMappings: StateFlow<Map<String, Set<String>>> = tagRepository.getGameTagMappings()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    // Play counts for badge display (gameId -> count)
     val playCounts: StateFlow<Map<String, Int>> = playSessionRepository.getAllGamePlayCounts()
         .map { counts -> counts.associate { it.gameId to it.playCount } }
+        .flowOn(computation)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     val games: StateFlow<List<Game>> = combine(
-        _searchQuery
-            .debounce { if (it.isBlank()) 0L else 90L }
-            .flatMapLatest { query ->
-                // Fetch inventory games only (excludes wishlist and seen elsewhere)
-                if (query.isBlank()) {
-                    repository.getInventoryGames()
-                } else {
-                    repository.searchInventoryGames(query.trim())
-                }
-            },
-        _sortOrder,
+        combine(inventory, _sortOrder, ::sortedInventory),
+        _searchQuery,
         _filters,
-        gameTagMappings
-    ) { gamesList, sortOrder, filters, tagMappings ->
-        // First filter
-        val filtered = gamesList.filter { game ->
+        tags
+    ) { gamesList, query, filters, gameTags ->
+        val term = query.trim()
+        gamesList.filter { game ->
+            if (!filters.showExpansions && game.isExpansion) return@filter false
+            if (term.isNotEmpty() && !game.title.contains(term, ignoreCase = true) &&
+                !game.normalizedTitle.contains(term, ignoreCase = true)
+            ) return@filter false
+
             val matchesPlayerCount = when {
                 filters.playerCount == null -> true
                 filters.bestPlayerCountOnly -> {
@@ -330,38 +240,17 @@ class InventoryViewModel @Inject constructor(
             val matchesMinAge = filters.minAge.matches(game.minAge)
             val matchesLentOut = filters.lentOut.matches(game.isLentOut)
             val matchesTags = filters.selectedTagIds.isEmpty() ||
-                tagMappings[game.id]?.any { it in filters.selectedTagIds } == true
+                gameTags.byGame[game.id]?.any { it.id in filters.selectedTagIds } == true
             val matchesCategories = filters.selectedCategories.isEmpty() ||
                 game.categories.any { it in filters.selectedCategories }
             val matchesMechanics = filters.selectedMechanics.isEmpty() ||
                 game.mechanics.any { it in filters.selectedMechanics }
-            val matchesExpansion = filters.showExpansions || !game.isExpansion
 
             matchesPlayerCount && matchesPlayingTime && matchesComplexity &&
-                matchesPlayed && matchesMinAge && matchesLentOut && matchesTags && matchesCategories && matchesMechanics && matchesExpansion
-        }
-
-        // Then sort
-        when (sortOrder) {
-            SortOrder.ALPHABETICAL -> filtered.sortedBy { it.title.lowercase() }
-            SortOrder.RECENT -> filtered.sortedByDescending { it.createdAt }
-            SortOrder.RECENTLY_PLAYED -> filtered.sortedWith(
-                compareBy<Game> { it.lastPlayedAt == null }
-                    .thenByDescending { it.lastPlayedAt }
-                    .thenBy { it.title.lowercase() }
-            )
-            SortOrder.BGG_RATING -> filtered.sortedWith(
-                compareBy<Game> { it.bggRating == null }
-                    .thenByDescending { it.bggRating }
-                    .thenBy { it.title.lowercase() }
-            )
-            SortOrder.MY_RATING -> filtered.sortedWith(
-                compareBy<Game> { it.myRating == null }
-                    .thenByDescending { it.myRating }
-                    .thenBy { it.title.lowercase() }
-            )
+                matchesPlayed && matchesMinAge && matchesLentOut && matchesTags && matchesCategories && matchesMechanics
         }
     }
+        .flowOn(computation)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -467,10 +356,6 @@ class InventoryViewModel @Inject constructor(
 
     fun clearSuggestion() {
         _suggestedGame.value = null
-    }
-
-    fun getTagsForGame(gameId: String): Flow<List<Tag>> {
-        return tagRepository.getTagsForGame(gameId)
     }
 
     fun togglePlayedStatus(game: Game) {

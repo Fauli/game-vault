@@ -106,6 +106,24 @@ class RecommendationsTest {
     }
 
     @Test
+    fun `Discover observes the library only while open and catches up on return`() = runTest {
+        val vm = viewModel(false)
+        runCurrent()
+        assertThat(wishlist.subscriptionCount.value).isEqualTo(0)
+        assertThat(vm.state.value.hotGames).isEmpty()
+        vm.onDiscoverOpened()
+        runCurrent()
+        assertThat(wishlist.subscriptionCount.value).isEqualTo(1)
+        vm.onDiscoverClosed()
+        runCurrent()
+        assertThat(wishlist.subscriptionCount.value).isEqualTo(0)
+        wishlist.value += game("Game 4")
+        vm.onDiscoverOpened()
+        runCurrent()
+        assertThat(vm.state.value.recommendations.map { it.title }).doesNotContain("Game 4")
+    }
+
+    @Test
     fun `chart mode rotates without AI and skips owned and wishlisted titles`() = runTest {
         val vm = viewModel(false)
         vm.onDiscoverOpened()

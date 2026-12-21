@@ -8,10 +8,16 @@ import ch.sbebe.boardgames.data.repository.PlaySessionRepository
 import ch.sbebe.boardgames.domain.model.Game
 import ch.sbebe.boardgames.ui.components.LineChartPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -255,13 +261,25 @@ class StatsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(StatsState())
-    val state: StateFlow<StatsState> = _state.asStateFlow()
+    // Several panels and achievements use the same relatively large query results.
+    private val whileObserved = SharingStarted.WhileSubscribed(replayExpirationMillis = 0)
+    private val categoryStats = gameRepository.getAllCategoriesAndMechanicsStats()
+        .shareIn(viewModelScope, whileObserved, replay = 1)
+    private val gamePlayCountsFlow = playSessionRepository.getAllGamePlayCounts()
+        .shareIn(viewModelScope, whileObserved, replay = 1)
+    private val playerNamesFlow = playSessionRepository.getAllPlayerNames()
+        .shareIn(viewModelScope, whileObserved, replay = 1)
 
-    init {
-        loadStats()
-    }
+    // Keep the last result for navigation, but stop the Room observers when the
+    // tab is no longer in use. All panel jobs are children of this collection.
+    val state: StateFlow<StatsState> = flow<StatsState> {
+        coroutineScope {
+            loadStats()
+            emitAll(_state)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), _state.value)
 
-    private fun loadStats() {
+    private fun CoroutineScope.loadStats() {
         loadBasicStats()
         loadCollectionOverview()
         loadRatingAnalytics()
@@ -294,8 +312,8 @@ class StatsViewModel @Inject constructor(
         loadAchievements()
     }
 
-    private fun loadBasicStats() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadBasicStats() {
+        launch {
             combine(
                 gameRepository.getTotalGameCount(),
                 gameRepository.getCountForPlayedGames(),
@@ -320,8 +338,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadCollectionOverview() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadCollectionOverview() {
+        launch {
             combine(
                 gameRepository.getWishlistCount(),
                 gameRepository.getSeenElsewhereCount(),
@@ -340,14 +358,14 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadRatingAnalytics() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadRatingAnalytics() {
+        launch {
             gameRepository.getAverageMyRating().collect { avgMyRating ->
                 _state.value = _state.value.copy(averageMyRating = avgMyRating)
             }
         }
 
-        viewModelScope.launch {
+        launch {
             gameRepository.getRatingDistribution().collect { ratingCounts ->
                 val countsMap = ratingCounts.associate { it.myRating to it.count }
                 _state.value = _state.value.copy(
@@ -356,21 +374,21 @@ class StatsViewModel @Inject constructor(
             }
         }
 
-        viewModelScope.launch {
+        launch {
             gameRepository.getHiddenGems(5).collect { gems ->
                 _state.value = _state.value.copy(hiddenGems = gems)
             }
         }
 
-        viewModelScope.launch {
+        launch {
             gameRepository.getOverratedGames(5).collect { overrated ->
                 _state.value = _state.value.copy(overratedGames = overrated)
             }
         }
     }
 
-    private fun loadPlayerCountAnalytics() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadPlayerCountAnalytics() {
+        launch {
             combine(
                 gameRepository.getCountForPlayerCount(1),
                 gameRepository.getCountForPlayerCount(2),
@@ -393,7 +411,7 @@ class StatsViewModel @Inject constructor(
             }
         }
 
-        viewModelScope.launch {
+        launch {
             gameRepository.getPartyGameCount().collect { count ->
                 _state.value = _state.value.copy(
                     partyGameCount = count,
@@ -402,15 +420,15 @@ class StatsViewModel @Inject constructor(
             }
         }
 
-        viewModelScope.launch {
+        launch {
             gameRepository.getSoloPlayableCount().collect { count ->
                 _state.value = _state.value.copy(soloPlayableCount = count)
             }
         }
     }
 
-    private fun loadDurationAnalytics() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadDurationAnalytics() {
+        launch {
             combine(
                 gameRepository.getCountForQuickGames(),
                 gameRepository.getCountForMediumGames(),
@@ -433,8 +451,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadPlayActivity() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadPlayActivity() {
+        launch {
             val startOfMonth = LocalDate.now().withDayOfMonth(1)
                 .atStartOfDay(ZoneId.systemDefault())
                 .toInstant()
@@ -456,14 +474,14 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadShelfOfShame() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadShelfOfShame() {
+        launch {
             gameRepository.getOldestUnplayedGames(5).collect { games ->
                 _state.value = _state.value.copy(oldestUnplayedGames = games)
             }
         }
 
-        viewModelScope.launch {
+        launch {
             // Dusty = played games not touched in 6+ months
             val sixMonthsAgo = Instant.now().minus(180, ChronoUnit.DAYS).toEpochMilli()
             gameRepository.getDustyGames(sixMonthsAgo, 5).collect { games ->
@@ -472,9 +490,9 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadCategoriesAndMechanics() {
-        viewModelScope.launch {
-            gameRepository.getAllCategoriesAndMechanicsStats().collect { (categories, mechanics) ->
+    private fun CoroutineScope.loadCategoriesAndMechanics() {
+        launch {
+            categoryStats.collect { (categories, mechanics) ->
                 val topCats = categories.entries
                     .sortedByDescending { it.value }
                     .take(5)
@@ -493,16 +511,16 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadRecentlyAdded() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadRecentlyAdded() {
+        launch {
             gameRepository.getRecentlyAddedGames(5).collect { games ->
                 _state.value = _state.value.copy(recentlyAddedGames = games)
             }
         }
     }
 
-    private fun loadMostPlayed() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadMostPlayed() {
+        launch {
             playSessionDao.getMostPlayedGameIds(5).collect { playCountList ->
                 val mostPlayed = playCountList.mapNotNull { playCount ->
                     val game = gameRepository.getGameById(playCount.gameId)
@@ -513,8 +531,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadComplexityBreakdown() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadComplexityBreakdown() {
+        launch {
             combine(
                 gameRepository.getCountForLightGames(),
                 gameRepository.getCountForMediumLightGames(),
@@ -535,8 +553,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadCollectionGrowth() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadCollectionGrowth() {
+        launch {
             gameRepository.getAllGameCreationDates().collect { dates ->
                 val points = calculateMonthlyGrowth(dates)
                 _state.value = _state.value.copy(collectionGrowthPoints = points)
@@ -544,8 +562,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadPlayTrend() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadPlayTrend() {
+        launch {
             playSessionRepository.getAllPlaySessionDates().collect { dates ->
                 val points = calculateMonthlyPlayCounts(dates)
                 _state.value = _state.value.copy(playTrendPoints = points)
@@ -605,29 +623,29 @@ class StatsViewModel @Inject constructor(
     // ADVANCED STATS LOADING (Data Nerd Mode 🤓)
     // ============================================
 
-    private fun loadCollectionAgeStats() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadCollectionAgeStats() {
+        launch {
             gameRepository.getAverageGameAge().collect { avgAge ->
                 _state.value = _state.value.copy(
                     collectionAgeStats = _state.value.collectionAgeStats.copy(averageAge = avgAge)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getOldestPublishedGame().collect { oldest ->
                 _state.value = _state.value.copy(
                     collectionAgeStats = _state.value.collectionAgeStats.copy(oldestGame = oldest)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getNewestPublishedGame().collect { newest ->
                 _state.value = _state.value.copy(
                     collectionAgeStats = _state.value.collectionAgeStats.copy(newestGame = newest)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             combine(
                 gameRepository.getVintageGameCount(),
                 gameRepository.getModernClassicsCount(),
@@ -644,7 +662,7 @@ class StatsViewModel @Inject constructor(
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getDecadeDistribution().collect { decades ->
                 val distribution = decades.associate { it.decade to it.count }
                 _state.value = _state.value.copy(
@@ -656,8 +674,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadSweetSpotAnalysis() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadSweetSpotAnalysis() {
+        launch {
             combine(
                 gameRepository.getAverageWeightOfFavorites(),
                 gameRepository.getAverageDurationOfFavorites(),
@@ -674,7 +692,7 @@ class StatsViewModel @Inject constructor(
         }
 
         // Calculate correlation separately
-        viewModelScope.launch {
+        launch {
             gameRepository.getRatingWeightPairs().collect { pairs ->
                 val correlation = gameRepository.calculateCorrelation(
                     pairs.map { it.myRating.toDouble() to it.weight }
@@ -688,8 +706,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadPlayStreaks() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadPlayStreaks() {
+        launch {
             playSessionRepository.getDistinctPlayDates().collect { dates ->
                 val streakStats = playSessionRepository.calculatePlayStreaks(dates)
                 _state.value = _state.value.copy(
@@ -703,8 +721,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadTemporalPatterns() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadTemporalPatterns() {
+        launch {
             playSessionRepository.getPlaysByDayOfWeek().collect { dayOfWeekCounts ->
                 val dayNames = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
                 // Build a map with all 7 days, defaulting to 0 plays
@@ -726,7 +744,7 @@ class StatsViewModel @Inject constructor(
             }
         }
 
-        viewModelScope.launch {
+        launch {
             playSessionRepository.getMostPlaysInSingleDay().collect { mostPlays ->
                 mostPlays?.let {
                     _state.value = _state.value.copy(
@@ -740,8 +758,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadExpansionUtilization() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadExpansionUtilization() {
+        launch {
             combine(
                 gameRepository.getExpansionCount(),
                 gameRepository.getPlayedExpansionCount(),
@@ -760,43 +778,43 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadQuirkyStats() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadQuirkyStats() {
+        launch {
             gameRepository.getLongestNamedGame().collect { game ->
                 _state.value = _state.value.copy(
                     quirkyStats = _state.value.quirkyStats.copy(longestNamedGame = game)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getShortestNamedGame().collect { game ->
                 _state.value = _state.value.copy(
                     quirkyStats = _state.value.quirkyStats.copy(shortestNamedGame = game)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getMostContrarianPositive().collect { game ->
                 _state.value = _state.value.copy(
                     quirkyStats = _state.value.quirkyStats.copy(mostContrarianPositive = game)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getMostContrarianNegative().collect { game ->
                 _state.value = _state.value.copy(
                     quirkyStats = _state.value.quirkyStats.copy(mostContrarianNegative = game)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getLongestInCollection().collect { game ->
                 _state.value = _state.value.copy(
                     quirkyStats = _state.value.quirkyStats.copy(longestInCollection = game)
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getFastestToTable().collect { game ->
                 _state.value = _state.value.copy(
                     quirkyStats = _state.value.quirkyStats.copy(fastestToTable = game)
@@ -805,8 +823,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadWishlistAnalysis() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadWishlistAnalysis() {
+        launch {
             combine(
                 gameRepository.getWishlistAverageBggRating(),
                 gameRepository.getWishlistAverageWeight(),
@@ -823,8 +841,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadCollectionHealth() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadCollectionHealth() {
+        launch {
             combine(
                 gameRepository.getTotalGameCount(),
                 gameRepository.getCompleteDataCount()
@@ -842,7 +860,7 @@ class StatsViewModel @Inject constructor(
                 _state.value = _state.value.copy(collectionHealth = health)
             }
         }
-        viewModelScope.launch {
+        launch {
             combine(
                 gameRepository.getAverageRatingOfPlayed(),
                 gameRepository.getAverageRatingOfUnplayed()
@@ -857,7 +875,7 @@ class StatsViewModel @Inject constructor(
                 )
             }
         }
-        viewModelScope.launch {
+        launch {
             combine(
                 gameRepository.getAverageWeightOfPlayed(),
                 gameRepository.getAverageWeightOfUnplayed()
@@ -874,8 +892,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadPlayEfficiency() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadPlayEfficiency() {
+        launch {
             combine(
                 playSessionRepository.getUniqueGamesPlayedCount(),
                 playSessionRepository.getOneAndDoneGameIds(),
@@ -901,23 +919,23 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadBestPlayerCountGames() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadBestPlayerCountGames() {
+        launch {
             gameRepository.getGamesBestAt(2, 3).collect { games ->
                 _state.value = _state.value.copy(gamesBestAt2 = games)
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getGamesBestAt(3, 3).collect { games ->
                 _state.value = _state.value.copy(gamesBestAt3 = games)
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getGamesBestAt(4, 3).collect { games ->
                 _state.value = _state.value.copy(gamesBestAt4 = games)
             }
         }
-        viewModelScope.launch {
+        launch {
             gameRepository.getFlexibleGames(3).collect { games ->
                 _state.value = _state.value.copy(flexibleGames = games)
             }
@@ -928,9 +946,9 @@ class StatsViewModel @Inject constructor(
     // NEW ADVANCED STATS LOADING
     // ============================================
 
-    private fun loadHIndex() {
-        viewModelScope.launch {
-            playSessionRepository.getAllGamePlayCounts().collect { playCounts ->
+    private fun CoroutineScope.loadHIndex() {
+        launch {
+            gamePlayCountsFlow.collect { playCounts ->
                 val counts = playCounts.map { it.playCount }
                 val hIndex = playSessionRepository.calculateHIndex(counts)
 
@@ -958,9 +976,9 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadDiversityScore() {
-        viewModelScope.launch {
-            gameRepository.getAllCategoriesAndMechanicsStats().collect { (categories, mechanics) ->
+    private fun CoroutineScope.loadDiversityScore() {
+        launch {
+            categoryStats.collect { (categories, mechanics) ->
                 val uniqueCategories = categories.size
                 val uniqueMechanics = mechanics.size
 
@@ -1005,9 +1023,9 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadPlayerAnalytics() {
-        viewModelScope.launch {
-            playSessionRepository.getAllPlayerNames().collect { playerStrings ->
+    private fun CoroutineScope.loadPlayerAnalytics() {
+        launch {
+            playerNamesFlow.collect { playerStrings ->
                 val playerStats = playSessionRepository.calculatePlayerStats(playerStrings)
 
                 val topPlayers = playerStats.entries
@@ -1025,8 +1043,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadSeasonalTrends() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadSeasonalTrends() {
+        launch {
             playSessionRepository.getPlaysByMonth().collect { monthlyPlays ->
                 val monthlyPairs = monthlyPlays.map { it.month to it.count }
                 val seasonalStats = playSessionRepository.calculateSeasonalTrends(monthlyPairs)
@@ -1045,8 +1063,8 @@ class StatsViewModel @Inject constructor(
         }
     }
 
-    private fun loadAchievements() {
-        viewModelScope.launch {
+    private fun CoroutineScope.loadAchievements() {
+        launch {
             // First combine: 5 flows (max for combine)
             combine(
                 gameRepository.getTotalGameCount(),
@@ -1066,9 +1084,9 @@ class StatsViewModel @Inject constructor(
             }.combine(
                 // Second combine: additional flows
                 combine(
-                    gameRepository.getAllCategoriesAndMechanicsStats(),
-                    playSessionRepository.getAllPlayerNames(),
-                    playSessionRepository.getAllGamePlayCounts()
+                    categoryStats,
+                    playerNamesFlow,
+                    gamePlayCountsFlow
                 ) { categoriesAndMechanics, playerStrings, gamePlayCounts ->
                     val uniqueCategories = categoriesAndMechanics.first.size
                     val uniquePlayers = playSessionRepository.calculatePlayerStats(playerStrings).size

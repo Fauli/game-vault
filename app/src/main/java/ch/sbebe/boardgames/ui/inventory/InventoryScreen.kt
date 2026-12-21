@@ -79,6 +79,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,10 +128,11 @@ fun InventoryScreen(
     val filters by viewModel.filters.collectAsState()
     val suggestedGame by viewModel.suggestedGame.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
-    val filterCounts by viewModel.filterCounts.collectAsState()
-    val allTags by viewModel.allTags.collectAsState()
-    val allCategories by viewModel.allCategories.collectAsState()
-    val allMechanics by viewModel.allMechanics.collectAsState()
+    val filterCounts by viewModel.filterOptions.collectAsState()
+    val inventoryTags by viewModel.tags.collectAsState()
+    val allTags = inventoryTags.all
+    val allCategories = filterCounts.categories
+    val allMechanics = filterCounts.mechanics
     val playCounts by viewModel.playCounts.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
@@ -152,7 +154,7 @@ fun InventoryScreen(
 
     // Scroll to top when filters, search query, or sort order change
     LaunchedEffect(filters, searchQuery, sortOrder) {
-        listState.scrollToItem(0)
+        if (listState.canScrollBackward) listState.scrollToItem(0)
     }
 
     Scaffold(
@@ -899,10 +901,10 @@ fun InventoryScreen(
                     ) {
                         items(
                             items = games,
-                            key = { "${it.id}_${it.played}" },
+                            key = { it.id },
                             contentType = { "game_item" }  // Helps with item recycling for large lists
                         ) { game ->
-                            val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
+                            val tags = inventoryTags.byGame[game.id].orEmpty()
                             SwipeableGameListItem(
                                 game = game,
                                 tags = tags,
@@ -1019,10 +1021,11 @@ fun InventoryContent(
     val filters by viewModel.filters.collectAsState()
     val suggestedGame by viewModel.suggestedGame.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
-    val filterCounts by viewModel.filterCounts.collectAsState()
-    val allTags by viewModel.allTags.collectAsState()
-    val allCategories by viewModel.allCategories.collectAsState()
-    val allMechanics by viewModel.allMechanics.collectAsState()
+    val filterCounts by viewModel.filterOptions.collectAsState()
+    val inventoryTags by viewModel.tags.collectAsState()
+    val allTags = inventoryTags.all
+    val allCategories = filterCounts.categories
+    val allMechanics = filterCounts.mechanics
     val playCounts by viewModel.playCounts.collectAsState()
 
     var showPlayerCountMenu by remember { mutableStateOf(false) }
@@ -1042,7 +1045,7 @@ fun InventoryContent(
 
     // Scroll to top when filters, search query, or sort order change
     LaunchedEffect(filters, searchQuery, sortOrder) {
-        listState.scrollToItem(0)
+        if (listState.canScrollBackward) listState.scrollToItem(0)
     }
 
     // Lend game dialog
@@ -1736,10 +1739,10 @@ fun InventoryContent(
                 ) {
                     items(
                         items = games,
-                        key = { "${it.id}_${it.played}" },
+                        key = { it.id },
                         contentType = { "game_item" }
                     ) { game ->
-                        val tags by viewModel.getTagsForGame(game.id).collectAsState(initial = emptyList<Tag>())
+                        val tags = inventoryTags.byGame[game.id].orEmpty()
                         SwipeableGameListItem(
                             game = game,
                             tags = tags,
@@ -1814,17 +1817,19 @@ private fun SwipeableGameListItem(
     onDeleteRequest: () -> Unit,
     activePlayerCountFilter: Int? = null
 ) {
+    val togglePlayed by rememberUpdatedState(onTogglePlayed)
+    val requestDelete by rememberUpdatedState(onDeleteRequest)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
             when (dismissValue) {
                 SwipeToDismissBoxValue.StartToEnd -> {
                     // Swipe right -> toggle played
-                    onTogglePlayed()
+                    togglePlayed()
                     false // Reset the swipe state
                 }
                 SwipeToDismissBoxValue.EndToStart -> {
                     // Swipe left -> delete
-                    onDeleteRequest()
+                    requestDelete()
                     false // Reset the swipe state (dialog will handle deletion)
                 }
                 SwipeToDismissBoxValue.Settled -> false
@@ -1835,8 +1840,9 @@ private fun SwipeableGameListItem(
 
     SwipeToDismissBox(
         state = dismissState,
-        backgroundContent = {
+        backgroundContent = background@{
             val direction = dismissState.dismissDirection
+            if (direction == SwipeToDismissBoxValue.Settled) return@background
             // Show visual feedback based on swipe direction (immediately visible)
             // Action only triggers when threshold is crossed
             val color by animateColorAsState(

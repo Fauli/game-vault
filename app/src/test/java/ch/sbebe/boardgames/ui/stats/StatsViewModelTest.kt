@@ -11,6 +11,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -107,6 +108,9 @@ class StatsViewModelTest {
         every { gameRepository.getRecentlyAddedGames(any()) } returns flowOf(emptyList())
         every { gameRepository.getAllGameCreationDates() } returns flowOf(emptyList())
 
+        every { playSessionRepository.getAllGamePlayCounts() } returns flowOf(emptyList())
+        every { playSessionRepository.getAllPlayerNames() } returns flowOf(emptyList())
+
         // Most played
         every { playSessionDao.getMostPlayedGameIds(any()) } returns flowOf(emptyList())
     }
@@ -121,6 +125,30 @@ class StatsViewModelTest {
     }
 
     // ==================== Basic Stats Tests ====================
+
+    @Test
+    fun `expensive analytics use a single subscription and stop when the tab is inactive`() = runTest {
+        val categories = MutableStateFlow(emptyMap<String, Int>() to emptyMap<String, Int>())
+        val totals = MutableStateFlow(12)
+        every { gameRepository.getAllCategoriesAndMechanicsStats() } returns categories
+        every { gameRepository.getTotalGameCount() } returns totals
+        viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        assertThat(totals.subscriptionCount.value).isEqualTo(0)
+        viewModel.state.test {
+            testDispatcher.scheduler.runCurrent()
+            assertThat(categories.subscriptionCount.value).isEqualTo(1)
+            assertThat(expectMostRecentItem().totalGames).isEqualTo(12)
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertThat(categories.subscriptionCount.value).isEqualTo(0)
+        assertThat(totals.subscriptionCount.value).isEqualTo(0)
+        totals.value = 13
+        viewModel.state.test {
+            testDispatcher.scheduler.runCurrent()
+            assertThat(expectMostRecentItem().totalGames).isEqualTo(13)
+        }
+    }
 
     @Test
     fun `initial state shows loading`() = runTest {

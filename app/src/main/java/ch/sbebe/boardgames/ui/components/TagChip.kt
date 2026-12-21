@@ -25,11 +25,11 @@ fun TagChip(
     val backgroundColor = tag.composeColor
     val textColor = if (backgroundColor.luminance() > 0.5f) Color.Black else Color.White
 
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(backgroundColor)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(backgroundColor, shape)
+            .then(if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(

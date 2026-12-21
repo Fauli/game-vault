@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -47,7 +48,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ch.sbebe.boardgames.R
 import ch.sbebe.boardgames.ui.discover.DiscoverContent
-import ch.sbebe.boardgames.ui.discover.DiscoverViewModel
 import ch.sbebe.boardgames.ui.inventory.InventoryContent
 import ch.sbebe.boardgames.ui.inventory.InventoryViewModel
 import ch.sbebe.boardgames.ui.inventory.SortOrder
@@ -86,7 +86,8 @@ fun MainScreen(
     val inventoryViewModel: InventoryViewModel = hiltViewModel()
     val wishlistViewModel: WishlistViewModel = hiltViewModel()
     val seenElsewhereViewModel: SeenElsewhereViewModel = hiltViewModel()
-    val discoverViewModel: DiscoverViewModel = hiltViewModel()
+    // Keep Discover scoped to this screen, but create its network clients only on first use.
+    val mainOwner = checkNotNull(LocalViewModelStoreOwner.current)
 
     // Read state from ViewModels for TopAppBar display
     val inventorySortOrder by inventoryViewModel.sortOrder.collectAsState()
@@ -276,7 +277,7 @@ fun MainScreen(
             }
             composable(BottomNavItem.Discover.route) {
                 DiscoverContent(
-                    viewModel = discoverViewModel
+                    viewModel = hiltViewModel(mainOwner)
                 )
             }
             composable(BottomNavItem.Stats.route) {
