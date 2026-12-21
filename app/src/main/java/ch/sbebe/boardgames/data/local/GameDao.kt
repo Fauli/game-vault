@@ -15,6 +15,9 @@ interface GameDao {
     @Query("SELECT nicePhotoUri FROM games WHERE nicePhotoUri IS NOT NULL")
     suspend fun getGamePhotoUris(): List<String>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM games WHERE nicePhotoUri = :uri OR localBggImagePath = :uri)")
+    suspend fun referencesPhoto(uri: String): Boolean
+
     @Query("SELECT * FROM games WHERE isWishlist = 0 ORDER BY title ASC")
     fun getAllGames(): Flow<List<GameEntity>>
 

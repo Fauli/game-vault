@@ -4,20 +4,18 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import ch.sbebe.boardgames.data.backup.BackupRepository
+import ch.sbebe.boardgames.data.backup.GAME_PHOTOS
+import ch.sbebe.boardgames.data.backup.managedPhoto
 import ch.sbebe.boardgames.data.local.GameDao
 import ch.sbebe.boardgames.data.local.LoanDao
 import ch.sbebe.boardgames.data.local.entity.GameEntity
 import ch.sbebe.boardgames.data.local.entity.LoanEntity
-import ch.sbebe.boardgames.data.settings.SettingsRepository
 import ch.sbebe.boardgames.domain.model.Game
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -31,7 +29,7 @@ class GameRepository @Inject constructor(
     private val gameDao: GameDao,
     private val loanDao: LoanDao,
     private val backupRepository: BackupRepository,
-    private val settingsRepository: SettingsRepository,
+    private val playSessions: PlaySessionRepository,
     @ApplicationContext private val context: Context
 ) {
     companion object {
@@ -39,18 +37,9 @@ class GameRepository @Inject constructor(
     }
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val backupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private fun triggerAutoBackupIfEnabled() {
-        if (settingsRepository.isAutoBackupEnabled() && settingsRepository.hasBackupFolder()) {
-            backupScope.launch {
-                val result = backupRepository.autoBackupToFolder()
-                result.onFailure { e ->
-                    Log.e(TAG, "Auto-backup failed", e)
-                }
-            }
-        }
-    }
+    private fun triggerAutoBackupIfEnabled() = backupRepository.scheduleAutoBackup()
+
     fun getAllGames(): Flow<List<Game>> {
         return gameDao.getAllGames().map { entities ->
             entities.map { it.toDomain() }
@@ -197,45 +186,18 @@ class GameRepository @Inject constructor(
     }
 
     suspend fun deleteGame(id: String) {
-        // Get the game first to access the photo URIs
-        val game = gameDao.getGameById(id)
-        game?.nicePhotoUri?.let { photoUri ->
-            deletePhotoFile(photoUri)
-        }
-        // Also delete local BGG image if exists
-        game?.localBggImagePath?.let { localPath ->
-            deletePhotoFile(localPath)
-        }
+        val game = gameDao.getGameById(id) ?: return
+        val images = playSessions.imagesForRemoval(id)
         gameDao.deleteGameById(id)
-        triggerAutoBackupIfEnabled()
-    }
-
-    private fun deletePhotoFile(photoUriString: String) {
-        try {
-            val uri = Uri.parse(photoUriString)
-            when (uri.scheme) {
-                "file" -> {
-                    val file = File(uri.path ?: return)
-                    if (file.exists() && file.delete()) {
-                        Log.d(TAG, "Deleted photo file: ${file.absolutePath}")
-                    }
-                }
-                "content" -> {
-                    // For content URIs in app's files directory
-                    val path = uri.path
-                    if (path != null && path.contains(context.packageName)) {
-                        // Try to resolve to actual file
-                        val fileName = uri.lastPathSegment ?: return
-                        val file = File(context.filesDir, fileName)
-                        if (file.exists() && file.delete()) {
-                            Log.d(TAG, "Deleted photo file: ${file.absolutePath}")
-                        }
-                    }
+        playSessions.cleanupRemovedImages(images)
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            for (uri in listOfNotNull(game.nicePhotoUri, game.localBggImagePath)) {
+                if (!gameDao.referencesPhoto(uri)) {
+                    runCatching { context.managedPhoto(GAME_PHOTOS, uri)?.delete() }
                 }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to delete photo file: $photoUriString", e)
         }
+        triggerAutoBackupIfEnabled()
     }
 
     private fun GameEntity.toDomain(): Game {

@@ -24,6 +24,18 @@ interface PlaySessionImageDao {
     @Query("SELECT COUNT(*) FROM play_session_images WHERE playSessionId = :playSessionId")
     suspend fun getImageCountForSession(playSessionId: String): Int
 
+    @Query("SELECT * FROM play_session_images WHERE id = :id")
+    suspend fun getImageById(id: String): PlaySessionImageEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM play_session_images WHERE imageUri = :uri)")
+    suspend fun referencesImage(uri: String): Boolean
+
+    @Query("""
+        SELECT i.* FROM play_session_images i JOIN play_sessions s ON s.id = i.playSessionId
+        WHERE s.gameId = :gameId ORDER BY i.createdAt ASC
+    """)
+    fun getImagesForGame(gameId: String): Flow<List<PlaySessionImageEntity>>
+
     @Query("DELETE FROM play_session_images WHERE id = :id")
     suspend fun deleteImage(id: String)
 

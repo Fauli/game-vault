@@ -46,6 +46,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import ch.sbebe.boardgames.ui.components.FullScreenPhotoViewer
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -100,7 +103,22 @@ fun PlayHistoryScreen(
         listState.scrollToItem(0)
     }
 
+    val photos by viewModel.photos.collectAsState()
+    if (photos.isNotEmpty()) {
+        FullScreenPhotoViewer(images = photos, onDismiss = viewModel::dismissPhotos)
+    }
+
+    val snackbar = remember { SnackbarHostState() }
+    val message by viewModel.message.collectAsState()
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Play History") },
@@ -222,6 +240,7 @@ fun PlayHistoryScreen(
                             SwipeablePlaySessionItem(
                                 session = session,
                                 onClick = { onGameClick(session.gameId) },
+                                onPhotos = { viewModel.showPhotos(session.id) },
                                 onEditRequest = {
                                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                     viewModel.startEditSession(session)
@@ -294,6 +313,7 @@ fun PlayHistoryScreen(
 @Composable
 private fun SwipeablePlaySessionItem(
     session: PlaySessionWithGameInfo,
+    onPhotos: () -> Unit,
     onClick: () -> Unit,
     onEditRequest: () -> Unit,
     onDeleteRequest: () -> Unit
@@ -381,6 +401,7 @@ private fun SwipeablePlaySessionItem(
     ) {
         PlaySessionListItem(
             session = session,
+            onPhotos = onPhotos,
             onClick = onClick
         )
     }
@@ -389,6 +410,7 @@ private fun SwipeablePlaySessionItem(
 @Composable
 private fun PlaySessionListItem(
     session: PlaySessionWithGameInfo,
+    onPhotos: () -> Unit,
     onClick: () -> Unit
 ) {
     Card(
@@ -504,26 +526,6 @@ private fun PlaySessionListItem(
                             )
                         }
                     }
-
-                    // Photo count
-                    if (session.imageCount > 0) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.PhotoCamera,
-                                contentDescription = "Photos",
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = session.imageCount.toString(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                 }
 
                 // Winner
@@ -545,6 +547,17 @@ private fun PlaySessionListItem(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
+            }
+            if (session.imageCount > 0) {
+                TextButton(onClick = onPhotos) {
+                    Icon(
+                        Icons.Default.PhotoCamera,
+                        contentDescription = "View session photos",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(session.imageCount.toString())
                 }
             }
         }

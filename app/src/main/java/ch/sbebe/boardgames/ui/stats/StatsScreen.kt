@@ -187,6 +187,32 @@ private fun StatsContentInternal(
                     }
                 }
 
+                Card(
+                    onClick = onNavigateToPlayHistory,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text("Play History", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                when (state.totalPlaySessions) {
+                                    0 -> "Log a play from any game to see it here"
+                                    1 -> "1 play · ${state.playsThisMonth} this month"
+                                    else -> "${state.totalPlaySessions} plays · ${state.playsThisMonth} this month"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                    }
+                }
+
                 // Base vs Expansions pie chart
                 if (state.baseGameCount > 0 || state.expansionCount > 0) {
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -475,58 +501,6 @@ private fun StatsContentInternal(
                         CompactStatCard(
                             title = "Avg Players",
                             value = state.averagePlayersPerGame?.let { "%.1f".format(it) } ?: "N/A"
-                        )
-                    }
-                }
-
-                // View All Play History button
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .combinedClickable(onClick = onNavigateToPlayHistory),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.History,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "View All Play History",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = buildString {
-                                        append("${state.totalPlaySessions} sessions")
-                                        if (state.playsThisMonth > 0) {
-                                            append(" · ${state.playsThisMonth} this month")
-                                        }
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Go to play history",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

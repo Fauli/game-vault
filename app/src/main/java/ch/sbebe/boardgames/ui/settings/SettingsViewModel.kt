@@ -84,6 +84,8 @@ class SettingsViewModel @Inject constructor(
     // Backup folder state
     val backupFolderUri = settingsRepository.backupFolderUri
     val isAutoBackupEnabled = settingsRepository.autoBackupEnabled
+    val includeBackupPhotos = settingsRepository.includeBackupPhotos
+    val backupFailed = settingsRepository.backupFailed
     val lastBackupTimestamp = settingsRepository.lastBackupTimestamp
 
     private val _state = MutableStateFlow(SettingsState())
@@ -264,25 +266,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun importFromZip(uri: Uri, mergeStrategy: MergeStrategy = MergeStrategy.SKIP_EXISTING) {
-        _state.update { it.copy(isImporting = true, error = null) }
-        viewModelScope.launch {
-            val result = backupRepository.importFromZip(uri, mergeStrategy)
-            result.fold(
-                onSuccess = { importResult ->
-                    _state.update {
-                        it.copy(isImporting = false, importResult = importResult)
-                    }
-                },
-                onFailure = { e ->
-                    _state.update {
-                        it.copy(isImporting = false, error = "ZIP import failed: ${e.message}")
-                    }
-                }
-            )
-        }
-    }
-
     fun clearImportResult() {
         _state.update { it.copy(importResult = null) }
     }
@@ -340,6 +323,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoBackupEnabled(enabled: Boolean) {
         settingsRepository.setAutoBackupEnabled(enabled)
+    }
+
+    fun setIncludeBackupPhotos(enabled: Boolean) {
+        settingsRepository.setIncludeBackupPhotos(enabled)
     }
 
     fun backupNow() {

@@ -1,5 +1,6 @@
 package ch.sbebe.boardgames.data.repository
 
+import ch.sbebe.boardgames.data.backup.BackupRepository
 import ch.sbebe.boardgames.data.local.TagDao
 import ch.sbebe.boardgames.data.local.entity.GameTagCrossRef
 import ch.sbebe.boardgames.data.local.entity.TagEntity
@@ -12,7 +13,8 @@ import javax.inject.Singleton
 
 @Singleton
 class TagRepository @Inject constructor(
-    private val tagDao: TagDao
+    private val tagDao: TagDao,
+    private val backups: BackupRepository
 ) {
     fun getAllTags(): Flow<List<Tag>> {
         return tagDao.getAllTags().map { entities ->
@@ -52,6 +54,7 @@ class TagRepository @Inject constructor(
             color = color
         )
         tagDao.insertTag(entity)
+        backups.scheduleAutoBackup()
         return entity.toDomain()
     }
 
@@ -63,18 +66,22 @@ class TagRepository @Inject constructor(
                 color = tag.color
             )
         )
+        backups.scheduleAutoBackup()
     }
 
     suspend fun deleteTag(tagId: String) {
         tagDao.deleteTagById(tagId)
+        backups.scheduleAutoBackup()
     }
 
     suspend fun addTagToGame(gameId: String, tagId: String) {
         tagDao.addTagToGame(GameTagCrossRef(gameId, tagId))
+        backups.scheduleAutoBackup()
     }
 
     suspend fun removeTagFromGame(gameId: String, tagId: String) {
         tagDao.removeTagFromGame(GameTagCrossRef(gameId, tagId))
+        backups.scheduleAutoBackup()
     }
 
     suspend fun setTagsForGame(gameId: String, tagIds: List<String>) {
@@ -82,6 +89,7 @@ class TagRepository @Inject constructor(
         tagIds.forEach { tagId ->
             tagDao.addTagToGame(GameTagCrossRef(gameId, tagId))
         }
+        backups.scheduleAutoBackup()
     }
 
     suspend fun initializeDefaultTags() {

@@ -67,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -107,6 +108,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun GameDetailScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToPlayHistory: () -> Unit,
     onNavigateToGame: (String) -> Unit = {},
     isWishlistMode: Boolean = false,
     isSeenElsewhereMode: Boolean = false,
@@ -139,6 +141,16 @@ fun GameDetailScreen(
             onNavigateBack()
         } else if (state.isDeleted) {
             onNavigateBack()
+        }
+    }
+
+    LaunchedEffect(state.playMessage) {
+        state.playMessage?.let { message ->
+            val result = snackbarHostState.showSnackbar(
+                message, actionLabel = "History", duration = SnackbarDuration.Long
+            )
+            viewModel.clearPlayMessage()
+            if (result == SnackbarResult.ActionPerformed) onNavigateToPlayHistory()
         }
     }
 

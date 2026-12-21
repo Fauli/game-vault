@@ -98,7 +98,7 @@ Use the original signing key to update an existing installation. Set `RELEASE_ST
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Before updating, use **Export** in Settings to save a JSON backup. **Export with Photos** saves a separate ZIP archive containing the JSON and image files. The Import button currently accepts JSON only. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
+Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.6 can import those ZIP files and older JSON backups. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
 
 ## Configuration
 
@@ -116,9 +116,10 @@ The app supports two AI vision providers for shelf scanning:
 
 ### Backup & Restore
 
-- Configure auto-backup folder in Settings
-- Backups include: games, tags, play sessions, and all metadata
-- JSON format for easy portability
+- Tap **Log Play** in game details. **Stats → Play History** lists your plays. Tap the camera count to view a session’s photos.
+- **Settings → Data & Backup → Export ZIP with photos** includes linked game photos, available downloaded covers and session photos. Session photos are stored as compressed JPEGs. **Export JSON** includes games, tags, plays and loans. JSON alone cannot recover photos on a new phone.
+- **Import** accepts either format. Existing games keep their details and gain missing plays and photos. **Restore** merges the newest folder backup. Backups exclude API keys and app preferences.
+- Under **Auto-Backup**, choose a folder, enable **Include photos** if desired and tap **Backup Now** to save the first copy. Enable **Auto-backup on changes** for later edits. Changing folders resets both switches. ZIP and JSON files are unencrypted. Choose a private folder and keep an off-device copy.
 
 ## Architecture
 

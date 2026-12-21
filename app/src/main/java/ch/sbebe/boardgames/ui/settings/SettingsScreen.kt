@@ -73,7 +73,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
+import ch.sbebe.boardgames.BuildConfig
 import ch.sbebe.boardgames.R
+import ch.sbebe.boardgames.data.backup.ImportResult
 import ch.sbebe.boardgames.data.settings.ThemeMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,12 +142,6 @@ fun SettingsScreen(
         uri?.let { viewModel.importFromFile(it) }
     }
 
-    val zipImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importFromZip(it) }
-    }
-
     // Auto-backup folder picker
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -167,6 +163,8 @@ fun SettingsScreen(
 
     // Auto-backup state
     val backupFolderUri by viewModel.backupFolderUri.collectAsState()
+    val includeBackupPhotos by viewModel.includeBackupPhotos.collectAsState()
+    val backupFailed by viewModel.backupFailed.collectAsState()
     val isAutoBackupEnabled by viewModel.isAutoBackupEnabled.collectAsState()
     val lastBackupTimestamp by viewModel.lastBackupTimestamp.collectAsState()
 
@@ -197,19 +195,8 @@ fun SettingsScreen(
 
     LaunchedEffect(state.importResult) {
         state.importResult?.let { result ->
-            val message = buildString {
-                append("Import complete: ")
-                if (result.imported > 0) append("${result.imported} added")
-                if (result.updated > 0) {
-                    if (result.imported > 0) append(", ")
-                    append("${result.updated} updated")
-                }
-                if (result.skipped > 0) {
-                    if (result.imported > 0 || result.updated > 0) append(", ")
-                    append("${result.skipped} skipped")
-                }
-            }
-            snackbarHostState.showSnackbar(message)
+            viewModel.loadBackupWithImagesSize()
+            snackbarHostState.showSnackbar(result.summary())
             viewModel.clearImportResult()
         }
     }
@@ -230,19 +217,8 @@ fun SettingsScreen(
 
     LaunchedEffect(state.restoreResult) {
         state.restoreResult?.let { result ->
-            val message = buildString {
-                append("Restore complete: ")
-                if (result.imported > 0) append("${result.imported} added")
-                if (result.updated > 0) {
-                    if (result.imported > 0) append(", ")
-                    append("${result.updated} updated")
-                }
-                if (result.skipped > 0) {
-                    if (result.imported > 0 || result.updated > 0) append(", ")
-                    append("${result.skipped} skipped")
-                }
-            }
-            snackbarHostState.showSnackbar(message)
+            viewModel.loadBackupWithImagesSize()
+            snackbarHostState.showSnackbar(result.summary())
             viewModel.clearRestoreResult()
         }
     }
@@ -725,7 +701,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Export your game library to JSON or import from a backup file.",
+                        text = "JSON saves games and play history. Choose ZIP to include photos.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -741,7 +717,7 @@ fun SettingsScreen(
                                     .format(Date())
                                 exportLauncher.launch("boardgames_backup_$timestamp.json")
                             },
-                            enabled = !state.isExporting && !state.isImporting,
+                            enabled = !state.isExporting && !state.isImporting && !state.isExportingZip,
                             modifier = Modifier.weight(1f)
                         ) {
                             if (state.isExporting) {
@@ -757,12 +733,14 @@ fun SettingsScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Export")
+                            Text("Export JSON")
                         }
 
                         FilledTonalButton(
                             onClick = {
-                                importLauncher.launch(arrayOf("application/json"))
+                                importLauncher.launch(
+                                    arrayOf("application/json", "application/zip", "application/x-zip-compressed", "application/octet-stream")
+                                )
                             },
                             enabled = !state.isExporting && !state.isImporting && !state.isExportingZip,
                             modifier = Modifier.weight(1f)
@@ -814,7 +792,7 @@ fun SettingsScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Export with Photos (~$sizeDisplay, ${state.backupWithImagesCount} photos)")
+                            Text("Export ZIP with photos (~$sizeDisplay)")
                         }
                     }
                 }
@@ -823,7 +801,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Import will skip games that already exist in your library. ZIP files include session photos.",
+                text = "Import accepts ZIP and JSON. Existing games keep their details and gain any missing plays and photos.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -843,7 +821,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Automatically backup your collection to a folder. Use a cloud-synced folder (Google Drive, Dropbox) for automatic cloud backup.",
+                        text = "Choose a folder for backups and restore. Anyone with access to that folder can read your backup.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -926,7 +904,7 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
-                                    text = "Backup when games are added, updated, or deleted",
+                                    text = "Save changes to games, plays and tags",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -934,6 +912,29 @@ fun SettingsScreen(
                             Switch(
                                 checked = isAutoBackupEnabled,
                                 onCheckedChange = { viewModel.setAutoBackupEnabled(it) }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Include photos", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    if (includeBackupPhotos) "Save game and session photos in a ZIP"
+                                    else "JSON only. Photos stay on this device.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(checked = includeBackupPhotos, onCheckedChange = viewModel::setIncludeBackupPhotos)
+                        }
+                        if (backupFailed) {
+                            Text(
+                                "Backup failed. Use Backup Now to retry and see details.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
 
@@ -1275,12 +1276,12 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Version ${ch.sbebe.boardgames.BuildConfig.VERSION_NAME}",
+                        text = "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Built: ${SimpleDateFormat("MMM d, yyyy HH:mm", locale).format(Date(ch.sbebe.boardgames.BuildConfig.BUILD_TIME))}",
+                        text = "Built ${SimpleDateFormat("MMM d, yyyy HH:mm", locale).format(Date(BuildConfig.BUILD_TIME))}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1306,7 +1307,7 @@ fun SettingsScreen(
                 ) {
                     HowToUseSection(
                         title = "Inventory",
-                        description = "Your personal game collection. Add games manually with the + button, or use the camera to scan your shelf."
+                        description = "Add games with + or scan your shelf. Long-press a search result to preview a game."
                     )
                     HowToUseSection(
                         title = "Scanning Games",
@@ -1321,12 +1322,12 @@ fun SettingsScreen(
                         description = "Log games you've seen at friends' houses or game cafes - great for tracking what you want to try without owning it."
                     )
                     HowToUseSection(
-                        title = "Stats",
-                        description = "View statistics about your collection: total games, play counts, categories, and more."
+                        title = "Play History",
+                        description = "Open a game and tap Log Play to record a session with up to five photos. Go to Stats → Play History and tap the camera on a play to see its photos."
                     )
                     HowToUseSection(
-                        title = "Tips",
-                        description = "Configure at least one AI API key to enable scanning. Games are automatically enriched with BGG data. Use tags to organize your collection. Enable auto-backup to keep your data safe."
+                        title = "Backups",
+                        description = "In Settings, choose Export ZIP with photos to save your library and pictures together. Import reads ZIP and JSON. For automatic photo backups, choose a folder and switch on Include photos and Auto-backup on changes."
                     )
                 }
             }
@@ -1436,4 +1437,12 @@ private fun HowToUseSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+private fun ImportResult.summary() = buildString {
+    fun count(n: Int, label: String) = "$n $label" + if (n == 1) "" else "s"
+    append("${count(imported, "game")} added · $updated updated")
+    append(" · ${count(playSessionsImported, "play")} added")
+    append(" · ${count(photosRestored, "photo")} restored")
+    if (photosMissing > 0) append(". ${count(photosMissing, "photo")} unavailable. Try a ZIP with photos.")
 }

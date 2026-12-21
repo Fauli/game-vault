@@ -94,6 +94,7 @@ data class GameDetailState(
     val playSessions: List<PlaySession> = emptyList(),
     val playSessionImages: Map<String, List<SessionImageData>> = emptyMap(), // sessionId -> images
     val totalPlayCount: Int = 0,
+    val playMessage: String? = null,
     val showLogPlayDialog: Boolean = false,
     val sessionToEdit: PlaySession? = null,
     val sessionToEditImages: List<SessionImageData> = emptyList(),
@@ -304,28 +305,14 @@ class GameDetailViewModel @Inject constructor(
     private fun loadPlaySessions(id: String) {
         viewModelScope.launch {
             playSessionRepository.getPlaySessionsForGame(id).collect { sessions ->
-                _state.update { it.copy(playSessions = sessions) }
-                // Load images for each session
-                loadSessionImages(sessions.map { it.id })
+                _state.update { it.copy(playSessions = sessions, totalPlayCount = sessions.size) }
             }
         }
         viewModelScope.launch {
-            playSessionRepository.getPlayCountForGame(id).collect { count ->
-                _state.update { it.copy(totalPlayCount = count) }
+            playSessionRepository.getImagesForGame(id).collect { images ->
+                val grouped = images.groupBy({ it.playSessionId }, { SessionImageData(it.id, it.imageUri) })
+                _state.update { it.copy(playSessionImages = grouped) }
             }
-        }
-    }
-
-    private fun loadSessionImages(sessionIds: List<String>) {
-        viewModelScope.launch {
-            val imagesMap = mutableMapOf<String, List<SessionImageData>>()
-            sessionIds.forEach { sessionId ->
-                val images = playSessionRepository.getImagesForSessionOnce(sessionId)
-                if (images.isNotEmpty()) {
-                    imagesMap[sessionId] = images.map { SessionImageData(it.id, it.imageUri) }
-                }
-            }
-            _state.update { it.copy(playSessionImages = imagesMap) }
         }
     }
 
@@ -1004,6 +991,8 @@ class GameDetailViewModel @Inject constructor(
     }
 
     // Play session functions
+    fun clearPlayMessage() = _state.update { it.copy(playMessage = null) }
+
     fun showLogPlayDialog() {
         _state.update { it.copy(showLogPlayDialog = true) }
     }
@@ -1045,6 +1034,7 @@ class GameDetailViewModel @Inject constructor(
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
 
+                var savedPhotos = 0
                 if (sessionId != null) {
                     // Update existing session
                     val existingSession = _state.value.sessionToEdit
@@ -1065,7 +1055,7 @@ class GameDetailViewModel @Inject constructor(
                         }
                         // Add new images
                         if (newImageUris.isNotEmpty()) {
-                            playSessionRepository.addImagesToSession(sessionId, newImageUris)
+                            savedPhotos = playSessionRepository.addImagesToSession(sessionId, newImageUris).size
                         }
                     }
                 } else {
@@ -1081,7 +1071,7 @@ class GameDetailViewModel @Inject constructor(
 
                     // Add images to the new session
                     if (newImageUris.isNotEmpty()) {
-                        playSessionRepository.addImagesToSession(createdSession.id, newImageUris)
+                        savedPhotos = playSessionRepository.addImagesToSession(createdSession.id, newImageUris).size
                     }
 
                     // Update lastPlayedAt and played status for new plays only
@@ -1107,13 +1097,14 @@ class GameDetailViewModel @Inject constructor(
                     it.copy(
                         showLogPlayDialog = false,
                         sessionToEdit = null,
-                        sessionToEditImages = emptyList()
+                        sessionToEditImages = emptyList(),
+                        playMessage = when {
+                            savedPhotos < newImageUris.size -> "Play saved with $savedPhotos of ${newImageUris.size} new photos."
+                            sessionId == null -> "Play logged"
+                            else -> "Play updated"
+                        }
                     )
                 }
-
-                // Reload images to reflect changes
-                val currentSessions = _state.value.playSessions
-                loadSessionImages(currentSessions.map { it.id })
             } catch (e: Exception) {
                 _state.update {
                     it.copy(

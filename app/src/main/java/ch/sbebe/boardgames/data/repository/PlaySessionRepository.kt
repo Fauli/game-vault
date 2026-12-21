@@ -4,6 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import ch.sbebe.boardgames.data.backup.BackupRepository
+import ch.sbebe.boardgames.data.backup.SESSION_PHOTOS
+import ch.sbebe.boardgames.data.backup.managedPhoto
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import ch.sbebe.boardgames.data.local.PlaySessionDao
 import ch.sbebe.boardgames.data.local.PlaySessionImageDao
 import ch.sbebe.boardgames.data.local.PlaySessionWithGame
@@ -28,6 +33,7 @@ import kotlin.math.max
 class PlaySessionRepository @Inject constructor(
     private val playSessionDao: PlaySessionDao,
     private val playSessionImageDao: PlaySessionImageDao,
+    private val backups: BackupRepository,
     @ApplicationContext private val context: Context
 ) {
     fun getPlaySessionsForGame(gameId: String): Flow<List<PlaySession>> {
@@ -83,19 +89,27 @@ class PlaySessionRepository @Inject constructor(
             createdAt = System.currentTimeMillis()
         )
         playSessionDao.insertPlaySession(entity)
+        backups.scheduleAutoBackup()
         return entity.toDomain()
     }
 
     suspend fun updatePlaySession(playSession: PlaySession) {
         playSessionDao.updatePlaySession(playSession.toEntity())
+        backups.scheduleAutoBackup()
     }
 
     suspend fun deletePlaySession(id: String) {
+        val images = playSessionImageDao.getImagesForSessionOnce(id)
         playSessionDao.deletePlaySessionById(id)
+        cleanupRemovedImages(images)
+        backups.scheduleAutoBackup()
     }
 
     suspend fun deletePlaySessionsForGame(gameId: String) {
+        val images = imagesForRemoval(gameId)
         playSessionDao.deletePlaySessionsForGame(gameId)
+        cleanupRemovedImages(images)
+        backups.scheduleAutoBackup()
     }
 
     // ============================================
@@ -103,7 +117,6 @@ class PlaySessionRepository @Inject constructor(
     // ============================================
 
     companion object {
-        private const val SESSION_PHOTOS_DIR = "session_photos"
         private const val MAX_IMAGE_DIMENSION = 2048
         private const val JPEG_QUALITY = 85
     }
@@ -116,17 +129,37 @@ class PlaySessionRepository @Inject constructor(
      * @return List of saved PlaySessionImage objects
      */
     suspend fun addImagesToSession(sessionId: String, sourceUris: List<Uri>): List<PlaySessionImage> {
-        return sourceUris.mapNotNull { uri ->
+        val saved = sourceUris.mapNotNull { uri ->
+            val file = File(File(context.filesDir, SESSION_PHOTOS), "session_${UUID.randomUUID()}.jpg")
             try {
-                val savedUri = saveSessionImage(sessionId, uri)
+                saveSessionImage(file, uri)
                 val entity = PlaySessionImageEntity(
                     playSessionId = sessionId,
-                    imageUri = savedUri
+                    imageUri = Uri.fromFile(file).toString()
                 )
                 playSessionImageDao.insertImage(entity)
                 entity.toDomain()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
-                null // Skip failed images
+                withContext(Dispatchers.IO) { file.delete() }
+                null
+            }
+        }
+        if (saved.isNotEmpty()) backups.scheduleAutoBackup()
+        return saved
+    }
+
+    fun getImagesForGame(gameId: String): Flow<List<PlaySessionImage>> =
+        playSessionImageDao.getImagesForGame(gameId).map { images -> images.map { it.toDomain() } }
+
+    internal suspend fun imagesForRemoval(gameId: String) =
+        playSessionImageDao.getImagesForGame(gameId).first()
+
+    internal suspend fun cleanupRemovedImages(images: List<PlaySessionImageEntity>) = withContext(Dispatchers.IO) {
+        for (uri in images.map { it.imageUri }.distinct()) {
+            if (!playSessionImageDao.referencesImage(uri)) {
+                runCatching { context.managedPhoto(SESSION_PHOTOS, uri)?.delete() }
             }
         }
     }
@@ -159,24 +192,17 @@ class PlaySessionRepository @Inject constructor(
      * Also deletes the file from storage.
      */
     suspend fun deleteSessionImage(imageId: String) {
-        // Get the image first to delete the file
-        val images = playSessionImageDao.getAllImages()
-        images.find { it.id == imageId }?.let { image ->
-            deleteImageFile(image.imageUri)
-        }
+        val image = playSessionImageDao.getImageById(imageId) ?: return
         playSessionImageDao.deleteImage(imageId)
+        cleanupRemovedImages(listOf(image))
+        backups.scheduleAutoBackup()
     }
 
-    /**
-     * Delete all images for a session.
-     * Files are auto-deleted via CASCADE, but we need to clean up the actual files.
-     */
     suspend fun deleteImagesForSession(sessionId: String) {
         val images = playSessionImageDao.getImagesForSessionOnce(sessionId)
-        images.forEach { image ->
-            deleteImageFile(image.imageUri)
-        }
         playSessionImageDao.deleteImagesForSession(sessionId)
+        cleanupRemovedImages(images)
+        backups.scheduleAutoBackup()
     }
 
     /**
@@ -189,14 +215,8 @@ class PlaySessionRepository @Inject constructor(
     /**
      * Copy and compress an image to internal session photos storage.
      */
-    private suspend fun saveSessionImage(sessionId: String, sourceUri: Uri): String = withContext(Dispatchers.IO) {
-        val photosDir = File(context.filesDir, SESSION_PHOTOS_DIR)
-        if (!photosDir.exists()) {
-            photosDir.mkdirs()
-        }
-
-        val fileName = "session_${sessionId}_${UUID.randomUUID()}.jpg"
-        val destFile = File(photosDir, fileName)
+    private suspend fun saveSessionImage(destFile: File, sourceUri: Uri) = withContext(Dispatchers.IO) {
+        destFile.parentFile?.mkdirs()
 
         // Load, resize, and compress the image
         context.contentResolver.openInputStream(sourceUri)?.use { input ->
@@ -233,26 +253,15 @@ class PlaySessionRepository @Inject constructor(
                 }
 
                 // Save compressed JPEG
-                destFile.outputStream().use { output ->
-                    scaledBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+                try {
+                    destFile.outputStream().use { output ->
+                        check(scaledBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output))
+                    }
+                } finally {
+                    scaledBitmap.recycle()
                 }
-                scaledBitmap.recycle()
             } ?: throw Exception("Could not reopen source file")
         } ?: throw Exception("Could not open source file")
-
-        Uri.fromFile(destFile).toString()
-    }
-
-    private fun deleteImageFile(uriString: String) {
-        try {
-            val uri = Uri.parse(uriString)
-            val file = File(uri.path ?: return)
-            if (file.exists() && file.absolutePath.contains(context.filesDir.absolutePath)) {
-                file.delete()
-            }
-        } catch (e: Exception) {
-            // Ignore deletion errors
-        }
     }
 
     private fun PlaySessionImageEntity.toDomain(): PlaySessionImage {

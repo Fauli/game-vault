@@ -128,6 +128,13 @@ fun NavGraph(
                 onNavigateToGame = { gameId ->
                     navController.navigate(Screen.GameDetail.createRoute(gameId))
                 },
+                onNavigateToPlayHistory = {
+                    if (navController.previousBackStackEntry?.destination?.route == Screen.PlayHistory.route) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(Screen.PlayHistory.route)
+                    }
+                },
                 isWishlistMode = isWishlist,
                 isSeenElsewhereMode = isSeenElsewhere
             )

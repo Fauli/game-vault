@@ -61,6 +61,11 @@ class SettingsRepository @Inject constructor(
     private val _isAutoBackupEnabled = MutableStateFlow(isAutoBackupEnabled())
     val autoBackupEnabled: StateFlow<Boolean> = _isAutoBackupEnabled.asStateFlow()
 
+    private val _includeBackupPhotos = MutableStateFlow(prefs.getBoolean(KEY_BACKUP_PHOTOS, false))
+    val includeBackupPhotos = _includeBackupPhotos.asStateFlow()
+    private val _backupFailed = MutableStateFlow(prefs.getBoolean(KEY_BACKUP_FAILED, false))
+    val backupFailed = _backupFailed.asStateFlow()
+
     private val _lastBackupTimestamp = MutableStateFlow(getLastBackupTimestamp())
     val lastBackupTimestamp: StateFlow<Long?> = _lastBackupTimestamp.asStateFlow()
 
@@ -169,7 +174,34 @@ class SettingsRepository @Inject constructor(
         return uriString?.toUri()
     }
 
+    fun setIncludeBackupPhotos(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_BACKUP_PHOTOS, enabled) }
+        _includeBackupPhotos.value = enabled
+    }
+
+    fun setBackupFailed(failed: Boolean) {
+        prefs.edit { putBoolean(KEY_BACKUP_FAILED, failed) }
+        _backupFailed.value = failed
+    }
+
+    fun lastFolderDocument(extension: String): Uri? =
+        prefs.getString("backup_document_$extension", null)?.toUri()
+
+    fun rememberFolderDocument(extension: String, uri: Uri) {
+        prefs.edit { putString("backup_document_$extension", uri.toString()) }
+    }
+
     fun setBackupFolderUri(uri: Uri?) {
+        if (uri != getBackupFolderUri()) {
+            prefs.edit {
+                remove("backup_document_json")
+                remove("backup_document_zip")
+            }
+            setIncludeBackupPhotos(false)
+            setAutoBackupEnabled(false)
+            setLastBackupTimestamp(null)
+            setBackupFailed(false)
+        }
         prefs.edit().apply {
             if (uri == null) {
                 remove(KEY_BACKUP_FOLDER_URI)
@@ -262,6 +294,8 @@ class SettingsRepository @Inject constructor(
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_BGG_DATA_SOURCE = "bgg_data_source"
         private const val KEY_BACKUP_FOLDER_URI = "backup_folder_uri"
+        private const val KEY_BACKUP_PHOTOS = "backup_photos"
+        private const val KEY_BACKUP_FAILED = "backup_failed"
         private const val KEY_AUTO_BACKUP_ENABLED = "auto_backup_enabled"
         private const val KEY_LAST_BACKUP_TIMESTAMP = "last_backup_timestamp"
         private const val KEY_RECENT_RECOMMENDATIONS = "recent_recommendations"

@@ -124,6 +124,20 @@ class PlayHistoryViewModel @Inject constructor(
         }
     }
 
+    private val _photos = MutableStateFlow<List<String>>(emptyList())
+    val photos = _photos.asStateFlow()
+    private val _message = MutableStateFlow<String?>(null)
+    val message = _message.asStateFlow()
+
+    fun dismissPhotos() { _photos.value = emptyList() }
+    fun clearMessage() { _message.value = null }
+
+    fun showPhotos(sessionId: String) {
+        viewModelScope.launch {
+            _photos.value = playSessionRepository.getImagesForSessionOnce(sessionId).map { it.imageUri }
+        }
+    }
+
     fun startEditSession(session: PlaySessionWithGameInfo) {
         viewModelScope.launch {
             val images = playSessionRepository.getImagesForSessionOnce(session.id)
@@ -173,7 +187,10 @@ class PlayHistoryViewModel @Inject constructor(
                 playSessionRepository.deleteSessionImage(imageId)
             }
             if (newImageUris.isNotEmpty()) {
-                playSessionRepository.addImagesToSession(sessionId, newImageUris)
+                val saved = playSessionRepository.addImagesToSession(sessionId, newImageUris)
+                if (saved.size < newImageUris.size) {
+                    _message.value = "Play saved with ${saved.size} of ${newImageUris.size} new photos."
+                }
             }
 
             _sessionToEdit.value = null
