@@ -107,7 +107,13 @@ Use the original signing key to update an existing installation. Set `RELEASE_ST
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.7 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
+Before updating, save a backup in Settings. Use **Export with Photos** on older versions to include your pictures. Version 1.8 imports older JSON and ZIP backups as well as version 5 archives with shelves and expansion names. If Android reports a signature mismatch, keep the existing app installed and check the signing key. Uninstalling clears local data.
+
+### Library upgrades and cover cache
+
+Install the signed APK over your current app. The widget and app share a Room database and migration path for library schemas 4–23. Schema 23 stays unchanged in 1.8. Older upgrades check game IDs and preserve linked rows during table rebuilds. A failed migration rolls back. Keep the installation and data intact if an update fails.
+
+Collection stores 224 × 224 cover previews in Coil's bounded cache. Android can reclaim this space. Clearing the cache regenerates previews as you browse. Clearing **app data** removes the library. Full-size photos remain in app storage and are included in ZIP backups with photos.
 
 ## Configuration
 

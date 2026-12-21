@@ -85,7 +85,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,7 +107,6 @@ import ch.sbebe.boardgames.ui.components.PlayedBadge
 import ch.sbebe.boardgames.ui.components.SearchEmptyState
 import ch.sbebe.boardgames.ui.components.StarRating
 import ch.sbebe.boardgames.ui.components.TagChip
-import coil3.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -151,6 +149,7 @@ fun InventoryScreen(
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    PrepareNearbyCovers(games, listState)
 
     // Scroll to top when filters, search query, or sort order change
     LaunchedEffect(filters, searchQuery, sortOrder) {
@@ -1034,6 +1033,7 @@ fun InventoryContent(
     var gameToLend by remember { mutableStateOf<Game?>(null) }
     val view = LocalView.current
     val listState = rememberLazyListState()
+    PrepareNearbyCovers(games, listState)
 
     // Scroll to top when filters, search query, or sort order change
     LaunchedEffect(filters, searchQuery, sortOrder) {
@@ -1942,31 +1942,16 @@ private fun GameListItem(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                when {
-                    game.nicePhotoUri != null -> {
-                        AsyncImage(
-                            model = game.nicePhotoUri,
-                            contentDescription = "Box art for ${game.title}",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    game.localBggImagePath != null || game.bggImageUrl != null -> {
-                        AsyncImage(
-                            model = game.localBggImagePath ?: game.bggImageUrl,
-                            contentDescription = "Box art for ${game.title}",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    else -> {
-                        Icon(
-                            Icons.Default.SportsEsports,
-                            contentDescription = "No image for ${game.title}",
-                            modifier = Modifier.size(36.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                val cover = game.collectionThumbnail()
+                if (cover != null) {
+                    CollectionCover(cover, game.title, Modifier.fillMaxSize())
+                } else {
+                    Icon(
+                        Icons.Default.SportsEsports,
+                        contentDescription = "No image for ${game.title}",
+                        modifier = Modifier.size(36.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 // Play count badge overlay
                 PlayCountBadge(

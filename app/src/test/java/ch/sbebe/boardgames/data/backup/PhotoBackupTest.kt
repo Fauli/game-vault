@@ -145,6 +145,18 @@ class PhotoBackupTest {
     }
 
     @Test
+    fun `a duplicate edition cannot replace the original game and cascade its history`() = runBlocking<Unit> {
+        db.gameDao().insertGame(game)
+        db.playSessionDao().insertPlaySession(play)
+        db.playSessionImageDao().insertImage(PlaySessionImageEntity("img", play.id, "file:///table.jpg"))
+        val duplicate = runCatching { db.gameDao().insertGame(game.copy(id = "duplicate")) }
+        assertThat(duplicate.isFailure).isTrue()
+        assertThat(db.gameDao().getGameByBggId(10)).isEqualTo(game)
+        assertThat(db.playSessionDao().getPlaySessionById(play.id)).isEqualTo(play)
+        assertThat(db.playSessionImageDao().getAllImages().single().id).isEqualTo("img")
+    }
+
+    @Test
     fun `games with identical names keep separate histories`() = runBlocking<Unit> {
         db.gameDao().insertGame(game)
         db.gameDao().insertGame(game.copy(id = "second", bggId = null))

@@ -3,6 +3,43 @@ package ch.sbebe.boardgames.data.local
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+// The first 1.0 builds predate the migration chain. Check columns
+// directly because the game metadata fields were added in stages.
+internal class LegacyLibraryMigration(start: Int) : Migration(start, 11) {
+    override fun migrate(database: SupportSQLiteDatabase) = with(database) {
+        val columns = query("SELECT * FROM games LIMIT 0").use { it.columnNames.toSet() }
+        for (field in listOf("minPlayers INTEGER", "maxPlayers INTEGER", "yearPublished INTEGER",
+            "playingTime INTEGER", "weight REAL", "description TEXT", "lastPlayedAt INTEGER",
+            "isWishlist INTEGER NOT NULL DEFAULT 0")) {
+            if (field.substringBefore(' ') !in columns) execSQL("ALTER TABLE games ADD COLUMN $field")
+        }
+        execSQL("""CREATE TABLE IF NOT EXISTS play_sessions (
+            id TEXT NOT NULL PRIMARY KEY, gameId TEXT NOT NULL, playedAt INTEGER NOT NULL,
+            playerCount INTEGER, players TEXT, winner TEXT, notes TEXT, durationMinutes INTEGER,
+            createdAt INTEGER NOT NULL, FOREIGN KEY (gameId) REFERENCES games(id) ON DELETE CASCADE)""")
+        execSQL("CREATE INDEX IF NOT EXISTS index_play_sessions_gameId ON play_sessions(gameId)")
+        execSQL("CREATE INDEX IF NOT EXISTS index_play_sessions_playedAt ON play_sessions(playedAt)")
+        execSQL("""CREATE TABLE IF NOT EXISTS bgg_cache (
+            bggId INTEGER NOT NULL PRIMARY KEY, name TEXT NOT NULL, yearPublished INTEGER,
+            rating REAL, weight REAL, minPlayers INTEGER, maxPlayers INTEGER, playingTime INTEGER,
+            thumbnailUrl TEXT, imageUrl TEXT, description TEXT, cachedAt INTEGER NOT NULL)""")
+        execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bgg_cache_bggId ON bgg_cache(bggId)")
+        execSQL("""CREATE TABLE IF NOT EXISTS bgg_search_cache (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, normalizedQuery TEXT NOT NULL,
+            resultsJson TEXT NOT NULL, cachedAt INTEGER NOT NULL)""")
+        execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bgg_search_cache_normalizedQuery ON bgg_search_cache(normalizedQuery)")
+        execSQL("""CREATE TABLE IF NOT EXISTS tags (
+            id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, createdAt INTEGER NOT NULL)""")
+        execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_tags_name ON tags(name)")
+        execSQL("""CREATE TABLE IF NOT EXISTS game_tag_cross_ref (
+            gameId TEXT NOT NULL, tagId TEXT NOT NULL, PRIMARY KEY (gameId, tagId),
+            FOREIGN KEY (gameId) REFERENCES games(id) ON DELETE CASCADE,
+            FOREIGN KEY (tagId) REFERENCES tags(id) ON DELETE CASCADE)""")
+        execSQL("CREATE INDEX IF NOT EXISTS index_game_tag_cross_ref_gameId ON game_tag_cross_ref(gameId)")
+        execSQL("CREATE INDEX IF NOT EXISTS index_game_tag_cross_ref_tagId ON game_tag_cross_ref(tagId)")
+    }
+}
+
 /**
  * Migration from version 11 to 12.
  * Adds categoriesJson and mechanicsJson columns to games and bgg_cache tables.
@@ -55,6 +92,37 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
 }
 
 /**
+ * DROP TABLE can trigger CASCADE on plays/tags and SET NULL on expansion links.
+ * Keep these rows inside Room's upgrade transaction and reattach them after the swap.
+ * A failed check throws so SQLite rolls the whole upgrade back.
+ */
+private fun SupportSQLiteDatabase.installRebuiltGames() {
+    fun checkPreserved(before: String, after: String) {
+        query("$before EXCEPT $after LIMIT 1").use {
+            check(!it.moveToFirst()) { "Library upgrade would lose data" }
+        }
+    }
+    checkPreserved("SELECT id FROM games", "SELECT id FROM games_new")
+    execSQL("""CREATE TEMP TABLE saved_parents AS
+        SELECT id, parentGameId FROM games WHERE parentGameId IN (SELECT id FROM games)""")
+    val children = listOf("play_sessions", "game_tag_cross_ref")
+    for (table in children) execSQL("CREATE TEMP TABLE saved_$table AS SELECT * FROM $table")
+
+    execSQL("DROP TABLE games")
+    execSQL("ALTER TABLE games_new RENAME TO games")
+    execSQL("""UPDATE games SET parentGameId = (SELECT parentGameId FROM saved_parents WHERE id = games.id)
+        WHERE id IN (SELECT id FROM saved_parents)""")
+    checkPreserved("SELECT id, parentGameId FROM saved_parents", "SELECT id, parentGameId FROM games")
+    execSQL("DROP TABLE saved_parents")
+    for (table in children) {
+        // With foreign keys disabled the original rows are still present.
+        execSQL("INSERT INTO $table SELECT * FROM saved_$table EXCEPT SELECT * FROM $table")
+        checkPreserved("SELECT * FROM saved_$table", "SELECT * FROM $table")
+        execSQL("DROP TABLE saved_$table")
+    }
+}
+
+/**
  * Migration from version 17 to 18.
  * Adds ForeignKey constraint on parentGameId and performance indices.
  *
@@ -64,7 +132,7 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
     override fun migrate(database: SupportSQLiteDatabase) {
         // Create new table with FK constraint and indices
         database.execSQL("""
-            CREATE TABLE IF NOT EXISTS games_new (
+            CREATE TABLE games_new (
                 id TEXT NOT NULL PRIMARY KEY,
                 title TEXT NOT NULL,
                 normalizedTitle TEXT NOT NULL,
@@ -111,15 +179,11 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
                 bestPlayerCount, yearPublished, playingTime, weight, description,
                 myRating, played, lastPlayedAt, isWishlist, isPlayedElsewhere,
                 nicePhotoUri, notes, categoriesJson, mechanicsJson, bggImageUrl,
-                localBggImagePath, isExpansion, parentGameId, parentBggId, createdAt, updatedAt
+                localBggImagePath, isExpansion, NULL, parentBggId, createdAt, updatedAt
             FROM games
         """.trimIndent())
 
-        // Drop old table
-        database.execSQL("DROP TABLE games")
-
-        // Rename new table to original name
-        database.execSQL("ALTER TABLE games_new RENAME TO games")
+        database.installRebuiltGames()
 
         // Create indices for performance
         database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_games_bggId ON games(bggId)")
@@ -154,7 +218,7 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
     override fun migrate(database: SupportSQLiteDatabase) {
         // Create new table with isSeenElsewhere column
         database.execSQL("""
-            CREATE TABLE IF NOT EXISTS games_new (
+            CREATE TABLE games_new (
                 id TEXT NOT NULL PRIMARY KEY,
                 title TEXT NOT NULL,
                 normalizedTitle TEXT NOT NULL,
@@ -202,15 +266,11 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
                 bestPlayerCount, yearPublished, playingTime, minAge, weight, description,
                 myRating, played, lastPlayedAt, isWishlist, isPlayedElsewhere,
                 nicePhotoUri, notes, categoriesJson, mechanicsJson, bggImageUrl,
-                localBggImagePath, isExpansion, parentGameId, parentBggId, createdAt, updatedAt
+                localBggImagePath, isExpansion, NULL, parentBggId, createdAt, updatedAt
             FROM games
         """.trimIndent())
 
-        // Drop old table
-        database.execSQL("DROP TABLE games")
-
-        // Rename new table to original name
-        database.execSQL("ALTER TABLE games_new RENAME TO games")
+        database.installRebuiltGames()
 
         // Recreate indices with new column name
         database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_games_bggId ON games(bggId)")

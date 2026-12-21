@@ -53,7 +53,9 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE normalizedTitle = :normalizedTitle")
     suspend fun getGameByNormalizedTitle(normalizedTitle: String): GameEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // REPLACE deletes the previous edition and cascades to its plays, tags and loans.
+    // Edits use updateGame, and a conflicting insert must leave the original intact.
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGame(game: GameEntity)
 
     @Update
